@@ -11,6 +11,12 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+getrandom.workspace = true
 nucleus-client.workspace = true
+nucleus-crypto.workspace = true
 nucleus-embedded.workspace = true
+nucleus-sql.workspace = true
 serde_json.workspace = true
+
+[dev-dependencies]
+nucleus-storage.workspace = true

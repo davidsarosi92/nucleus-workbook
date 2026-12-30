@@ -6,7 +6,7 @@ What is built. What is to be built is in `PLAN.md`.
 
 | | |
 |---|---|
-| `crates/book` | the engine beneath (`engine`), and the registry of commands (`Registry`, `Part`) |
+| `crates/book` | the engine beneath (`engine`), a workbook as one file (`file`; nothing in the window uses it yet), and the registry of commands (`Registry`, `Part`) |
 | `crates/share` | working together: so far the rule by which two people's changes of one row meet (`merge`), and a device's way to its hub (`reach`) |
 | `crates/hub` | the hub's port (`Door`) and certificates (`Identity`); nothing in the program opens it yet |
 | `crates/ffi` | the C interface, and `library!`, which makes a program's library |
@@ -21,6 +21,21 @@ A request and its answer are JSON. The command is in `do`; an answer is `ok` or 
 |---|---|
 | `parts` | the parts the core was put together from |
 | `engine.version` | the version of the nucleus built in |
+
+## A workbook as one file
+
+An open workbook is a database in a folder. `file::save(&db, path, lock)` writes it as it is at one moment, while others go on writing, and
+`file::load(path, password, &db)` fills a new database from it.
+
+- **Saving** writes beside the old file, puts it on the disk, reads it back, and only then takes the old one's place. A program killed can leave `.<name>.saving-…` there.
+- **In it** are the parts of a full nucleus backup, with hashes of each, so a file cut short or changed by accident is told. `file.rs` describes the format. Its extension is not decided.
+- **A password** is made into a `Lock` once, which takes most of a second; `load` gives it back for the savings after. All but the head is sealed then. The database's folder is **not** encrypted.
+- Without a password anyone can change a file so that it seems whole: what is loaded is not to be trusted by that.
+
+| In `crates/book` | What it does |
+|---|---|
+| `tests/file.rs` | there and back, a password, damaged files, saving during work, killed while saving (`FILE_KILLS`), a full disk (`FILE_SMALL_DISK` names one of a few MB) |
+| `examples/file.rs` | times, sizes and memory: `cargo run --release -p workbook-book --example file -- <new folder> <rows>` |
 
 ## Two people's changes of one row
 

@@ -7,6 +7,7 @@
 //! everything that can be asked of the core is added.
 
 pub mod engine;
+pub mod file;
 mod registry;
 
 pub use registry::{Command, Part, Registry, Taken};

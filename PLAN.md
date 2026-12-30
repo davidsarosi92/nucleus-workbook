@@ -593,7 +593,7 @@ Step 3 may change places with 4 and 5.
 | The calculation sheet grows into an Excel clone | a function comes in only when there is a real use for it |
 | AI gives a wrong number | nucleus computes, AI only writes the formula or the query, and it is shown |
 | Data goes to an AI by mistake | off by default; what goes is shown first; logged |
-| A large workbook is slow to save as one file | the working copy keeps every change at once, so the file may follow later; measured in step 0 |
+| A large workbook is slow to save as one file | the working copy keeps every change at once, so the file may follow later; 1.5 s for 1,000,000 rows (0.4) |
 | Workbook and Workbench are mixed up | clearly different icon and colour, a download page of its own |
 
 ## 15. Files: saving and exporting
@@ -643,8 +643,8 @@ outside database is needed for anything in steps 1–3.
 - **Versions:** older files always open; one made by a newer program is not damaged, and the program says what is needed.
 - **Excel and CSV files** can be opened directly too. They become a new workbook, and the original is not touched; back to Excel by export.
 
-The file is to rest on nucleus's backup, which is a directory today, so it has to be packed into one file.
-That, and how a password becomes a key, are looked at in step 0.
+The file holds the parts of a nucleus backup, written into it one by one (0.4). A backup holds everything of a database, so a file from elsewhere could
+bring functions, triggers or links of its own: opening one looks at what is in it before anything of it runs (1.2).
 
 ### Exporting
 
@@ -865,6 +865,21 @@ The trial's code is in `trial/` and is thrown away. What 0.2 made stays, in `cra
 - A folder to one file and back: `BACKUP` packed, against the closed folder packed. Password: how the key is made, and whether the embedded edition can encrypt its folder.
 - Killed at each point of saving; a full disk.
 - *Done when* one way is chosen, with times and sizes at 10, 100 and 1,000 thousand rows.
+- **Done** (2026-12-30): nucleus's backup, written straight into our one file (`crates/book/src/file.rs`), without a folder in between and while the work goes on.
+  Ten columns and an index, on an M2 Pro:
+
+  | Rows | Save | Open | File | The closed folder packed instead |
+  |---|---|---|---|---|
+  | 10,000 | 0.02 s | 0.02 s | 0.6 MB | 1.9 MB |
+  | 100,000 | 0.16 s | 0.18 s | 6.3 MB | 20 MB |
+  | 1,000,000 | 1.5 s | 2.6 s | 62 MB | 137 MB |
+
+  Packing the folder is about twice as quick, but the workbook has to be closed for it.
+- **Password:** PBKDF2 (600,000 rounds, 0.8 s once when opening), then each part sealed; saving is no slower. It is our file's, not nucleus's backup key, as that is one for the whole program.
+- **Killed** 60 times, 39 of them while saving: the file was whole each time. On a **full disk** the old file stays and the work goes on.
+- *Found:* a program killed while saving left something in the folder that let no later save through; each save now clears it first.
+- *Found:* opening 1,000,000 rows took 1.8 GB of memory, with `cache=256MB` 0.6 GB, and was quicker (1.1 sets it).
+- *Open:* **the embedded edition cannot encrypt its folder**, so the working copy of a workbook with a password would lie open on the disk. To be asked of nucleus before 1.2.
 
 **0.5 Measuring and decision**
 - The table of §12: rows × devices × both `sync_changes`; the history's size on disk.
