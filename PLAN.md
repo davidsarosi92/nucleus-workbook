@@ -916,6 +916,11 @@ The trial's code is in `trial/` and is thrown away. What 0.2 made stays, in `cra
 - §15 "The file": working copy, saving beside and swapping, saving by itself, recovery, second opening, changed outside, password, versions.
 - New, Open, Save, Save as, recent files, double click.
 - *Done when* it is killed at random points a thousand times and no typed change is lost and no file is half written.
+- **Done** (2026-12-30): killed 1,000 times, 970 of them with unsaved work: nothing was lost, and every file was whole. Encrypting the working copy waits
+  for [nucleus #87](https://github.com/davidsarosi92/nucleus/issues/87); until then `SECURITY.md` says it is not.
+- *Decided:* the extension is `.ncwb`. One window holds one workbook, and a second is a second program.
+- *Decided:* a file is refused if its database holds anything this program does not make: functions, triggers, views, schedules, roles, settings.
+- *Still to come with the installers (6.1):* the file type on Windows and Linux.
 
 **1.3 The grid**
 - A marked copy of the workbench's `grid`, `cells`, `edits`, `core` (about 1,600 lines), rebuilt on 1.1's window.
@@ -994,7 +999,6 @@ The trial's code is in `trial/` and is thrown away. What 0.2 made stays, in `cra
 | Decision | By | How |
 |---|---|---|
 | Go on after the trial | 0.5 | by its results |
-| The file's extension | 1.2 | on a proposal |
 | `wb-core` whole, or its common part split off | 1.6 | by size and build time |
 | Step 3 or step 4 first | after 2.9 | from everyday use |
 | Engine of the calculation sheet | 3.2 | by the trial |

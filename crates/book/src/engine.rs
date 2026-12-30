@@ -4,6 +4,7 @@
 //! The nucleus inside the program.
 
 use std::path::Path;
+use std::sync::Arc;
 
 use nucleus_client::{Client, Config, Value};
 use nucleus_embedded::{Database, MEMORY};
@@ -14,13 +15,13 @@ use crate::place::Place;
 
 /// How a workbook's database is opened. A million rows opened from a file take
 /// a third of the memory they take without (`PLAN.md`, 0.4).
-const OPTIONS: &str = "cache=256MB; checkpoint=64MB";
+pub const OPTIONS: &str = "cache=256MB; checkpoint=64MB";
 
 /// A database in this process and one session of it.
 pub struct Engine {
     client: Client,
     // Closed after its session.
-    db: Database,
+    db: Arc<Database>,
 }
 
 /// A row as texts; an empty one is `None`.
@@ -41,7 +42,7 @@ impl Engine {
     fn over(db: Database) -> Result<Self, String> {
         let config = Config { client_name: "nucleus workbook".into(), ..Config::default() };
         let client = Client::over(Box::new(db.connect()?), config).map_err(|e| e.to_string())?;
-        Ok(Self { client, db })
+        Ok(Self { client, db: Arc::new(db) })
     }
 
     /// Its version, as it says it itself.
@@ -51,7 +52,7 @@ impl Engine {
     }
 
     /// The database.
-    pub fn database(&self) -> &Database {
+    pub fn database(&self) -> &Arc<Database> {
         &self.db
     }
 

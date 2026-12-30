@@ -5,4 +5,4 @@ import 'package:material_ui/material_ui.dart';
 
 import 'workbook.dart';
 
-void main() => runApp(const WorkbookApp());
+void main(List<String> args) => runApp(WorkbookApp(args: args));

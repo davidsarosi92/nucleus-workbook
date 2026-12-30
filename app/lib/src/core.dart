@@ -6,6 +6,7 @@ library;
 
 import 'dart:convert';
 import 'dart:ffi';
+import 'dart:isolate';
 
 import 'package:ffi/ffi.dart';
 
@@ -19,8 +20,16 @@ external void _free(Pointer<Uint8> data, int length);
 
 /// Why the core did not do what it was asked.
 class CoreError implements Exception {
-  CoreError(this.message);
+  CoreError(this.message, [this.code = 'failed', this.values = const {}]);
+
+  /// In English, for whoever builds the program.
   final String message;
+
+  /// By which the window finds its own words.
+  final String code;
+
+  /// What the words need besides.
+  final Map<String, dynamic> values;
   @override
   String toString() => message;
 }
@@ -38,9 +47,16 @@ abstract final class Core {
     } finally {
       _free(a, length.value);
     }
-    if (answer['error'] case final String e) throw CoreError(e);
+    if (answer['error'] case final String e) {
+      throw CoreError(e, answer['code'] as String, answer['with'] as Map<String, dynamic>);
+    }
     return answer['ok'];
   });
+
+  /// The same beside the window, which goes on meanwhile: for what may take
+  /// long.
+  static Future<dynamic> later(String command, [Map<String, Object?> request = const {}]) =>
+      Isolate.run(() => ask(command, request));
 
   /// The version of the nucleus built in.
   static String engineVersion() => ask('engine.version') as String;

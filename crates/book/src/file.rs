@@ -12,7 +12,7 @@
 //!
 //! | | |
 //! |---|---|
-//! | head | [`MAGIC`], the format's version, how it is locked |
+//! | head | [`MAGIC`], the format's version, its [`Mark`], how it is locked |
 //! | each part | `1`, its name's length and name, its data's length and data |
 //! | end | `0`, how many parts, and a hash of the head and every part |
 //!
@@ -29,7 +29,11 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use nucleus_crypto::{aead, pbkdf2_sha256, sha256};
 use nucleus_embedded::Database;
+use nucleus_kv::Kv;
 use nucleus_sql::backup::{BRANCH_PREFIX, Target, backup, register_target, restore};
+use serde::{Deserialize, Serialize};
+
+use crate::Id;
 
 /// How every workbook file begins.
 pub const MAGIC: &[u8; 8] = b"NCWBOOK\0";
@@ -99,6 +103,34 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
+/// Which state of which workbook a file holds. It is read without the
+/// password, and tells whether somebody else has saved the file since.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Mark {
+    /// Of the working copy it was saved from: each opening is another.
+    pub session: Option<Id>,
+    /// How many changes had been made.
+    pub changes: u64,
+}
+
+impl Mark {
+    fn bytes(self) -> [u8; 24] {
+        let mut b = [0; 24];
+        b[..16].copy_from_slice(&self.session.map_or([0; 16], |s| s.0));
+        b[16..].copy_from_slice(&self.changes.to_le_bytes());
+        b
+    }
+
+    fn of(b: [u8; 24]) -> Self {
+        let (session, changes) = b.split_at(16);
+        let session: [u8; 16] = session.try_into().expect("16");
+        Self {
+            session: (session != [0; 16]).then_some(Id(session)),
+            changes: u64::from_le_bytes(changes.try_into().expect("8")),
+        }
+    }
+}
+
 // ------------------------------------------------------------------ the key
 
 /// A password made into a key. Making it takes most of a second, on purpose,
@@ -120,6 +152,28 @@ impl Lock {
 
     fn of(password: &str, salt: [u8; SALT], iterations: u32) -> Self {
         Self { key: pbkdf2_sha256(password.as_bytes(), &salt, iterations), salt, iterations }
+    }
+
+    /// What tells its password from another, to be kept beside what is not
+    /// sealed with it.
+    pub fn check(&self) -> io::Result<Vec<u8>> {
+        let mut b = self.iterations.to_le_bytes().to_vec();
+        b.extend(self.salt);
+        b.extend(self.seal(0, CHECK, &[])?);
+        Ok(b)
+    }
+
+    /// The lock of `password`, if it is the one `check` was made with.
+    pub fn again(password: &str, check: &[u8]) -> Result<Self, Error> {
+        let mut from = check;
+        let n = u32::from_le_bytes(take(&mut from)?);
+        let salt = take(&mut from)?;
+        if n == 0 || n > MOST_ITERATIONS {
+            return Err(damaged("its lock").into());
+        }
+        let lock = Self::of(password, salt, n);
+        lock.open(0, CHECK, from).ok_or(Error::WrongPassword)?;
+        Ok(lock)
     }
 
     fn seal(&self, number: u64, name: &str, data: &[u8]) -> io::Result<Vec<u8>> {
@@ -158,18 +212,17 @@ fn place(number: u64, name: &str) -> Vec<u8> {
 const CHECK: &str = "check";
 const END: &str = "end";
 
-fn head(with: Option<&Lock>) -> io::Result<Vec<u8>> {
+fn head(with: Option<&Lock>, mark: Mark) -> io::Result<Vec<u8>> {
     let mut head = MAGIC.to_vec();
     head.extend(FORMAT.to_le_bytes());
+    head.extend(mark.bytes());
     let Some(lock) = with else {
         head.push(0);
         return Ok(head);
     };
     head.push(1);
-    head.extend(lock.iterations.to_le_bytes());
-    head.extend(lock.salt);
     // Tells a wrong password from a damaged file.
-    head.extend(lock.seal(0, CHECK, &[])?);
+    head.extend(lock.check()?);
     Ok(head)
 }
 
@@ -185,8 +238,8 @@ struct Writer<W> {
 }
 
 impl<W: Write> Writer<W> {
-    fn new(mut to: W, with: Option<&Lock>) -> io::Result<Self> {
-        let head = head(with)?;
+    fn new(mut to: W, with: Option<&Lock>, mark: Mark) -> io::Result<Self> {
+        let head = head(with, mark)?;
         to.write_all(&head)?;
         Ok(Self {
             to,
@@ -246,6 +299,28 @@ struct Reader {
     parts: HashMap<String, Part>,
 }
 
+/// What every file begins with, and its mark.
+fn begin(from: &mut impl Read) -> Result<(Vec<u8>, Mark), Error> {
+    if !matches!(take::<8>(from), Ok(m) if m == *MAGIC) {
+        return Err(Error::NotAWorkbook);
+    }
+    let mut head = MAGIC.to_vec();
+    let version: [u8; 4] = take(from)?;
+    match u32::from_le_bytes(version) {
+        0 => return Err(damaged("its version").into()),
+        v if v > FORMAT => return Err(Error::Newer(v)),
+        _ => head.extend(version),
+    }
+    let mark: [u8; 24] = take(from)?;
+    head.extend(mark);
+    Ok((head, Mark::of(mark)))
+}
+
+/// The mark of the file at `path`; the rest of it is not looked at.
+pub fn mark(path: &Path) -> Result<Mark, Error> {
+    Ok(begin(&mut File::open(path)?)?.1)
+}
+
 fn take<const N: usize>(from: &mut impl Read) -> io::Result<[u8; N]> {
     let mut b = [0; N];
     from.read_exact(&mut b)?;
@@ -256,16 +331,7 @@ impl Reader {
     fn new(from: File, with: &With) -> Result<Self, Error> {
         let size = from.metadata()?.len();
         let mut from = io::BufReader::new(from);
-        if !matches!(take::<8>(&mut from), Ok(m) if m == *MAGIC) {
-            return Err(Error::NotAWorkbook);
-        }
-        let mut head = MAGIC.to_vec();
-        let version: [u8; 4] = take(&mut from)?;
-        match u32::from_le_bytes(version) {
-            0 => return Err(damaged("its version").into()),
-            v if v > FORMAT => return Err(Error::Newer(v)),
-            _ => head.extend(version),
-        }
+        let (mut head, _) = begin(&mut from)?;
         let [locked] = take(&mut from)?;
         head.push(locked);
         let lock = match locked {
@@ -438,7 +504,7 @@ impl Target for One {
 // ------------------------------------------------------------------ the two
 
 /// Writes `db`, as it is now, to `to`; how many bytes.
-fn write(db: &Database, to: Box<dyn Write + Send>, with: Option<&Lock>) -> Result<u64, Error> {
+fn write(db: &Database, to: Box<dyn Write + Send>, with: Option<&Lock>, mark: Mark) -> Result<u64, Error> {
     // One at a time: each clears up what is kept.
     static ONE: Mutex<()> = Mutex::new(());
     let _one = lock(&ONE);
@@ -456,7 +522,7 @@ fn write(db: &Database, to: Box<dyn Write + Send>, with: Option<&Lock>) -> Resul
     };
     // Killed while saving, it is still there, and no other could be made.
     let_go()?;
-    let side = Arc::new(Mutex::new(Side::To(Some(Writer::new(to, with)?))));
+    let side = Arc::new(Mutex::new(Side::To(Some(Writer::new(to, with, mark)?))));
     let address = Address::new(Arc::clone(&side));
     let done = backup(&kv, &address.url(), true, None);
     let_go()?;
@@ -489,10 +555,10 @@ impl Drop for Beside {
 ///
 /// Whatever happens meanwhile, at `path` is the old file whole or the new one
 /// whole. A program killed can leave one named `.<name>.saving-…` beside it.
-pub fn save(db: &Database, path: &Path, with: Option<&Lock>) -> Result<u64, Error> {
+pub fn save(db: &Database, path: &Path, with: Option<&Lock>, mark: Mark) -> Result<u64, Error> {
     let beside = Beside::of(path)?;
     let file = File::create(&beside.0)?;
-    let bytes = write(db, Box::new(io::BufWriter::new(file.try_clone()?)), with)?;
+    let bytes = write(db, Box::new(io::BufWriter::new(file.try_clone()?)), with, mark)?;
     // On the disk, not only on its way there; then read back.
     file.sync_all()?;
     drop(file);
@@ -510,9 +576,22 @@ pub fn save(db: &Database, path: &Path, with: Option<&Lock>) -> Result<u64, Erro
 /// error what is in it is of no use. With a password, what it is saved with.
 pub fn load(path: &Path, password: Option<&str>, db: &Database) -> Result<Option<Lock>, Error> {
     let kv = db.kv().ok_or_else(|| Error::Engine("the workbook is closed".into()))?;
-    let reader = Reader::new(File::open(path)?, &With::Password(password))?;
+    Ok(load_into(path, password, &kv)?.0)
+}
+
+/// The same into the engine itself, where nothing runs yet; and the file's
+/// mark, of the very file that was read.
+pub fn load_into(
+    path: &Path,
+    password: Option<&str>,
+    kv: &Arc<dyn Kv>,
+) -> Result<(Option<Lock>, Mark), Error> {
+    let mut file = File::open(path)?;
+    let mark = begin(&mut file)?.1;
+    file.rewind()?;
+    let reader = Reader::new(file, &With::Password(password))?;
     let lock = reader.lock.clone();
     let address = Address::new(Arc::new(Mutex::new(Side::From(reader))));
-    restore(&kv, &nucleus_embedded::registry(), &address.url()).map_err(|e| Error::Engine(e.to_string()))?;
-    Ok(lock)
+    restore(kv, &nucleus_embedded::registry(), &address.url()).map_err(|e| Error::Engine(e.to_string()))?;
+    Ok((lock, mark))
 }

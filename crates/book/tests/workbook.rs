@@ -255,6 +255,16 @@ fn there_is_always_room_between_two_rows() {
 /// As the window asks it: in JSON.
 #[test]
 fn it_is_asked_in_json() {
+    // In a program of its own: the user's data is found by an environment.
+    if std::env::var_os("NUCLEUS_WORKBOOK_DATA").is_none() {
+        let dir = Folder::new("json");
+        let me = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "it_is_asked_in_json", "--nocapture"])
+            .env("NUCLEUS_WORKBOOK_DATA", dir.0.join("data"))
+            .status();
+        assert!(me.unwrap().success());
+        return;
+    }
     let r = Registry::new().unwrap();
     let ask = |q: Value| r.answer(&q).unwrap_or_else(|e| panic!("{q}: {e}"));
     let book = ask(json!({"do": "book.new"}));
@@ -274,7 +284,17 @@ fn it_is_asked_in_json() {
     assert_eq!(ask(json!({"do": "book.describe", "book": book}))["undo"], "set_cells");
     assert_eq!(ask(json!({"do": "book.undo", "book": book})), true);
     assert_eq!(seen()["rows"][1], json!([rows[1], null]));
-    ask(json!({"do": "book.close", "book": book}));
+    assert_eq!(r.answer(&json!({"do": "book.close", "book": book})).unwrap_err().code, "unsaved");
+    ask(json!({"do": "book.close", "book": book, "lose": true}));
+    let new = ask(json!({"do": "book.new", "sheet": "Lap 1"}));
+    let d = ask(json!({"do": "book.describe", "book": new}));
+    assert_eq!((&d["sheets"][0]["name"], &d["undo"]), (&json!("Lap 1"), &Value::Null));
+    assert_eq!(d["file"]["unsaved"], false, "{d}");
+    ask(json!({"do": "book.close", "book": new}));
+    ask(json!({"do": "desk.set", "name": "a", "value": 1}));
+    assert_eq!(ask(json!({"do": "desk.settings"})), json!({"a": 1}));
+    ask(json!({"do": "desk.set", "name": "a", "value": null}));
+    assert_eq!(ask(json!({"do": "desk.settings"})), json!({}));
     let e = r.answer(&json!({"do": "book.undo", "book": book})).unwrap_err();
     assert_eq!(e.code, "no_book");
 }

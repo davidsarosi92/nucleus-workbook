@@ -4,7 +4,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/words.dart';
-import 'core.dart';
+import 'desk.dart';
 
 /// What a program built on this one adds to its window. Its commands are
 /// added to the core, in Rust.
@@ -19,9 +19,12 @@ class WorkbookPart {
 }
 
 class WorkbookApp extends StatelessWidget {
-  const WorkbookApp({super.key, this.parts = const [], this.locale});
+  const WorkbookApp({super.key, this.parts = const [], this.locale, this.args = const []});
 
   final List<WorkbookPart> parts;
+
+  /// What the program was started with: files to open.
+  final List<String> args;
 
   /// Null: the system's.
   final Locale? locale;
@@ -41,59 +44,8 @@ class WorkbookApp extends StatelessWidget {
     darkTheme: ThemeData(
       colorScheme: .fromSeed(seedColor: _green, brightness: .dark),
     ),
-    home: _Start(parts: parts),
+    home: DeskPage(parts: parts, args: args),
   );
 }
 
 const _green = Color(0xFF1E7A4C);
-
-class _Start extends StatefulWidget {
-  const _Start({required this.parts});
-  final List<WorkbookPart> parts;
-
-  @override
-  State<_Start> createState() => _StartState();
-}
-
-class _StartState extends State<_Start> {
-  String? version, wrong;
-  List<String> parts = const [];
-
-  @override
-  void initState() {
-    super.initState();
-    try {
-      version = Core.engineVersion();
-      parts = Core.parts();
-    } on CoreError catch (e) {
-      wrong = e.message;
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final words = Words.of(context);
-    return Scaffold(
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: .min,
-            spacing: 12,
-            children: [
-              Text(words.appName, style: TextTheme.of(context).headlineMedium),
-              if (wrong case final w?)
-                Text(words.coreFailed(w), style: TextStyle(color: ColorScheme.of(context).error))
-              else ...[
-                Text(words.notYet),
-                Text(words.engine(version!)),
-                Text(words.parts(parts.join(', '))),
-                for (final p in widget.parts) ?p.onStart?.call(context),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}

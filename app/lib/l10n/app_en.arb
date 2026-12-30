@@ -1,11 +1,133 @@
 {
   "@@locale": "en",
   "appName": "Nucleus Workbook",
-  "notYet": "Nothing can be opened yet: the program is being built.",
+  "notYet": "The sheets cannot be seen yet: the program is being built.",
   "engine": "Built-in nucleus: {version}",
-  "@engine": { "placeholders": { "version": { "type": "String" } } },
-  "parts": "Parts: {names}",
-  "@parts": { "placeholders": { "names": { "type": "String" } } },
-  "coreFailed": "The program could not start: {reason}",
-  "@coreFailed": { "placeholders": { "reason": { "type": "String" } } }
+  "@engine": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "file": "File",
+  "create": "New",
+  "newWorkbook": "New workbook",
+  "open": "Open…",
+  "save": "Save",
+  "saveAs": "Save as…",
+  "saveItself": "Save by itself",
+  "saveNow": "Save now",
+  "close": "Close",
+  "ok": "OK",
+  "cancel": "Cancel",
+  "untitled": "Untitled",
+  "sheetName": "Sheet {n}",
+  "@sheetName": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "workbookFiles": "Workbooks",
+  "recent": "Recent",
+  "saved": "Saved",
+  "notSaved": "Not saved",
+  "saving": "Saving…",
+  "readOnly": "Read only",
+  "leftTitle": "Not saved the last time",
+  "leftText": "The program ended before these were saved. Nothing is lost from them.",
+  "leftAt": "Last worked on {at}",
+  "@leftAt": {
+    "placeholders": {
+      "at": {
+        "type": "DateTime",
+        "format": "yMMMd"
+      }
+    }
+  },
+  "recover": "Go on",
+  "forget": "Throw away",
+  "forgetTitle": "Throw away what was not saved in “{name}”?",
+  "@forgetTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "forgetText": "What the file has stays. What was not saved cannot be got back.",
+  "leaveTitle": "Save “{name}” before it is closed?",
+  "@leaveTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "leaveText": "Without that, what was changed since the last save is lost.",
+  "dontSave": "Don't save",
+  "changedTitle": "“{name}” was changed by somebody else",
+  "@changedTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "overwrite": "Overwrite",
+  "notSavedItself": "Not saved: {reason}",
+  "@notSavedItself": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "password": "Password",
+  "passwordAgain": "The same again",
+  "passwordsDiffer": "The two differ",
+  "passwordMenu": "Password…",
+  "passwordNew": "A password for the file",
+  "passwordOf": "“{name}” has a password",
+  "@passwordOf": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "passwordWarning": "A forgotten password cannot be got around: without it nobody can open the file, and neither can we.",
+  "passwordHas": "The file has a password",
+  "passwordHasText": "It can be changed or taken off. The file changes with the next save.",
+  "passwordOff": "Take off",
+  "passwordChange": "Change",
+  "errNotAWorkbook": "This file is not a workbook.",
+  "errNewer": "This workbook was made by a newer version of the program. Update the program to open it; the file is not changed.",
+  "errWrongPassword": "That is not the password.",
+  "errDamaged": "The file is damaged: it is cut short, or something changed in it.",
+  "errNotFound": "The file is not there.",
+  "errNotAllowed": "The system does not let this file or folder be read or written.",
+  "errDiskFull": "The disk is full. The file is as it was before.",
+  "errDisk": "The file could not be read or written: {reason}",
+  "@errDisk": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "errNotOnlyData": "There is more in this file than data, something this program would not put there. It is not opened, as it might do harm.",
+  "errChangedOutside": "Somebody else changed the file since it was opened here. If it is overwritten, what they did is lost.",
+  "errOpenElsewhere": "That file is open in another window.",
+  "errReadOnly": "This workbook is open in another window. Here it can only be looked at, as it was last saved.",
+  "errOther": "It could not be done: {reason}",
+  "@errOther": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  }
 }

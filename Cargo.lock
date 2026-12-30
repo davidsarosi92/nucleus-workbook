@@ -834,6 +834,7 @@ dependencies = [
  "nucleus-client",
  "nucleus-crypto",
  "nucleus-embedded",
+ "nucleus-kv",
  "nucleus-sql",
  "nucleus-storage",
  "serde",

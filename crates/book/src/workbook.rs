@@ -252,6 +252,12 @@ impl Workbook {
         Ok(new)
     }
 
+    /// From here on nothing before can be taken back.
+    pub fn forget_undo(&mut self) {
+        self.undo.clear();
+        self.redo.clear();
+    }
+
     /// How many changes can be taken back.
     pub fn undoable(&self) -> usize {
         self.undo.len()

@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use nucleus_client::{Client, Config, Value};
 use nucleus_embedded::{Database, MEMORY};
-use workbook_book::file::{Error, Lock, load, save};
+use workbook_book::file::{Error, Lock, Mark, load, save};
 
 struct Folder(PathBuf);
 
@@ -96,7 +96,7 @@ fn what_is_loaded_is_what_was_saved() {
     for password in [None, Some("árvíztűrő tükörfúrógép")] {
         let file = dir.at("one");
         let lock = password.map(|p| Lock::new(p).unwrap());
-        let bytes = save(&db, &file, lock.as_ref()).unwrap();
+        let bytes = save(&db, &file, lock.as_ref(), Mark::default()).unwrap();
         assert_eq!(bytes, std::fs::metadata(&file).unwrap().len());
         assert_eq!(dir.names(), ["one"], "nothing is left beside it");
         let again = Database::open(MEMORY, "").unwrap();
@@ -109,7 +109,7 @@ fn what_is_loaded_is_what_was_saved() {
         let mut c = session(&again);
         assert!(c.execute("INSERT INTO item VALUES (-1, 99, 'x', 1, NULL)", &[]).is_err());
         c.execute("INSERT INTO item VALUES (-1, 2, 'x', 1, NULL)", &[]).unwrap();
-        save(&again, &file, lock.as_ref()).unwrap();
+        save(&again, &file, lock.as_ref(), Mark::default()).unwrap();
         let third = loaded(&file, password).unwrap();
         assert_eq!(rows(&third, "SELECT count(*) FROM item"), [["5001"]]);
     }
@@ -121,16 +121,16 @@ fn a_password_locks_all_of_it() {
     let db = workbook(200);
     let (open, locked) = (dir.at("open"), dir.at("locked"));
     let lock = Lock::new("right").unwrap();
-    save(&db, &open, None).unwrap();
-    save(&db, &locked, Some(&lock)).unwrap();
+    save(&db, &open, None, Mark::default()).unwrap();
+    save(&db, &locked, Some(&lock), Mark::default()).unwrap();
     assert!(matches!(loaded(&locked, None), Err(Error::Locked)));
     assert!(matches!(loaded(&locked, Some("wrong")), Err(Error::WrongPassword)));
     assert!(loaded(&locked, Some("right")).is_ok());
     // Two savings with one password have nothing in common to compare.
     let first = std::fs::read(&locked).unwrap();
-    save(&db, &locked, Some(&lock)).unwrap();
+    save(&db, &locked, Some(&lock), Mark::default()).unwrap();
     let second = std::fs::read(&locked).unwrap();
-    let same = first.iter().zip(&second).skip(33).filter(|(a, b)| a == b).count();
+    let same = first.iter().zip(&second).skip(57).filter(|(a, b)| a == b).count();
     assert!(same < first.len() / 50, "{same} of {}", first.len());
     // A word of a cell, which is found in the open one.
     let has = |f: &[u8]| f.windows(7).any(|w| w == "Kovács".as_bytes());
@@ -157,7 +157,7 @@ fn a_damaged_file_is_told_and_harms_nothing() {
     std::fs::write(&bad, "").unwrap();
     assert!(matches!(loaded(&bad, None), Err(Error::NotAWorkbook)));
     let file = dir.at("whole");
-    save(&db, &file, None).unwrap();
+    save(&db, &file, None, Mark::default()).unwrap();
     let whole = std::fs::read(&file).unwrap();
     let mut newer = whole.clone();
     newer[8] = 2;
@@ -182,11 +182,11 @@ fn a_damaged_file_is_told_and_harms_nothing() {
 fn a_damaged_file_with_a_password_is_told() {
     let dir = Folder::new("damaged-locked");
     let (file, bad) = (dir.at("whole"), dir.at("bad"));
-    save(&workbook(300), &file, Some(&Lock::new("p").unwrap())).unwrap();
+    save(&workbook(300), &file, Some(&Lock::new("p").unwrap()), Mark::default()).unwrap();
     let whole = std::fs::read(&file).unwrap();
     let mut s = 7;
     for _ in 0..8 {
-        let at = 80 + dice(&mut s, whole.len() - 80);
+        let at = 104 + dice(&mut s, whole.len() - 104);
         let mut b = whole.clone();
         b[at] ^= 1;
         std::fs::write(&bad, b).unwrap();
@@ -200,14 +200,14 @@ fn a_damaged_file_with_a_password_is_told() {
 fn saving_keeps_nothing_behind() {
     let dir = Folder::new("behind");
     let db = workbook(100);
-    save(&db, &dir.at("one"), None).unwrap();
+    save(&db, &dir.at("one"), None, Mark::default()).unwrap();
     // One that fails, too.
-    assert!(save(&db, &dir.at("no such folder").join("one"), None).is_err());
+    assert!(save(&db, &dir.at("no such folder").join("one"), None, Mark::default()).is_err());
     let kv = db.kv().unwrap();
     assert_eq!(kv.branches().unwrap().len(), 1, "the main one alone");
     // Killed while saving, a program leaves one; it is cleared up.
     kv.create_branch("nc-backup-left-000001").unwrap();
-    save(&db, &dir.at("one"), None).unwrap();
+    save(&db, &dir.at("one"), None, Mark::default()).unwrap();
     assert_eq!(kv.branches().unwrap().len(), 1, "the main one alone");
 }
 
@@ -235,7 +235,7 @@ fn work_goes_on_while_it_is_saved() {
         let mut last = 0;
         for i in 0..15 {
             let file = dir.at("one");
-            save(&db, &file, None).unwrap();
+            save(&db, &file, None, Mark::default()).unwrap();
             let again = loaded(&file, None).unwrap();
             let count = |t: &str| {
                 let r = rows(&again, &format!("SELECT count(*) FROM {t}"));
@@ -262,7 +262,7 @@ fn child() {
     loop {
         n += 1;
         c.execute(&format!("INSERT INTO s VALUES ({n}, repeat(md5('{n}'), 200))"), &[]).unwrap();
-        save(&db, &dir.join("one"), None).unwrap();
+        save(&db, &dir.join("one"), None, Mark::default()).unwrap();
         // Told to the user: from here on the file holds it.
         std::fs::write(dir.join("told.new"), n.to_string()).unwrap();
         std::fs::rename(dir.join("told.new"), dir.join("told")).unwrap();
@@ -309,7 +309,7 @@ fn on_a_full_disk_the_old_file_stays() {
     let Some(disk) = std::env::var_os("FILE_SMALL_DISK") else { return };
     let file = Path::new(&disk).join("one");
     let small = workbook(100);
-    save(&small, &file, None).unwrap();
+    save(&small, &file, None, Mark::default()).unwrap();
     let big = workbook(0);
     // Random, so that it does not compress.
     session(&big)
@@ -320,7 +320,7 @@ fn on_a_full_disk_the_old_file_stays() {
         )
         .unwrap();
     for _ in 0..3 {
-        let e = save(&big, &file, None).unwrap_err();
+        let e = save(&big, &file, None, Mark::default()).unwrap_err();
         println!("told: {e}");
         assert_eq!(
             std::fs::read_dir(&disk)

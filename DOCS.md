@@ -22,11 +22,18 @@ in `with`, what the window needs besides to say it in the user's language.
 |---|---|
 | `parts` | the parts the core was put together from |
 | `engine.version` | the version of the nucleus built in |
-| `book.new` | a new workbook's number, `book` in all below |
-| `book.describe` | its sheets and columns, and what `undo` and `redo` would take back or do again |
+| `book.new` | a new workbook's number, `book` in all below; with a first sheet if `sheet` names one |
+| `book.open` a `path`, with a `password` or null | the same: what a killed program left of it, or the file. Codes `locked` and `wrong_password` ask for a password |
+| `book.recover` a `left`, with a `password` or null | the same, for one of `desk.left` |
+| `book.save`, to another `path` or null, `over` or not | code `changed_outside`: the file is not as this workbook left it, and only `over` writes there |
+| `book.password` | sets the `password`, or with null takes it off; the file has it after the next save |
+| `book.describe` | its sheets and columns, what `undo` and `redo` would take back or do again, and in `file` its path and whether it is saved, read only, recovered |
 | `book.change` with a `change` | the ids of what is `new`. A change is done whole or not at all |
 | `book.undo`, `book.redo` | whether there was anything |
-| `book.close` | |
+| `book.close` | code `unsaved` if something would be lost, unless `lose` |
+| `desk.left` | what killed programs left unsaved; `desk.forget` a `left` throws one away |
+| `desk.recent`, `desk.settings`, `desk.set` a `name` to a `value` | files opened lately; what the user set |
+| `desk.at` a `folder` | the data is kept there: for tests, as is `NUCLEUS_WORKBOOK_DATA` in the environment |
 | `view.open` on a `sheet` | a `view`, and the `count` of its rows |
 | `view.rows` of a `view`, `from`, `count` | the `count` of all rows, and the `rows` asked: each its id, then its values as texts in the order of the columns, `null` where empty |
 | `view.find` a `row` | which one it is in the view |
@@ -54,14 +61,24 @@ An open workbook is a database in a folder. `file::save(&db, path, lock)` writes
 `file::load(path, password, &db)` fills a new database from it.
 
 - **Saving** writes beside the old file, puts it on the disk, reads it back, and only then takes the old one's place. A program killed can leave `.<name>.saving-…` there.
-- **In it** are the parts of a full nucleus backup, with hashes of each, so a file cut short or changed by accident is told. `file.rs` describes the format. Its extension is not decided.
+- **In it** are the parts of a full nucleus backup, with hashes of each, so a file cut short or changed by accident is told. `file.rs` describes the format. Its extension is `ncwb`.
 - **A password** is made into a `Lock` once, which takes most of a second; `load` gives it back for the savings after. All but the head is sealed then. The database's folder is **not** encrypted.
 - Without a password anyone can change a file so that it seems whole: what is loaded is not to be trusted by that.
 
 | In `crates/book` | What it does |
 |---|---|
 | `tests/file.rs` | there and back, a password, damaged files, saving during work, killed while saving (`FILE_KILLS`), a full disk (`FILE_SMALL_DISK` names one of a few MB) |
+| `tests/desk.rs` | a workbook's life, two at one file, changed outside, left by a killed program, files that hold more than data; killed at any moment: `DESK_KILLS=1000 cargo test --release -p workbook-book --test desk killed` |
 | `examples/file.rs` | times, sizes and memory: `cargo run --release -p workbook-book --example file -- <new folder> <rows>` |
+
+## The workbooks being worked on
+
+`desk.rs` keeps them, and its head shows the folders. A workbook's folder is held by a lock as long as it is open, so one that nobody holds was left by a
+program that was killed: opening its file goes on from there. Saving runs beside the work; what is changed meanwhile counts as not saved.
+Every file has a mark of the working copy it was saved from and after how many changes, so a file somebody else wrote is noticed.
+
+A window holds one workbook. A second one is a second program (`files.dart`); macOS hands a double-clicked file to the one that runs. On Windows and Linux the
+file type is registered by the installer, which is still to come.
 
 ## Two people's changes of one row
 

@@ -4,15 +4,17 @@
 //! What the window asks of open workbooks. `DOCS.md` lists it.
 
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
+use crate::desk::{Desk, Paper, data_folder};
 use crate::fault::Fault;
 use crate::registry::{Registry, Taken};
-use crate::workbook::Workbook;
+use crate::workbook::{Change, Workbook};
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
@@ -21,20 +23,20 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 /// The workbooks open, by number. Two are asked at the same time, one is not.
 #[derive(Default)]
 pub struct Open {
-    books: Mutex<HashMap<u64, Arc<Mutex<Workbook>>>>,
+    books: Mutex<HashMap<u64, Arc<Paper>>>,
     last: AtomicU64,
 }
 
 impl Open {
     /// Takes one in; its number.
-    pub fn add(&self, book: Workbook) -> u64 {
+    pub fn add(&self, book: Paper) -> u64 {
         let n = self.last.fetch_add(1, Ordering::Relaxed) + 1;
-        lock(&self.books).insert(n, Arc::new(Mutex::new(book)));
+        lock(&self.books).insert(n, Arc::new(book));
         n
     }
 
     /// The one a request names in `book`.
-    pub fn get(&self, q: &Value) -> Result<Arc<Mutex<Workbook>>, Fault> {
+    pub fn get(&self, q: &Value) -> Result<Arc<Paper>, Fault> {
         let n: u64 = arg(q, "book")?;
         lock(&self.books)
             .get(&n)
@@ -42,11 +44,12 @@ impl Open {
             .ok_or_else(|| Fault::new("no_book", format!("no workbook {n} is open")))
     }
 
-    /// Lets it go.
-    pub fn remove(&self, q: &Value) -> Result<(), Fault> {
-        let n: u64 = arg(q, "book")?;
-        let b = lock(&self.books).remove(&n);
-        b.map(drop).ok_or_else(|| Fault::new("no_book", format!("no workbook {n} is open")))
+    /// Closes it, unless something is not saved and not to be lost.
+    pub fn close(&self, q: &Value) -> Result<(), Fault> {
+        let paper = self.get(q)?;
+        paper.close(q["lose"] == true)?;
+        lock(&self.books).remove(&arg(q, "book")?);
+        Ok(())
     }
 }
 
@@ -55,25 +58,82 @@ pub fn arg<T: DeserializeOwned>(q: &Value, name: &str) -> Result<T, Fault> {
     serde_json::from_value(q[name].clone()).map_err(|e| format!("`{name}`: {e}").into())
 }
 
+/// Another folder for the data than the user's, once asked for.
+static ELSEWHERE: Mutex<Option<PathBuf>> = Mutex::new(None);
+
+/// The user's own desk.
+fn desk() -> Result<Desk, Fault> {
+    if let Some(folder) = lock(&ELSEWHERE).clone() {
+        return Desk::at(folder);
+    }
+    Desk::at(data_folder().ok_or_else(|| Fault::new("no_home", "the user has no folder for data".into()))?)
+}
+
 /// Adds the commands.
 pub fn register(r: &mut Registry) -> Result<(), Taken> {
     let open = Arc::new(Open::default());
 
     let o = Arc::clone(&open);
-    r.command("book.new", move |_| Ok(json!(o.add(Workbook::in_memory()?))))?;
+    r.command("book.new", move |q| {
+        // With a first sheet, of this name.
+        let first: Option<String> = arg(q, "sheet")?;
+        let begin = |b: &mut Workbook| {
+            first.map_or(Ok(()), |name| b.change(&Change::AddSheet { name, before: None }).map(drop))
+        };
+        Ok(json!(o.add(desk()?.new_with(begin)?)))
+    })?;
     let o = Arc::clone(&open);
-    r.command("book.close", move |q| o.remove(q).map(|()| Value::Null))?;
+    r.command("book.close", move |q| o.close(q).map(|()| Value::Null))?;
+    let o = Arc::clone(&open);
+    r.command("book.open", move |q| {
+        let (path, password): (PathBuf, Option<String>) = (arg(q, "path")?, arg(q, "password")?);
+        Ok(json!(o.add(desk()?.open(&path, password.as_deref())?)))
+    })?;
+    let o = Arc::clone(&open);
+    r.command("book.recover", move |q| {
+        let password: Option<String> = arg(q, "password")?;
+        Ok(json!(o.add(desk()?.recover(arg(q, "left")?, password.as_deref())?)))
+    })?;
+    let o = Arc::clone(&open);
+    r.command("book.save", move |q| {
+        let to: Option<PathBuf> = arg(q, "path")?;
+        o.get(q)?.save(to.as_deref(), q["over"] == true).map(|()| Value::Null)
+    })?;
+    let o = Arc::clone(&open);
+    r.command("book.password", move |q| {
+        let password: Option<String> = arg(q, "password")?;
+        o.get(q)?.set_password(password.as_deref()).map(|()| Value::Null)
+    })?;
+    let o = Arc::clone(&open);
+    r.command("book.describe", move |q| {
+        let paper = o.get(q)?;
+        let mut d = paper.with(|b| Ok(b.describe()))?;
+        d["file"] = paper.describe()?;
+        Ok(d)
+    })?;
+    r.command("desk.at", |q| {
+        *lock(&ELSEWHERE) = arg(q, "folder")?;
+        Ok(Value::Null)
+    })?;
+    r.command("desk.left", |_| Ok(json!(desk()?.left()?)))?;
+    r.command("desk.forget", |q| desk()?.forget(arg(q, "left")?).map(|()| Value::Null))?;
+    r.command("desk.settings", |_| Ok(desk()?.settings()))?;
+    r.command("desk.set", |q| {
+        desk()?.set(&arg::<String>(q, "name")?, q["value"].clone()).map(|()| Value::Null)
+    })?;
+    r.command("desk.recent", |_| Ok(json!(desk()?.recent())))?;
 
-    // Each of an open workbook.
-    let mut on = |name, f: fn(&mut Workbook, &Value) -> Result<Value, Fault>| {
+    // Each of an open workbook; those of `book` change it.
+    let mut on = |name: &'static str, f: fn(&mut Workbook, &Value) -> Result<Value, Fault>| {
         let o = Arc::clone(&open);
         r.command(name, move |q| {
-            let book = o.get(q)?;
-            let mut book = lock(&book);
-            f(&mut book, q)
+            let paper = o.get(q)?;
+            if name.starts_with("book.") {
+                paper.writable()?;
+            }
+            paper.with(|b| f(b, q))
         })
     };
-    on("book.describe", |b, _| Ok(b.describe()))?;
     on("book.change", |b, q| Ok(json!({"new": b.change(&arg(q, "change")?)?})))?;
     on("book.undo", |b, _| Ok(json!(b.undo()?)))?;
     on("book.redo", |b, _| Ok(json!(b.redo()?)))?;

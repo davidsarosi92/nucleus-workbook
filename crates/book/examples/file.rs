@@ -16,7 +16,7 @@ use std::time::Instant;
 
 use nucleus_client::{Client, Config};
 use nucleus_embedded::Database;
-use workbook_book::file::{Lock, load, save};
+use workbook_book::file::{Lock, Mark, load, save};
 
 fn size(p: &Path) -> u64 {
     let Ok(all) = std::fs::read_dir(p) else { return std::fs::metadata(p).map_or(0, |m| m.len()) };
@@ -47,7 +47,7 @@ fn main() {
         load(Path::new(file), None, &db).unwrap();
         println!("opened in {:.3} s, {} MB of memory", t.elapsed().as_secs_f64(), memory());
         let t = Instant::now();
-        save(&db, Path::new(file), None).unwrap();
+        save(&db, Path::new(file), None, Mark::default()).unwrap();
         println!("saved in {:.3} s, {} MB of memory", t.elapsed().as_secs_f64(), memory());
         return;
     }
@@ -84,7 +84,7 @@ fn main() {
         let file = dir.join(name.replace(", ", "-").replace(' ', "-"));
         let lock = password.map(|p| Lock::new(p).unwrap()); // once, when it is given
         let t = Instant::now();
-        let bytes = save(&db, &file, lock.as_ref()).unwrap();
+        let bytes = save(&db, &file, lock.as_ref(), Mark::default()).unwrap();
         say(name, t, bytes);
         let back = dir.join("back");
         let t = Instant::now();
@@ -99,7 +99,7 @@ fn main() {
     let before = size(&work);
     for i in 0..10 {
         run(&format!("UPDATE s SET note = 'x{i}' WHERE place % 100 = {i}"));
-        save(&db, &dir.join("save"), None).unwrap();
+        save(&db, &dir.join("save"), None, Mark::default()).unwrap();
     }
     println!(
         "{:<34} {:>11} {:>9.2} MB, from {:.2}",

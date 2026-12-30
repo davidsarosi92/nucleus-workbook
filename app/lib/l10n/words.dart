@@ -106,7 +106,7 @@ abstract class Words {
   /// No description provided for @notYet.
   ///
   /// In en, this message translates to:
-  /// **'Nothing can be opened yet: the program is being built.'**
+  /// **'The sheets cannot be seen yet: the program is being built.'**
   String get notYet;
 
   /// No description provided for @engine.
@@ -115,17 +115,341 @@ abstract class Words {
   /// **'Built-in nucleus: {version}'**
   String engine(String version);
 
-  /// No description provided for @parts.
+  /// No description provided for @file.
   ///
   /// In en, this message translates to:
-  /// **'Parts: {names}'**
-  String parts(String names);
+  /// **'File'**
+  String get file;
 
-  /// No description provided for @coreFailed.
+  /// No description provided for @create.
   ///
   /// In en, this message translates to:
-  /// **'The program could not start: {reason}'**
-  String coreFailed(String reason);
+  /// **'New'**
+  String get create;
+
+  /// No description provided for @newWorkbook.
+  ///
+  /// In en, this message translates to:
+  /// **'New workbook'**
+  String get newWorkbook;
+
+  /// No description provided for @open.
+  ///
+  /// In en, this message translates to:
+  /// **'Open…'**
+  String get open;
+
+  /// No description provided for @save.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get save;
+
+  /// No description provided for @saveAs.
+  ///
+  /// In en, this message translates to:
+  /// **'Save as…'**
+  String get saveAs;
+
+  /// No description provided for @saveItself.
+  ///
+  /// In en, this message translates to:
+  /// **'Save by itself'**
+  String get saveItself;
+
+  /// No description provided for @saveNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Save now'**
+  String get saveNow;
+
+  /// No description provided for @close.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get close;
+
+  /// No description provided for @ok.
+  ///
+  /// In en, this message translates to:
+  /// **'OK'**
+  String get ok;
+
+  /// No description provided for @cancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get cancel;
+
+  /// No description provided for @untitled.
+  ///
+  /// In en, this message translates to:
+  /// **'Untitled'**
+  String get untitled;
+
+  /// No description provided for @sheetName.
+  ///
+  /// In en, this message translates to:
+  /// **'Sheet {n}'**
+  String sheetName(int n);
+
+  /// No description provided for @workbookFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Workbooks'**
+  String get workbookFiles;
+
+  /// No description provided for @recent.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent'**
+  String get recent;
+
+  /// No description provided for @saved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved'**
+  String get saved;
+
+  /// No description provided for @notSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Not saved'**
+  String get notSaved;
+
+  /// No description provided for @saving.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving…'**
+  String get saving;
+
+  /// No description provided for @readOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Read only'**
+  String get readOnly;
+
+  /// No description provided for @leftTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Not saved the last time'**
+  String get leftTitle;
+
+  /// No description provided for @leftText.
+  ///
+  /// In en, this message translates to:
+  /// **'The program ended before these were saved. Nothing is lost from them.'**
+  String get leftText;
+
+  /// No description provided for @leftAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Last worked on {at}'**
+  String leftAt(DateTime at);
+
+  /// No description provided for @recover.
+  ///
+  /// In en, this message translates to:
+  /// **'Go on'**
+  String get recover;
+
+  /// No description provided for @forget.
+  ///
+  /// In en, this message translates to:
+  /// **'Throw away'**
+  String get forget;
+
+  /// No description provided for @forgetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Throw away what was not saved in “{name}”?'**
+  String forgetTitle(String name);
+
+  /// No description provided for @forgetText.
+  ///
+  /// In en, this message translates to:
+  /// **'What the file has stays. What was not saved cannot be got back.'**
+  String get forgetText;
+
+  /// No description provided for @leaveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Save “{name}” before it is closed?'**
+  String leaveTitle(String name);
+
+  /// No description provided for @leaveText.
+  ///
+  /// In en, this message translates to:
+  /// **'Without that, what was changed since the last save is lost.'**
+  String get leaveText;
+
+  /// No description provided for @dontSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Don\'t save'**
+  String get dontSave;
+
+  /// No description provided for @changedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'“{name}” was changed by somebody else'**
+  String changedTitle(String name);
+
+  /// No description provided for @overwrite.
+  ///
+  /// In en, this message translates to:
+  /// **'Overwrite'**
+  String get overwrite;
+
+  /// No description provided for @notSavedItself.
+  ///
+  /// In en, this message translates to:
+  /// **'Not saved: {reason}'**
+  String notSavedItself(String reason);
+
+  /// No description provided for @password.
+  ///
+  /// In en, this message translates to:
+  /// **'Password'**
+  String get password;
+
+  /// No description provided for @passwordAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'The same again'**
+  String get passwordAgain;
+
+  /// No description provided for @passwordsDiffer.
+  ///
+  /// In en, this message translates to:
+  /// **'The two differ'**
+  String get passwordsDiffer;
+
+  /// No description provided for @passwordMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'Password…'**
+  String get passwordMenu;
+
+  /// No description provided for @passwordNew.
+  ///
+  /// In en, this message translates to:
+  /// **'A password for the file'**
+  String get passwordNew;
+
+  /// No description provided for @passwordOf.
+  ///
+  /// In en, this message translates to:
+  /// **'“{name}” has a password'**
+  String passwordOf(String name);
+
+  /// No description provided for @passwordWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'A forgotten password cannot be got around: without it nobody can open the file, and neither can we.'**
+  String get passwordWarning;
+
+  /// No description provided for @passwordHas.
+  ///
+  /// In en, this message translates to:
+  /// **'The file has a password'**
+  String get passwordHas;
+
+  /// No description provided for @passwordHasText.
+  ///
+  /// In en, this message translates to:
+  /// **'It can be changed or taken off. The file changes with the next save.'**
+  String get passwordHasText;
+
+  /// No description provided for @passwordOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Take off'**
+  String get passwordOff;
+
+  /// No description provided for @passwordChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Change'**
+  String get passwordChange;
+
+  /// No description provided for @errNotAWorkbook.
+  ///
+  /// In en, this message translates to:
+  /// **'This file is not a workbook.'**
+  String get errNotAWorkbook;
+
+  /// No description provided for @errNewer.
+  ///
+  /// In en, this message translates to:
+  /// **'This workbook was made by a newer version of the program. Update the program to open it; the file is not changed.'**
+  String get errNewer;
+
+  /// No description provided for @errWrongPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'That is not the password.'**
+  String get errWrongPassword;
+
+  /// No description provided for @errDamaged.
+  ///
+  /// In en, this message translates to:
+  /// **'The file is damaged: it is cut short, or something changed in it.'**
+  String get errDamaged;
+
+  /// No description provided for @errNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'The file is not there.'**
+  String get errNotFound;
+
+  /// No description provided for @errNotAllowed.
+  ///
+  /// In en, this message translates to:
+  /// **'The system does not let this file or folder be read or written.'**
+  String get errNotAllowed;
+
+  /// No description provided for @errDiskFull.
+  ///
+  /// In en, this message translates to:
+  /// **'The disk is full. The file is as it was before.'**
+  String get errDiskFull;
+
+  /// No description provided for @errDisk.
+  ///
+  /// In en, this message translates to:
+  /// **'The file could not be read or written: {reason}'**
+  String errDisk(String reason);
+
+  /// No description provided for @errNotOnlyData.
+  ///
+  /// In en, this message translates to:
+  /// **'There is more in this file than data, something this program would not put there. It is not opened, as it might do harm.'**
+  String get errNotOnlyData;
+
+  /// No description provided for @errChangedOutside.
+  ///
+  /// In en, this message translates to:
+  /// **'Somebody else changed the file since it was opened here. If it is overwritten, what they did is lost.'**
+  String get errChangedOutside;
+
+  /// No description provided for @errOpenElsewhere.
+  ///
+  /// In en, this message translates to:
+  /// **'That file is open in another window.'**
+  String get errOpenElsewhere;
+
+  /// No description provided for @errReadOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'This workbook is open in another window. Here it can only be looked at, as it was last saved.'**
+  String get errReadOnly;
+
+  /// No description provided for @errOther.
+  ///
+  /// In en, this message translates to:
+  /// **'It could not be done: {reason}'**
+  String errOther(String reason);
 }
 
 class _WordsDelegate extends LocalizationsDelegate<Words> {

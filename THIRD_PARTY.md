@@ -64,6 +64,7 @@ Flutter itself is BSD-3-Clause. The app uses, each under the licence on its page
 
 - [code_assets](https://pub.dev/packages/code_assets) 2.2.0
 - [ffi](https://pub.dev/packages/ffi) 2.2.0
+- [file_selector](https://pub.dev/packages/file_selector) 1.1.0
 - [hooks](https://pub.dev/packages/hooks) 2.2.0
 - [intl](https://pub.dev/packages/intl) 0.20.3
 - [material_ui](https://pub.dev/packages/material_ui) 1.14.0

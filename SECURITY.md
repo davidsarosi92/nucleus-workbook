@@ -32,10 +32,19 @@ None yet. Later, the newest release.
 
 ## Scope
 
-There is no release yet, and the program itself opens no file, stores nothing and speaks
-to no network. In scope today: the C interface between the window and the core
+There is no release yet, and the program speaks to no network. In scope today:
+
+- **Opening a workbook** (`crates/book/src/file.rs`, `only_data.rs`): a file from elsewhere is
+  looked at before anything in it can run, and is refused if it holds more than a workbook's data.
+- **What is stored** (`crates/book/src/desk.rs`): each open workbook is a folder in the user's own
+  data (on macOS `~/Library/Application Support/Nucleus Workbook`), which only they may read on macOS
+  and Linux. It is **not encrypted**, even if the file has a password, and goes when the
+  workbook is closed. Names of recent files and settings are there too.
+- **A password** seals the file, not that folder.
+
+Also in scope: the C interface between the window and the core
 (`crates/ffi`), the rule that merges what devices send (`crates/share/src/merge.rs`), the hub's port and certificates (`crates/hub`), a device's
-connection to it (`crates/share/src/reach.rs`), and reading, writing and locking a workbook file (`crates/book/src/file.rs`), none of which the window uses yet, what is built in ([THIRD_PARTY.md](THIRD_PARTY.md)), and this
+connection to it (`crates/share/src/reach.rs`), none of which the window uses yet, what is built in ([THIRD_PARTY.md](THIRD_PARTY.md)), and this
 repository's own workflows. What is opened, stored, sent or received is added
 here with the change that brings it.
 

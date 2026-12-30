@@ -1,0 +1,128 @@
+// SPDX-FileCopyrightText: 2026 Dávid Sárosi
+// SPDX-License-Identifier: AGPL-3.0-only
+
+/// An open workbook, as the window sees it.
+library;
+
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+
+import 'core.dart';
+
+/// Pictures and tests wait less.
+@visibleForTesting
+Duration pause = const Duration(seconds: 2);
+
+class Book extends ChangeNotifier {
+  Book._(this._number) {
+    _read();
+  }
+
+  /// A new one, with a sheet of this name.
+  static Book create(String sheet) => Book._(Core.ask('book.new', {'sheet': sheet}) as int);
+
+  static Future<Book> open(String path, {String? password}) async =>
+      Book._(await Core.later('book.open', {'path': path, 'password': password}) as int);
+
+  /// Goes on with what a killed program left.
+  static Future<Book> recover(String left, {String? password}) async =>
+      Book._(await Core.later('book.recover', {'left': left, 'password': password}) as int);
+
+  final int _number;
+  late Map<String, dynamic> _is;
+  Timer? _soon;
+  bool _saving = false, _closed = false;
+
+  /// Why it could not be saved by itself; it is not tried again until the
+  /// user has done something about it.
+  CoreError? trouble;
+
+  Map<String, dynamic> get _file => _is['file'] as Map<String, dynamic>;
+  String? get path => _file['path'] as String?;
+  bool get readOnly => _file['read_only'] as bool;
+  bool get unsaved => _file['unsaved'] as bool;
+  bool get hasPassword => _file['password'] as bool;
+  bool get recovered => _file['recovered'] as bool;
+  bool get saving => _saving;
+  List<Map<String, dynamic>> get sheets => (_is['sheets'] as List).cast();
+
+  /// What would be undone and redone, by the change's name.
+  String? get undoes => _is['undo'] as String?;
+  String? get redoes => _is['redo'] as String?;
+
+  static bool get savesItself => (Core.ask('desk.settings') as Map)['save_itself'] != false;
+  static set savesItself(bool on) => Core.ask('desk.set', {'name': 'save_itself', 'value': on ? null : false});
+
+  dynamic ask(String command, [Map<String, Object?> request = const {}]) =>
+      Core.ask(command, {...request, 'book': _number});
+
+  void _read() => _is = ask('book.describe') as Map<String, dynamic>;
+
+  /// After anything that may have changed it.
+  void changed() {
+    if (_closed) return;
+    _read();
+    _soon?.cancel();
+    if (unsaved && path != null && trouble == null && savesItself) _soon = Timer(pause, _saveItself);
+    notifyListeners();
+  }
+
+  /// Makes a change; the ids of what is new.
+  List<String> change(Map<String, Object?> what) {
+    final done = ask('book.change', {'change': what}) as Map<String, dynamic>;
+    changed();
+    return (done['new'] as List).cast();
+  }
+
+  bool undo() => _took('book.undo');
+  bool redo() => _took('book.redo');
+  bool _took(String command) {
+    final did = ask(command) as bool;
+    changed();
+    return did;
+  }
+
+  Future<void> _saveItself() async {
+    if (_closed || _saving) return changed();
+    try {
+      await save();
+    } on CoreError catch (e) {
+      trouble = e;
+      notifyListeners();
+    }
+  }
+
+  /// Saves it, to its file or another; [over] what somebody else wrote there.
+  Future<void> save({String? to, bool over = false}) async {
+    _soon?.cancel();
+    _saving = true;
+    notifyListeners();
+    try {
+      await Core.later('book.save', {'book': _number, 'path': to, 'over': over});
+      trouble = null;
+    } finally {
+      _saving = false;
+      changed();
+    }
+  }
+
+  Future<void> setPassword(String? password) async {
+    await Core.later('book.password', {'book': _number, 'password': password});
+    changed();
+  }
+
+  /// Closes it; with [lose] what is not saved is lost.
+  Future<void> close({bool lose = false}) async {
+    _soon?.cancel();
+    await Core.later('book.close', {'book': _number, 'lose': lose});
+    _closed = true;
+  }
+
+  @override
+  void dispose() {
+    _soon?.cancel();
+    _closed = true;
+    super.dispose();
+  }
+}

@@ -3,6 +3,27 @@ import FlutterMacOS
 
 @main
 class AppDelegate: FlutterAppDelegate {
+  /// Files asked for before the window could take them.
+  private var waiting: [String] = []
+  private var files: FlutterMethodChannel?
+
+  /// Called by the window once it is there.
+  func connect(_ messenger: FlutterBinaryMessenger) {
+    let channel = FlutterMethodChannel(name: "workbook/files", binaryMessenger: messenger)
+    channel.setMethodCallHandler { [weak self] call, result in
+      guard call.method == "atStart", let self else { return result(FlutterMethodNotImplemented) }
+      result(self.waiting)
+      self.waiting = []
+      self.files = channel
+    }
+  }
+
+  override func application(_ application: NSApplication, open urls: [URL]) {
+    for path in urls.filter({ $0.isFileURL }).map({ $0.path }) {
+      if let files { files.invokeMethod("open", arguments: path) } else { waiting.append(path) }
+    }
+  }
+
   override func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
     return true
   }

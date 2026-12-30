@@ -8,16 +8,19 @@
 //! be asked of the core is added.
 
 pub mod commands;
+pub mod desk;
 pub mod engine;
 mod fault;
 pub mod file;
 mod id;
 mod kind;
+mod only_data;
 mod place;
 mod registry;
 mod step;
 mod workbook;
 
+pub use desk::{Desk, Paper};
 pub use fault::Fault;
 pub use id::Id;
 pub use kind::{Kind, Rules};
