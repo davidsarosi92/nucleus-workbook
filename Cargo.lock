@@ -317,6 +317,8 @@ dependencies = [
 name = "workbook-share"
 version = "0.0.1"
 dependencies = [
+ "nucleus-client",
+ "nucleus-embedded",
  "workbook-book",
 ]
 

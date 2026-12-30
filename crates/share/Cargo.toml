@@ -12,3 +12,7 @@ workspace = true
 
 [dependencies]
 workbook-book.workspace = true
+
+[dev-dependencies]
+nucleus-client.workspace = true
+nucleus-embedded.workspace = true

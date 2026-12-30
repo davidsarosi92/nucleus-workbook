@@ -176,7 +176,7 @@ works once, and the certificate's fingerprint. In an office 0.5.0's
 
 ## 5. What nucleus gives, and where it falls short
 
-> Read from the documentation of nucleus 0.5.4; tried in step 0. The hub and every device need
+> Read from the documentation of nucleus 0.5.4; 5.1 and 5.4 are tried (0.2), the rest in step 0. The hub and every device need
 > 0.5.3 or newer for all of it.
 
 | Ability | Since | Used for |
@@ -185,7 +185,7 @@ works once, and the certificate's fingerprint. In an office 0.5.0's
 | `SUBSCRIBE`, `CHANGES … WAIT` | 0.4.9 | the live grid |
 | Conflict rules; `merge:f` with a stored function | 0.4.9; **0.5.1** | merging by cell |
 | Changes found by the rows written (`sync_changes`) | **0.5.1** | a quick round, whatever the sheet's size |
-| Cancelling a running statement | 0.4.8 | breaking off sync's wait when there is something to send |
+| Cancelling a running statement | 0.4.8 | a long query broken off; **not** sync's wait (5.4) |
 | `AS OF`, branches | 0.4.9 | earlier states, "what if" |
 | Roles, column grants, row-level security | 0.4.9 | who may read and who may write a workbook |
 | `LISTEN` / `NOTIFY` | **0.5.0** | presence |
@@ -201,7 +201,9 @@ nucleus's own measurements, without network time: the server's part of a round a
 row: `server_wins` refuses the change, `last_writer_wins` loses the other's cell without a word. With `merge:f` a stored
 function decides from `before`, `server` and `device`. nucleus's documentation has one that merges columns, but it
 **refuses the whole write** if one column was changed on both sides. *Ours* keeps the server's value in that column only
-and takes the device's others. The device notes what it sent, compares it with the row in the answer, and asks D5's question where they differ.
+and takes the device's others. The value that came second is **noted by the hub**, in a synced table, in the transaction that let it go;
+its author's device asks D5's question from that. (Comparing on the device what it sent with the answer's row, as first planned, would lose the question
+if the program stopped between the two.) The noted values are text: a `json` column's `null` comes to a device as no value at all.
 A row deleted on one side and changed on the other is refused, and goes to To review.
 
 **5.2 Large sheets.** A shared sheet may have more than 100,000 rows; the first copy comes in parts and goes on
@@ -213,8 +215,9 @@ a connection's first round; after a change of structure or right, a bulk load or
 where a condition or policy reads another table. *So* policies read the row's own columns and the role, or a large
 sheet is slow for everybody and past 100,000 rows cannot be copied at all. `sync_changes = whole` makes it the choice D6 asked for.
 
-**5.4 While it waits, a device's own change does not go.** An own change cancels the wait and starts a new
-round; one round at a time. An answer that comes late or twice is let go by nucleus since 0.5.3, so it cannot bring old data back.
+**5.4 While it waits, a device's own change does not go** on that connection. So a device has **two sessions** at the hub: one waits
+for the others' changes, the other sends its own at once. Breaking the wait off is no way: nucleus 0.5.4 takes the cancellation, but
+`SYNC` does not look at it while it waits. Rounds that meet each other or the typing may fail with `40001` and are run again. An answer that comes late or twice is let go by nucleus since 0.5.3, so it cannot bring old data back.
 
 **5.5 A device gets columns, not rules.** Types, `NOT NULL` and the key come;
 checks, defaults and relations do not. So a sheet's description is synced too,
@@ -826,7 +829,7 @@ steps 3 and 4 may change places.
 
 ### Step 0: trial
 
-The trial's code is in `trial/` and is thrown away; the random sync test and the merge function's cases stay.
+The trial's code is in `trial/` and is thrown away. What 0.2 made stays, in `crates/share`: the merge function, its cases and the random tests.
 
 **0.1 Repository and skeleton** — done on 2026-12-30
 - Workspace with `book`, `share`, `hub`, `ffi` (`ai` when its turn comes); nucleus 0.5.4 pinned; the toolchain as nucleus's.
@@ -834,11 +837,12 @@ The trial's code is in `trial/` and is thrown away; the random sync test and the
 - An empty Flutter window that calls the core, with the workbench's build hook as the pattern. One command that runs formatting, lints and tests.
 - *Done when* a window shows the version of the built-in nucleus, on macOS; `share` can be left out of the build; a trial part is added without a change here.
 
-**0.2 Sync trial**
-- A hub with a history and N devices as embedded databases in one test; `SYNC` rounds driven by us, the wait broken off for an own change.
+**0.2 Sync trial** — done on 2026-12-30
+- A hub with a history and N devices as embedded databases in one test; `SYNC` rounds driven by us, an own change sent while another session waits (5.4).
 - Our merge function (5.1) with the table of cases; the lost value noticed on the device.
 - A random test with a fixed seed: writes, broken connections, crashes, answers lost, late or doubled.
 - *Done when* thousands of random runs end with equal databases, and every write is in or accounted for.
+- *Found:* 3,000 random runs and 60 kills, nothing lost or applied twice, and nobody's value overwritten unseen. Within one machine a change was seen by the other device in 20 ms at most; over a network it is 0.5's to measure.
 
 **0.3 Hub trial**
 - `nucleus-server`'s `serve` over `Database::kv()` inside our process, with TLS (a module of its own, not in the embedded edition), certificates on both sides, a pinned fingerprint.

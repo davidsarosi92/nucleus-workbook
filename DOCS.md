@@ -7,7 +7,8 @@ What is built. What is to be built is in `PLAN.md`.
 | | |
 |---|---|
 | `crates/book` | the engine beneath (`engine`), and the registry of commands (`Registry`, `Part`) |
-| `crates/share`, `crates/hub` | places for working together; nothing in them yet |
+| `crates/share` | working together: so far the rule by which two people's changes of one row meet (`merge`) |
+| `crates/hub` | the place of the hub; nothing in it yet |
 | `crates/ffi` | the C interface, and `library!`, which makes a program's library |
 | `crates/library` | this program's library: the parts above. `--no-default-features` leaves working together out |
 | `app` | the window, in Flutter. `hook/build.dart` builds the library and puts it into the app |
@@ -20,6 +21,22 @@ A request and its answer are JSON. The command is in `do`; an answer is `ok` or 
 |---|---|
 | `parts` | the parts the core was put together from |
 | `engine.version` | the version of the nucleus built in |
+
+## Two people's changes of one row
+
+`share::merge::by_cell(sheet)` gives the statements that set the rule on a sheet's table at the hub. Changes of
+different cells both stay. Of two changes of one cell the first to arrive stays, and the hub notes the other in `wb_lost`:
+author, sheet, row, column, and both values. A row deleted on one side and changed on the other: the later write is refused, and is in the
+device's `nc_sync_refused`. Nothing in the window uses this yet.
+
+| Test in `crates/share/tests` | What it does |
+|---|---|
+| `merge` | the rule, case by case |
+| `random` | devices write while requests and answers are lost, late or doubled. `SYNC_RUNS=3000 cargo test --release -p workbook-share --test random`; a failure names its `SYNC_SEED` |
+| `crash` | hub and devices killed while they work (not on Windows); `SYNC_KILLS` |
+| `wait` | an own change goes while another session waits |
+
+At the end all have the same rows, and each change is in once and over the value its author saw, or noted, or refused.
 
 ## A program built on this one
 
