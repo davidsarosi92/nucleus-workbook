@@ -46,6 +46,3 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
-
-# Made from lib/l10n/*.arb
-/lib/l10n/words*.dart

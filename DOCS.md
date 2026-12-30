@@ -40,6 +40,11 @@ Without a change here, another program can add to the core and to the window:
 
 `crates/ffi/tests/another_program.rs` does the first of these in the tests.
 
+## Texts
+
+In `app/lib/l10n/*.arb`. `flutter gen-l10n` makes `words*.dart` of them, which are in the repository too: a program
+built on this one takes the app as a package, and there nothing makes them. The checks tell if they are out of date.
+
 ## Checking
 
 `python3 tools/check.py` runs what CI runs: what can run beside each other does.

@@ -29,7 +29,7 @@ RUST = [
 ]
 FLUTTER = [
     ("flutter pub get --enforce-lockfile", APP),
-    ("flutter gen-l10n", APP),
+    ("flutter gen-l10n", APP),  # `row` fails if what it makes is not what was there
     ("dart format -l 120 --output none --set-exit-if-changed "
      "lib/main.dart lib/workbook.dart lib/src hook integration_test", APP),
     ("flutter analyze", APP),
@@ -41,7 +41,13 @@ OTHER = [
 ]
 
 
+def made():
+    """What is made of the texts: kept in the repository, as a program built on this one does not make it."""
+    return {f.name: f.read_text(encoding="utf-8") for f in (APP / "lib/l10n").glob("words*.dart")}
+
+
 def row(steps):
+    before = made()  # `pub get` makes them too
     for command, where in steps:
         start = time.time()
         words = command.split()
@@ -51,6 +57,9 @@ def row(steps):
         print(f"{'ok  ' if r.returncode == 0 else 'FAIL'} {time.time() - start:6.1f} s  {command}", flush=True)
         if r.returncode:
             print(r.stdout, flush=True)
+            return False
+        if "gen-l10n" in command and made() != before:
+            print("FAIL app/lib/l10n/words*.dart were out of date, and are made anew: commit them", flush=True)
             return False
     return True
 
