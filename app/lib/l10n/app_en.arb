@@ -1,0 +1,11 @@
+{
+  "@@locale": "en",
+  "appName": "Nucleus Workbook",
+  "notYet": "Nothing can be opened yet: the program is being built.",
+  "engine": "Built-in nucleus: {version}",
+  "@engine": { "placeholders": { "version": { "type": "String" } } },
+  "parts": "Parts: {names}",
+  "@parts": { "placeholders": { "names": { "type": "String" } } },
+  "coreFailed": "The program could not start: {reason}",
+  "@coreFailed": { "placeholders": { "reason": { "type": "String" } } }
+}

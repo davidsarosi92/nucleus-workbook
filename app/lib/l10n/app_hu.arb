@@ -1,0 +1,8 @@
+{
+  "@@locale": "hu",
+  "appName": "Nucleus Workbook",
+  "notYet": "Még semmi nem nyitható meg: a program készül.",
+  "engine": "Beépített nucleus: {version}",
+  "parts": "Részek: {names}",
+  "coreFailed": "A program nem tudott elindulni: {reason}"
+}

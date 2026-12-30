@@ -1,0 +1,7 @@
+/target
+/build
+.DS_Store
+.idea/
+.claude/
+# The makers' own working notes.
+/TERVEZET.md

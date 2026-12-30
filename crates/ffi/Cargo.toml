@@ -1,0 +1,15 @@
+[package]
+name = "workbook-ffi"
+description = "The C interface between a program's window and the core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+serde_json.workspace = true
+workbook-book.workspace = true

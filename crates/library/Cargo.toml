@@ -1,0 +1,26 @@
+[package]
+name = "workbook-library"
+description = "The library the app loads: the core with its parts"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[lib]
+name = "workbook"
+crate-type = ["cdylib", "staticlib"]
+
+[features]
+default = ["share"]
+# Working together. Without it nothing here speaks to a network.
+share = ["dep:workbook-share", "dep:workbook-hub"]
+
+[dependencies]
+workbook-book.workspace = true
+workbook-ffi.workspace = true
+workbook-hub = { workspace = true, optional = true }
+workbook-share = { workspace = true, optional = true }

@@ -1,0 +1,65 @@
+#!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 Dávid Sárosi
+# SPDX-License-Identifier: AGPL-3.0-only
+
+"""Formatting, lints and tests, those beside each other that can be.
+
+    python3 tools/check.py            all of it
+    python3 tools/check.py --quick    without the app's window
+"""
+
+import pathlib
+import shutil
+import subprocess
+import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+APP = ROOT / "app"
+DEVICE = {"darwin": "macos", "win32": "windows"}.get(sys.platform, "linux")
+
+# Each row is done in its order; the rows beside each other.
+RUST = [
+    ("cargo fmt --all --check", ROOT),
+    ("cargo clippy --locked --workspace --all-targets -- -D warnings", ROOT),
+    ("cargo clippy --locked -p workbook-library --no-default-features --all-targets -- -D warnings", ROOT),
+    ("cargo test --locked --workspace", ROOT),
+    ("cargo test --locked -p workbook-library --no-default-features", ROOT),
+]
+FLUTTER = [
+    ("flutter pub get --enforce-lockfile", APP),
+    ("flutter gen-l10n", APP),
+    ("dart format -l 120 --output none --set-exit-if-changed "
+     "lib/main.dart lib/workbook.dart lib/src hook integration_test", APP),
+    ("flutter analyze", APP),
+]
+WINDOW = [(f"flutter test integration_test/app_test.dart -d {DEVICE}", APP)]
+OTHER = [
+    (f"{sys.executable} scripts/cla.py selftest", ROOT),
+    (f"{sys.executable} tools/third_party.py check", ROOT),
+]
+
+
+def row(steps):
+    for command, where in steps:
+        start = time.time()
+        words = command.split()
+        words[0] = shutil.which(words[0]) or words[0]
+        r = subprocess.run(words, cwd=where, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                           text=True, encoding="utf-8", errors="replace")
+        print(f"{'ok  ' if r.returncode == 0 else 'FAIL'} {time.time() - start:6.1f} s  {command}", flush=True)
+        if r.returncode:
+            print(r.stdout, flush=True)
+            return False
+    return True
+
+
+def main():
+    flutter = FLUTTER + ([] if "--quick" in sys.argv[1:] else WINDOW)
+    with ThreadPoolExecutor() as pool:
+        good = list(pool.map(row, [RUST, flutter, OTHER]))
+    sys.exit(0 if all(good) else 1)
+
+
+main()
