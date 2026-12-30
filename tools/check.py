@@ -34,7 +34,8 @@ FLUTTER = [
      "lib/main.dart lib/workbook.dart lib/src hook integration_test", APP),
     ("flutter analyze", APP),
 ]
-WINDOW = [(f"flutter test integration_test/app_test.dart -d {DEVICE}", APP)]
+# A test that hangs is to be told, not waited for.
+WINDOW = [(f"flutter test integration_test/app_test.dart -d {DEVICE} --timeout 120s", APP)]
 OTHER = [
     (f"{sys.executable} scripts/cla.py selftest", ROOT),
     (f"{sys.executable} tools/third_party.py check", ROOT),

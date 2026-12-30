@@ -40,6 +40,10 @@ void main() {
   late Answers answers;
 
   setUp(() {
+    // A window that is covered or hidden gets no frames, and a test would wait
+    // for one: it is not told that it is.
+    SystemChannels.lifecycle.setMessageHandler(null);
+    WidgetsBinding.instance.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     dir = Directory(Directory.systemTemp.createTempSync('workbook').resolveSymbolicLinksSync());
     Core.ask('desk.at', {'folder': '${dir.path}/data'});
     Files.of = answers = Answers();
@@ -256,7 +260,8 @@ void main() {
         await show(t, language: language, brightness: brightness);
         expect(Theme.of(t.element(find.byType(Scaffold))).brightness, brightness);
         await see(t, hu ? 'Leltár' : 'Stock');
-        await picture(t, name);
+        // They are in the default language.
+        if (!hu) await picture(t, name);
       } finally {
         shown.deleteSync(recursive: true);
       }
@@ -313,7 +318,6 @@ void main() {
     await press(t, LogicalKeyboardKey.enter);
     expect(find.text('Ebben az oszlopban számok vannak.'), findsOneWidget);
     expect(s.grid.editing, isTrue, reason: 'it can be corrected');
-    await picture(t, 'wrong-value');
     await type(t, '7');
     expect(all(s), 'csavar\t1200,5\n\t7');
     await press(t, LogicalKeyboardKey.keyZ, command: true);
@@ -455,7 +459,7 @@ void main() {
       s.book.change({'what': 'add_sheet', 'name': hu ? 'Vevők' : 'Customers'});
       await settle(t);
       s.grid.select(CellRange((3, 1), (7, 2)));
-      await picture(t, name);
+      if (!hu) await picture(t, name);
     });
   }
 
@@ -467,9 +471,9 @@ void main() {
     await settle(t);
   }
 
-  const list = 'Termék\tMennyiség\tÁllapot\nzár\t3\túj\nábra\t10\tkész\ncsavar\t2\túj\ncukor\t\túj\nablak\t10\tkész';
+  const list = 'Product\tQuantity\tState\nlock\t3\tnew\nhinge\t10\tdone\nscrew\t2\tnew\nrivet\t\tnew\nbolt\t10\tdone';
 
-  Future<SheetViewState> listed(WidgetTester t, {String language = 'hu'}) async {
+  Future<SheetViewState> listed(WidgetTester t, {String language = 'en'}) async {
     final s = await sheet(t, language: language);
     await Clipboard.setData(const ClipboardData(text: list));
     await press(t, LogicalKeyboardKey.keyV, command: true);
@@ -479,88 +483,89 @@ void main() {
 
   testWidgets('names are offered, and columns sorted, filtered and hidden', (t) async {
     final s = await listed(t);
-    await see(t, 'Az első sor oszlopneveknek látszik.');
+    await see(t, 'The first row looks like names of columns.');
     await picture(t, 'names');
-    await tap(t, 'Legyenek ezek az oszlopnevek');
+    await tap(t, 'Use as column names');
     await until(t, () => s.rows == 5, 'the names');
-    expect([for (final c in s.columns) c['name']], ['Termék', 'Mennyiség', 'Állapot']);
+    expect([for (final c in s.columns) c['name']], ['Product', 'Quantity', 'State']);
     expect(s.columns[1]['kind'], 'number');
     await head(t, s, 0);
-    await tap(t, 'Rendezés növekvő sorrendbe');
+    await tap(t, 'Sort from the least');
     await settle(t);
-    expect(all(s), 'ablak\t10\tkész\nábra\t10\tkész\ncukor\t\túj\ncsavar\t2\túj\nzár\t3\túj');
+    expect(all(s), 'bolt\t10\tdone\nhinge\t10\tdone\nlock\t3\tnew\nrivet\t\tnew\nscrew\t2\tnew');
     await head(t, s, 2);
-    await tap(t, 'Szűrés…');
-    await see(t, 'Szűrés: Állapot');
-    await tap(t, 'kész');
+    await tap(t, 'Filter…');
+    await see(t, 'Filter: State');
+    await tap(t, 'done');
     await picture(t, 'filter');
-    await tap(t, 'Rendben');
+    await tap(t, 'OK');
     await until(t, () => s.rows == 3, 'the filter');
-    await see(t, '5 sorból 3');
+    await see(t, '3 of 5 rows');
     await head(t, s, 1);
     await picture(t, 'column-menu');
-    await tap(t, 'Oszlop elrejtése');
+    await tap(t, 'Hide the column');
     await settle(t);
-    expect(all(s), 'cukor\túj\ncsavar\túj\nzár\túj');
+    expect(all(s), 'lock\tnew\nrivet\tnew\nscrew\tnew');
     // Kept as a view, and come back to.
-    await tap(t, 'Nézetek');
-    await tap(t, 'Nézet mentése…');
-    await see(t, 'A nézet neve');
-    await t.enterText(find.byType(TextField).last, 'Újak');
-    await tap(t, 'Rendben');
+    await tap(t, 'Views');
+    await tap(t, 'Save this view…');
+    await see(t, 'Name of the view');
+    await t.enterText(find.byType(TextField).last, 'New ones');
+    await tap(t, 'OK');
     await settle(t);
-    await tap(t, 'Nézetek');
-    await tap(t, 'Minden, eredeti sorrendben');
+    await tap(t, 'Views');
+    await tap(t, 'Everything, as it is');
     await until(t, () => s.rows == 5, 'all rows');
-    expect(all(s).split('\n').first, 'zár\t3\túj');
-    await tap(t, 'Nézetek');
-    await tap(t, 'Újak');
+    expect(all(s).split('\n').first, 'lock\t3\tnew');
+    await tap(t, 'Views');
+    await tap(t, 'New ones');
     await until(t, () => s.rows == 3, 'the view');
     expect(s.columns.length, 2);
-    await tap(t, 'Minden sor');
+    await tap(t, 'Show all rows');
     await until(t, () => s.rows == 5, 'all rows again');
   });
 
   testWidgets('a column holds something else, or what is in the way is shown', (t) async {
     final s = await listed(t);
-    await tap(t, 'Legyenek ezek az oszlopnevek');
+    await tap(t, 'Use as column names');
     await until(t, () => s.rows == 5, 'the names');
     await head(t, s, 2);
-    await tap(t, 'Mit tartalmaz…');
-    await tap(t, 'Szám');
-    await see(t, '5 érték nem felel meg. Előbb ezeket kell javítani, semmi sem változott.');
-    await see(t, '1. sor: „új”');
+    await tap(t, 'What it holds…');
+    await tap(t, 'Number');
+    await see(t, '5 values are in the way. Correct them first; nothing was changed.');
+    await see(t, 'Row 1: “new”');
     await picture(t, 'kind-wrong');
-    expect(t.widget<FilledButton>(find.widgetWithText(FilledButton, 'Rendben')).onPressed, isNull);
-    await tap(t, 'Egy lista eleme');
-    await see(t, 'Mind megfelel, 5 érték:');
+    expect(t.widget<FilledButton>(find.widgetWithText(FilledButton, 'OK')).onPressed, isNull);
+    await tap(t, 'One of a list');
+    await see(t, 'All 5 values fit:');
     await picture(t, 'kind');
-    await tap(t, 'Rendben');
+    await tap(t, 'OK');
     await until(t, () => s.columns[2]['kind'] == 'choice', 'the kind');
     // Chosen from the list in the cell.
     s.grid.go(0, 2);
     await press(t, LogicalKeyboardKey.f2);
     await picture(t, 'choice');
-    await tap(t, 'kész');
+    await tap(t, 'done');
     await settle(t);
-    expect(all(s).split('\n').first, 'zár\t3\tkész');
+    expect(all(s).split('\n').first, 'lock\t3\tdone');
     // A rule, with its limit told in the user's language.
     await head(t, s, 1);
-    await tap(t, 'Szabályok…');
-    await see(t, 'Szabályok: Mennyiség');
-    await t.enterText(find.widgetWithText(TextField, 'Legalább'), '1,5');
-    await t.enterText(find.widgetWithText(TextField, 'Legfeljebb'), '1');
-    await tap(t, 'Rendben');
-    await see(t, 'A legkisebb nagyobb a legnagyobbnál.');
-    await t.tap(find.widgetWithText(TextField, 'Legfeljebb'));
+    await tap(t, 'Rules…');
+    await see(t, 'Rules for “Quantity”');
+    await t.enterText(find.widgetWithText(TextField, 'At least'), '1.5');
+    await t.enterText(find.widgetWithText(TextField, 'At most'), '1');
+    await tap(t, 'OK');
+    await see(t, 'The least is more than the greatest.');
+    await t.tap(find.widgetWithText(TextField, 'At most'));
     await settle(t);
-    await t.enterText(find.widgetWithText(TextField, 'Legfeljebb'), '100');
+    await t.enterText(find.widgetWithText(TextField, 'At most'), '100');
     await picture(t, 'rules');
-    await tap(t, 'Rendben');
+    await tap(t, 'OK');
     await settle(t);
     s.grid.go(0, 1);
     await type(t, '1');
-    await see(t, 'Legalább 1,5.');
+    await see(t, 'At least 1.5.');
+    await picture(t, 'wrong-value');
     await press(t, LogicalKeyboardKey.escape);
   });
 
@@ -568,13 +573,13 @@ void main() {
     final s = await listed(t, language: 'en');
     s.grid.go(0, 0);
     await press(t, LogicalKeyboardKey.keyF, command: true);
-    await t.enterText(find.widgetWithText(TextField, 'Find'), 'ABL');
+    await t.enterText(find.widgetWithText(TextField, 'Find'), 'BOL');
     await t.tap(find.byTooltip('Next'));
     await settle(t);
     expect(s.grid.range, CellRange((5, 0), (5, 0)));
     await t.tap(find.widgetWithText(TextField, 'Find'));
     await settle(t);
-    await t.enterText(find.widgetWithText(TextField, 'Find'), 'uj');
+    await t.enterText(find.widgetWithText(TextField, 'Find'), 'NÉW');
     await t.enterText(find.widgetWithText(TextField, 'Replace with'), 'open');
     await tap(t, 'Replace all');
     await settle(t);

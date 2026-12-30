@@ -170,7 +170,7 @@ that over the core. More than 3,000 cells are changed beside the window, which s
 
 ## Pictures
 
-`docs/screenshots` shows the window as it is, light, dark and in Hungarian. The window's test makes them, on macOS:
+`docs/screenshots` shows the window as it is, light and dark, in English, the default language. The window's test makes them, on macOS:
 
 ```sh
 cd app
