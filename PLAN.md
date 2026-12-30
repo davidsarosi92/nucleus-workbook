@@ -187,7 +187,7 @@ works once, and the certificate's fingerprint. In an office 0.5.0's
 | Changes found by the rows written (`sync_changes`) | **0.5.1** | a quick round, whatever the sheet's size |
 | Cancelling a running statement | 0.4.8 | a long query broken off; **not** sync's wait (5.4) |
 | `AS OF`, branches | 0.4.9 | earlier states, "what if" |
-| Roles, column grants, row-level security | 0.4.9 | who may read and who may write a workbook |
+| Roles, row-level security | 0.4.9 | who may read and who may write a workbook. Not by column grants: a device's write goes as the whole row, and is refused if one column of it may not be written |
 | `LISTEN` / `NOTIFY` | **0.5.0** | presence |
 | Triggers | **0.5.0** | change log, locks kept by the hub |
 | Views | **0.5.0** | readable names for a developer who uses SQL |
@@ -234,6 +234,7 @@ Start with **30 days**; what it takes on disk is to be measured.
 | Workbook | **one file**; while open, a nucleus folder in the program's own data (§15) | sent, copied and backed up as any file; the database needs a folder to work in |
 | Data sheet | one table with a `uuidv7` key | running numbers would collide between offline devices |
 | Column | a lasting inner name, a separate shown name | renaming changes no table and stops no offline device |
+| Where a column's values are | the description says which table; the sheet's own, unless said otherwise | a column can be moved without touching formulas, files or the grid |
 | Column deleted | hidden first, removed later | can be undone; writes of devices that were away do not fail |
 | Description of sheets | synced tables: sheets, columns, rules, forms, views | the same path as the data |
 | Column formula | only the formula is stored; the result is computed on the device | no result to sync, none out of date |
