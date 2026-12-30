@@ -69,7 +69,7 @@ At the end all have the same rows, and each change is in once and over the value
 | `door` | who is let in and who is not; closing; a lost device; silence |
 | `bad_network` | devices sync over TLS through connections that break after some bytes, and a hub closed now and then. `NET_RUNS=300 cargo test --release -p workbook-hub --test bad_network`; a failure names its `NET_SEED` |
 
-Two machines: `crates/hub/examples/machine.rs` says how.
+Two machines: `crates/hub/examples/machine.rs` says how. How quick it is, and what a history takes: `crates/hub/examples/measure.rs`.
 
 ## A program built on this one
 

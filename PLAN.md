@@ -231,7 +231,7 @@ and the program checks rules as one types. The hub has the last word.
 
 **5.6 The hub's history ends.** Changes alone can be sent only as far back as
 `--history` reaches; past it the sheet comes whole, and nothing is lost.
-Start with **30 days**; what it takes on disk is to be measured.
+Start with **30 days**: 0.25 KB for each changed cell (0.5).
 
 ## 6. Data model
 
@@ -884,6 +884,20 @@ The trial's code is in `trial/` and is thrown away. What 0.2 made stays, in `cra
 **0.5 Measuring and decision**
 - The table of §12: rows × devices × both `sync_changes`; the history's size on disk.
 - *Done when* the results are written down and the plan is corrected by them. **Go on** under §12's condition. If sync fails it, steps 1–3 still go on while nucleus is mended; if the file is slow, saving by itself becomes rarer.
+- **Done** (2026-12-30): **go on.** The condition was 300 ms at 10,000 rows and 5 devices; it is 2 to 4 ms. No change was lost (0.2, 0.3).
+  A hub and devices on one M2 Pro, over TLS, all on its disk, so without a real network's own time. From typing until the last of the others has it, in the middle and 95 of 100:
+
+  | Rows | Devices | First copy | `auto`: one types | all type | `whole`: one types | all type |
+  |---|---|---|---|---|---|---|
+  | 1,000 | 5 | 0.03 s | 1.7 / 3.1 ms | 4.2 / 7.3 ms | 5.2 / 7.3 ms | 4.8 / 6.7 ms |
+  | 10,000 | 5 | 0.26 s | 2.3 / 3.3 ms | 3.7 / 4.6 ms | 19 / 28 ms | 15 / 27 ms |
+  | 10,000 | 10 | 0.26 s | 2.7 / 4.5 ms | 4.4 / 6.4 ms | 30 / 58 ms | 36 / 76 ms |
+  | 100,000 | 5 | 2.6 s | 1.7 / 3.0 ms | 4.0 / 5.3 ms | 237 / 346 ms | 658 / 1290 ms |
+  | 100,000 | 10 | 2.6 s | 3.9 / 6.3 ms | 5.0 / 7.9 ms | 454 / 662 ms | 1109 / 1618 ms |
+
+  With `auto` the sheet's size does not matter. With `whole` it does: a policy that makes nucleus compare the whole (5.3) is to be avoided from about 100,000 rows.
+- **History:** a changed cell leaves 0.2 KB on the disk, with 30 days of history 0.4 KB, with a change log of whole rows too 0.9 KB. 30 days stay; the log of 4.3 holds cells, not whole rows.
+- Measured by `crates/hub/examples/measure.rs`.
 
 ### Step 1: a workbook for one
 
