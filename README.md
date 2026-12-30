@@ -6,6 +6,8 @@ Excel files.
 > **Nothing here can be used yet.** What is to be built, and in which order, is
 > in [PLAN.md](PLAN.md); how what is there works, in [DOCS.md](DOCS.md).
 
+![The window as it is now](docs/screenshots/start.png)
+
 - **A plain program with files.** A workbook is opened, edited and saved. No
   account, no network, no database to install.
 - **Columns that know what they hold.** A price is a number and a deadline a

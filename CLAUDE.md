@@ -24,6 +24,7 @@ What is to be built and why is in `PLAN.md`; what is built, in `DOCS.md`. Its us
 | an idea is taken | `ACKNOWLEDGEMENTS.md` |
 | something new is opened, received, stored, sent or run | `SECURITY.md`, its scope |
 | something works differently for a user | `CHANGELOG.md`, `DOCS.md` |
+| the window looks different, or has something new | its picture in `docs/screenshots` (`DOCS.md`, Pictures); look at it before the commit |
 | a decision is made or a milestone is done | `PLAN.md` |
 
 `tools/provenance.py` checks what a program can; the rest is for whoever writes the commit.

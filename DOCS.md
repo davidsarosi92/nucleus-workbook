@@ -66,6 +66,17 @@ built on this one takes the app as a package, and there nothing makes them. The 
 
 `python3 tools/check.py` runs what CI runs: what can run beside each other does.
 
+## Pictures
+
+`docs/screenshots` shows the window as it is, light, dark and in Hungarian. The window's test makes them, on macOS:
+
+```sh
+cd app
+flutter test integration_test/app_test.dart -d macos --dart-define=SHOTS=$PWD/../docs/screenshots
+```
+
+A new page or dialog gets its picture in that test; a changed one is made again with the change. Only made-up data is in them.
+
 ## The nucleus built in
 
 `Cargo.toml` names the release by its tag. To raise it: change the tag there, `cargo update`, run the checks,

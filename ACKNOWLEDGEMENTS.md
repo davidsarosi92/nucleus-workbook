@@ -7,6 +7,7 @@ Ideas taken from others, written here in our own code. Files that came from else
 
 - **nucleus** — modules added through a registry, the core knowing nothing of them. `crates/book/src/registry.rs`; 0.1.
 - **nucleus workbench** — a Rust core asked in JSON through two C functions, built by the app's own hook. `crates/ffi`, `app/hook`; 0.1.
+- **nucleus workbench** — the window's pictures taken by its own test. `app/integration_test`; 0.2.
 - **nucleus's documentation** — merging a row by its columns with a stored function; ours keeps the rest of the write and notes what came second. `crates/share/src/merge.rs`; 0.2.
 - **nucleus's own sync tests** — random exchanges with answers lost, late and doubled, from their description. `crates/share/tests`; 0.2.
 
