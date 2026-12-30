@@ -1,0 +1,181 @@
+// SPDX-FileCopyrightText: 2026 Dávid Sárosi
+// SPDX-License-Identifier: AGPL-3.0-only
+
+//! What a formula gives, and whether its parts go together: said while it is
+//! written, not in each row.
+
+use super::functions::{Function, Gives, Takes};
+use super::syntax::{Node, Op, What, fault};
+use super::value::Type;
+use super::{Known, program};
+use crate::fault::Fault;
+
+/// Where a formula stands.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Place {
+    /// In each row: a column is its value there.
+    Row,
+    /// Below the rows: a column is all its values.
+    Summary,
+}
+
+/// The type of the whole.
+pub fn whole(n: &Node, text: &str, place: Place, known: &[Known]) -> Result<Type, Fault> {
+    let c = Check { text, known };
+    if place == Place::Summary {
+        c.summary(n)?;
+    }
+    c.of(n)
+}
+
+struct Check<'a> {
+    text: &'a str,
+    known: &'a [Known],
+}
+
+fn name(t: Type) -> &'static str {
+    match t {
+        Type::Nothing => "nothing",
+        t => t.kind().name(),
+    }
+}
+
+impl Check<'_> {
+    fn fault(&self, n: &Node, code: &'static str, words: String) -> Fault {
+        fault(self.text, n.from, n.to, code, words)
+    }
+
+    /// Not of the type that is needed there.
+    fn wrong(&self, n: &Node, is: Type, needs: &str) -> Fault {
+        self.fault(n, "wrong_type", format!("a {} where a {needs} is needed", name(is)))
+            .with("is", name(is))
+            .with("needs", needs)
+    }
+
+    fn mixed(&self, n: &Node, a: Type, b: Type) -> Fault {
+        self.fault(n, "mixed_types", format!("a {} and a {} together", name(a), name(b)))
+            .with("one", name(a))
+            .with("other", name(b))
+    }
+
+    fn of(&self, n: &Node) -> Result<Type, Fault> {
+        Ok(match &n.what {
+            What::Number(_) => Type::Number,
+            What::Text(t) if t.is_empty() => Type::Nothing,
+            What::Text(_) => Type::Text,
+            What::Truth(_) => Type::Truth,
+            What::Column(id) => {
+                let k = self.known.iter().find(|k| k.id == *id && !k.deleted);
+                let k = k.ok_or_else(|| self.fault(n, "no_column", "a column that is gone".into()))?;
+                Type::of(k.kind)
+            }
+            What::Within(n) => self.of(n)?,
+            What::Negative(n) | What::PerCent(n) => match self.of(n)? {
+                Type::Number | Type::Nothing => Type::Number,
+                t => return Err(self.wrong(n, t, "number")),
+            },
+            What::Two(op, a, b) => self.two(n, *op, a, b)?,
+            What::Call(f, all) => self.call(n, f, all)?,
+        })
+    }
+
+    fn two(&self, n: &Node, op: Op, a: &Node, b: &Node) -> Result<Type, Fault> {
+        use Type::{Date, Moment, Nothing, Number};
+        let (x, y) = (self.of(a)?, self.of(b)?);
+        Ok(match op {
+            Op::Join => Type::Text,
+            Op::Equal | Op::Not | Op::Less | Op::More | Op::AtMost | Op::AtLeast => {
+                let go =
+                    x == y || matches!((x, y), (Nothing, _) | (_, Nothing) | (Date, Moment) | (Moment, Date));
+                if !go {
+                    return Err(self.mixed(n, x, y));
+                }
+                Type::Truth
+            }
+            Op::Plus | Op::Minus => match (x, y) {
+                (Number | Nothing, Number | Nothing) => Number,
+                (Date | Moment, Number | Nothing) => x,
+                (Number | Nothing, Date | Moment) if op == Op::Plus => y,
+                (Date | Moment, Date | Moment) if op == Op::Minus => Number,
+                (Date | Moment, Date | Moment) => return Err(self.mixed(n, x, y)),
+                (Number | Nothing | Date | Moment, y) => return Err(self.wrong(b, y, "number")),
+                (x, _) => return Err(self.wrong(a, x, "number")),
+            },
+            Op::Times | Op::Over | Op::Power => {
+                for (n, t) in [(a, x), (b, y)] {
+                    if !matches!(t, Number | Nothing) {
+                        return Err(self.wrong(n, t, "number"));
+                    }
+                }
+                Number
+            }
+        })
+    }
+
+    fn call(&self, n: &Node, f: &Function, all: &[Node]) -> Result<Type, Fault> {
+        let mut types = vec![];
+        for (i, a) in all.iter().enumerate() {
+            let t = self.of(a)?;
+            let takes = f.param(i).map_or(Takes::Any, |p| p.takes);
+            let (fits, needs) = match takes {
+                Takes::Number | Takes::Numbers => (t == Type::Number, "number"),
+                Takes::Ordered => (matches!(t, Type::Number | Type::Date | Type::Moment), "number"),
+                Takes::Day => (matches!(t, Type::Date | Type::Moment), "date"),
+                Takes::Truth => (t == Type::Truth, "truth"),
+                Takes::Text | Takes::Any => (true, ""),
+            };
+            if !fits && t != Type::Nothing {
+                return Err(self.wrong(a, t, needs));
+            }
+            types.push(t);
+        }
+        match f.gives {
+            Gives::One(t) => Ok(t),
+            Gives::As(from, by) => {
+                let mut is = Type::Nothing;
+                for t in types.iter().skip(from).step_by(by) {
+                    is = match (is, *t) {
+                        (Type::Nothing, t) => t,
+                        (is, t) if is == t || t == Type::Nothing => is,
+                        (is, t) => return Err(self.mixed(n, is, t)),
+                    };
+                }
+                Ok(is)
+            }
+        }
+    }
+
+    /// Below the rows each column stands in a function that takes many rows,
+    /// and that in none other that would take them again.
+    fn summary(&self, n: &Node) -> Result<(), Fault> {
+        match &n.what {
+            What::Column(_) => {
+                Err(self.fault(n, "needs_sum", "a column of many rows needs a `SUM` or the like".into()))
+            }
+            What::Call(f, all) => {
+                let mut taken = 0;
+                for a in all {
+                    if f.rows.is_none() || !program::has_rows(a) {
+                        self.summary(a)?;
+                        continue;
+                    }
+                    taken += 1;
+                    let mut inner = false;
+                    a.each(&mut |n| inner |= program::takes_rows(n));
+                    if inner {
+                        return Err(self.fault(a, "rows_twice", "all rows and one row in one".into()));
+                    }
+                }
+                use super::functions::Rows;
+                if taken > 0 && all.len() > 1 && matches!(f.rows, Some(Rows::Average | Rows::Median)) {
+                    let f = self.fault(n, "one_column", format!("`{}` takes one column here", f.id));
+                    return Err(f);
+                }
+                Ok(())
+            }
+            What::Negative(n) | What::PerCent(n) | What::Within(n) => self.summary(n),
+            What::Two(_, a, b) => self.summary(a).and_then(|()| self.summary(b)),
+            _ => Ok(()),
+        }
+    }
+}

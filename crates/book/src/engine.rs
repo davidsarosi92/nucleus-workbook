@@ -12,6 +12,7 @@ use nucleus_embedded::{Database, MEMORY};
 use crate::Id;
 use crate::fault::Fault;
 use crate::place::Place;
+use crate::session::Session;
 
 /// How a workbook's database is opened. A million rows opened from a file take
 /// a third of the memory they take without (`PLAN.md`, 0.4).
@@ -41,7 +42,7 @@ impl Engine {
 
     fn over(db: Database) -> Result<Self, String> {
         let config = Config { client_name: "nucleus workbook".into(), ..Config::default() };
-        let client = Client::over(Box::new(db.connect()?), config).map_err(|e| e.to_string())?;
+        let client = Client::over(Box::new(Session::new(&db)?), config).map_err(|e| e.to_string())?;
         Ok(Self { client, db: Arc::new(db) })
     }
 

@@ -36,6 +36,9 @@ in `with`, what the window needs besides to say it in the user's language.
 | `desk.left` | what killed programs left unsaved; `desk.forget` a `left` throws one away |
 | `desk.recent`, `desk.settings`, `desk.set` a `name` to a `value` | files opened lately; what the user set |
 | `desk.at` a `folder` | the data is kept there: for tests, as is `NUCLEUS_WORKBOOK_DATA` in the environment |
+| `formula.functions` in a `language` | the register: each function's `id`, `name`, `english` name, `category`, `text`, `params`, an `example`, and whether it takes many `rows` |
+| `formula.read` of a `text` in a `language`, on a `sheet`, as the formula of a `column` or null, or as a `summary` | as it is `stored`, in no language, and what kind it `gives`; or a code with the place in the text, `at` and `length`. The window does not use formulas yet |
+| `formula.show` of one `stored`, on a `sheet`, in a `language` | as its user reads it |
 | `view.open` on a `sheet` | a `view`, and the `count` of its rows |
 | `view.rows` of a `view`, `from`, `count` | the `count` of all rows, and the `rows` asked: each its id, then its values as texts in the order of the columns, `null` where empty |
 | `view.find` a `row` | which one it is in the view |

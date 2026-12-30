@@ -282,6 +282,11 @@ fn killed_while_saving_the_file_is_whole() {
             .stdout(Stdio::null())
             .spawn()
             .unwrap();
+        // A slow computer has saved nothing yet: there would be nothing to look at.
+        let begun = std::time::Instant::now();
+        while !dir.at("told").exists() && begun.elapsed() < Duration::from_secs(60) {
+            std::thread::sleep(Duration::from_millis(20));
+        }
         std::thread::sleep(Duration::from_millis(150 + dice(&mut s, 250) as u64));
         assert!(c.try_wait().unwrap().is_none(), "it ended by itself");
         c.kill().unwrap();

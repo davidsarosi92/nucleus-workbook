@@ -625,7 +625,7 @@ impl Workbook {
     }
 }
 
-const MONTHS: [(&str, &str); 12] = [
+pub const MONTHS: [(&str, &str); 12] = [
     ("január", "January"),
     ("február", "February"),
     ("március", "March"),
@@ -641,7 +641,7 @@ const MONTHS: [(&str, &str); 12] = [
 ];
 
 /// From Monday.
-const DAYS: [(&str, &str); 7] = [
+pub const DAYS: [(&str, &str); 7] = [
     ("hétfő", "Monday"),
     ("kedd", "Tuesday"),
     ("szerda", "Wednesday"),

@@ -42,6 +42,8 @@ There is no release yet, and the program speaks to no network. In scope today:
 - **A template** (`crates/book/src/template.rs`) has no rows, and is saved without a password: names of sheets and columns, lists to choose
   from and names of kept views are in it for anyone to read. A workbook begun from one goes through the same look as any file.
 - **What an import remembers**: the file's name, its sheet's and its columns' names are kept in the workbook, not where the file was.
+- **Formulas** (`crates/book/src/formula`): a formula can come with a file from elsewhere. It can compute and nothing else: it reaches no file, no network and
+  no other statement. Its length, its depth and the texts it makes are limited. The window does not use them yet.
 - **Exporting**: a text that begins with `=` is written to CSV as it is, and a spreadsheet program may take it for a formula.
   To Excel it is written as text.
 - **What is stored** (`crates/book/src/desk.rs`): each open workbook is a folder in the user's own

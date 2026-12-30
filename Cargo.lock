@@ -1130,6 +1130,8 @@ dependencies = [
  "nucleus-crypto",
  "nucleus-embedded",
  "nucleus-kv",
+ "nucleus-platform",
+ "nucleus-server",
  "nucleus-sql",
  "nucleus-storage",
  "serde",

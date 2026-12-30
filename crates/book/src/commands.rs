@@ -13,6 +13,7 @@ use serde_json::{Value, json};
 
 use crate::desk::{Desk, Paper, data_folder};
 use crate::fault::Fault;
+use crate::formula;
 use crate::kind::Kind;
 use crate::registry::{Registry, Taken};
 use crate::style::Style;
@@ -166,6 +167,8 @@ pub fn register(r: &mut Registry) -> Result<(), Taken> {
         })
     })?;
 
+    r.command("formula.functions", |q| Ok(formula::describe(arg(q, "language")?)))?;
+
     // Each of an open workbook; those that change it are for one that is not read only.
     let mut on = |name: &'static str, f: fn(&mut Workbook, &Value) -> Result<Value, Fault>| {
         let o = Arc::clone(&open);
@@ -193,6 +196,17 @@ pub fn register(r: &mut Registry) -> Result<(), Taken> {
     on("book.change", |b, q| Ok(json!({"new": b.change(&arg(q, "change")?)?})))?;
     on("book.undo", |b, _| Ok(json!(b.undo()?)))?;
     on("book.redo", |b, _| Ok(json!(b.redo()?)))?;
+    on("formula.read", |b, q| {
+        let known = b.known_columns(arg(q, "sheet")?);
+        let place = if q["summary"] == true { formula::Place::Summary } else { formula::Place::Row };
+        let text: String = arg(q, "text")?;
+        let f = formula::accept(&text, arg(q, "language")?, place, arg(q, "column")?, &known)?;
+        Ok(json!({"stored": f.stored, "gives": f.gives.kind()}))
+    })?;
+    on("formula.show", |b, q| {
+        let known = b.known_columns(arg(q, "sheet")?);
+        Ok(json!(formula::show(&arg::<String>(q, "stored")?, arg(q, "language")?, &known)?))
+    })?;
     on("view.open", |b, q| {
         let sheet = arg(q, "sheet")?;
         let (view, count) = b.view(sheet)?;

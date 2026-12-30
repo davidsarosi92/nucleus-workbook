@@ -11,6 +11,8 @@ Ideas taken from others, written here in our own code. Files that came from else
 - **nucleus's documentation** — merging a row by its columns with a stored function; ours keeps the rest of the write and notes what came second. `crates/share/src/merge.rs`; 0.2.
 - **nucleus's own sync tests** — random exchanges with answers lost, late and doubled, from their description. `crates/share/tests`; 0.2.
 
+- **Microsoft Excel** — the names of functions and what they mean, in English and Hungarian, and which sign binds stronger. From its documentation. `crates/book/src/formula`; 2.1.
+
 ## In the plan
 
-- **Microsoft Excel** — the names of functions and what they mean, in English and Hungarian (§7). From its documentation.
+Nothing at the moment.

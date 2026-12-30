@@ -14,6 +14,7 @@ use crate::Id;
 use crate::again::Source;
 use crate::engine::{Engine, Row};
 use crate::fault::Fault;
+use crate::formula::Known;
 use crate::kind::{Kind, Rules};
 use crate::look::Look;
 use crate::place::Place;
@@ -299,6 +300,19 @@ impl Workbook {
     /// The columns of a sheet, in order.
     pub fn columns(&self, sheet: Id) -> impl Iterator<Item = &Column> {
         self.columns.iter().filter(move |c| c.sheet == sheet && !c.deleted)
+    }
+
+    /// The columns formulas of a sheet can use, and those deleted.
+    pub fn known_columns(&self, sheet: Id) -> Vec<Known> {
+        let of = |c: &Column| Known {
+            id: c.id,
+            name: c.name.clone(),
+            kind: c.kind,
+            field: c.field.clone(),
+            formula: None,
+            deleted: c.deleted,
+        };
+        self.every_column(sheet).map(of).collect()
     }
 
     /// Those of a sheet that are deleted too.

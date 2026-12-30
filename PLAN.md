@@ -322,7 +322,7 @@ Starts once a cell or the formula bar holds a formula, that is, after `=`.
 
 - A formula is stored **without a language**, with inner ids. Renaming breaks
   nothing, and each user sees it in their own language.
-- nucleus computes the formulas of data sheets, as SQL expressions: no second
+- nucleus computes the formulas of data sheets, by functions we add to it (2.1): no second
   engine with other answers.
 - `TODAY()` is given by the program as a parameter: live queries refuse functions of time.
 - **A cell's formula** is computed again by whoever changes an input, in the
@@ -979,6 +979,16 @@ The trial's code is in `trial/` and is thrown away. What 0.2 made stays, in `cra
 - Grammar, inner form with ids, names by language, the function register; from it SQL for nucleus, with types and empty values.
 - The first 40 or so functions of §7. Dependencies, circles, reasons for errors in words.
 - *Done when* each function passes in both languages, and what one language writes the other reads.
+- **Done** (2026-12-30): 39 functions, each computed by nucleus from its Hungarian and its English form. 60,000 random formulas went from one language to the other and
+  back unchanged, and gave a value or a reason in every row.
+- A million rows: a column's formula in 0.1 s, sorted by it too; `SUM` of a column in 0.7 s, of a formula in 1 s (Mac, in memory).
+- *Decided:* the formula runs **inside nucleus as functions we add to it** (`wb_number`, `wb_why`, `wb_sum` …), not as SQL's own arithmetic. That
+  stops a whole statement at the first division by zero or number too large; ours gives that row its reason. Sorting, filtering and summing stay the engine's. Another
+  program that opens the database does not have these functions, and so sees no computed column (§15).
+- *Decided:* a number that has an end is exact, up to 30 digits; one that has none is counted with to 18 digits and shown and compared to 15: `1/3*3` is 1.
+- *Decided:* arithmetic with an empty cell has no result, and says which cell. `SUM` and the like leave out empty cells, and rows with no value because something is empty; any other reason in a row is the sum's too.
+- *Decided:* the patterns of `TEXT` have the same letters in every language (`yyyy mm dd`), so that a formula means the same to all.
+- The Hungarian names were looked up in Microsoft's documentation. `NEM`, `NAP` and `ÜRES` were not found confirmed there, and are still to be looked at in Excel itself.
 
 **2.2 Column formulas and the summary row** — in the grid, the live result, "whole column or this cell", all rows or those in view. *Done when* 100,000 rows are computed without the interface stopping.
 
