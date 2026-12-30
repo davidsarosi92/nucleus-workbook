@@ -15,7 +15,7 @@ pub const LOST: &str = "wb_lost";
 /// a `json` column's `null` would come to the devices as no value at all.
 pub fn make_lost() -> String {
     format!(
-        "CREATE TABLE {LOST} (id uuid PRIMARY KEY DEFAULT uuidv7(), author text NOT NULL,
+        "CREATE TABLE IF NOT EXISTS {LOST} (id uuid PRIMARY KEY DEFAULT uuidv7(), author text NOT NULL,
             at timestamptz NOT NULL DEFAULT now(), sheet text NOT NULL, row_id uuid NOT NULL,
             col text NOT NULL, mine text, theirs text)"
     )
@@ -24,11 +24,14 @@ pub fn make_lost() -> String {
 /// The statements that make `sheet`'s rows meet by their cells. `sheet` is a
 /// table's inner name, made by the program: letters, digits and `_`. Its key
 /// is the column `id`.
+///
+/// The second cannot run in a transaction block, so a hub stopped between them
+/// has no rule yet: both may be run again, and no device is let in before.
 pub fn by_cell(sheet: &str) -> [String; 2] {
     assert!(sheet.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_'), "an inner name: {sheet}");
     [
         format!(
-            "CREATE FUNCTION wb_merge_{sheet}(before json, server json, device json) RETURNS json
+            "CREATE OR REPLACE FUNCTION wb_merge_{sheet}(before json, server json, device json) RETURNS json
 LANGUAGE plpgsql AS $$
 DECLARE
     c record;

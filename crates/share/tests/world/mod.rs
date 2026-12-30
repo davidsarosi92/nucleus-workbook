@@ -61,12 +61,21 @@ impl Dice {
 }
 
 /// A sheet, its rule, and a log of what happened to it, kept by a trigger.
+/// Stopped anywhere in it, it is run again, and goes on.
 pub fn make_hub(h: &mut Client) {
-    run(h, "CREATE TABLE s (id uuid PRIMARY KEY, a text, b text, c text, d text)");
-    run(h, &merge::make_lost());
+    if run(h, "SELECT name FROM nc_catalog.tables WHERE name = 's'").is_empty() {
+        run(h, "BEGIN");
+        make_tables(h);
+        run(h, "COMMIT");
+    }
     for sql in merge::by_cell("s") {
         run(h, &sql);
     }
+}
+
+fn make_tables(h: &mut Client) {
+    run(h, "CREATE TABLE s (id uuid PRIMARY KEY, a text, b text, c text, d text)");
+    run(h, &merge::make_lost());
     run(h, "CREATE TABLE log (n bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, old json, new json)");
     run(
         h,

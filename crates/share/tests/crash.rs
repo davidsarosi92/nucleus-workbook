@@ -11,11 +11,11 @@ mod world;
 use std::io::Write;
 use std::path::Path;
 use std::process::{Command, Stdio};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use nucleus_client::sync;
 use nucleus_embedded::Database;
-use world::{Dice, Done, again, change, check, make_device, make_hub, open, rows, run, settle};
+use world::{Dice, Done, again, change, check, make_device, make_hub, open, rows, settle};
 
 const DEVICES: usize = 3;
 
@@ -48,10 +48,7 @@ fn child() {
     let last = std::env::var_os("SYNC_CRASH_LAST").is_some();
     let hub = Database::open(dir.join("hub").to_str().unwrap(), "history=1h").unwrap();
     let mut h = open(&hub);
-    if run(&mut h, "SELECT name FROM nc_catalog.tables WHERE name = 'ready'").is_empty() {
-        make_hub(&mut h);
-        run(&mut h, "CREATE TABLE ready (id int PRIMARY KEY)");
-    }
+    make_hub(&mut h);
     let dbs: Vec<_> = (0..DEVICES)
         .map(|i| Database::open(dir.join(format!("d{i}")).to_str().unwrap(), "").unwrap())
         .collect();
@@ -128,8 +125,20 @@ fn killed_at_any_moment_nothing_is_lost() {
     };
     let mut dice = Dice(std::process::id().into());
     for k in 0..kills {
+        let size = || std::fs::metadata(dir.join("journal")).map_or(0, |m| m.len());
+        let before = size();
         let mut c = child(false);
-        std::thread::sleep(Duration::from_millis(200 + dice.below(900) as u64));
+        // One in four is killed while it starts, the others while they write.
+        if k % 4 == 3 {
+            std::thread::sleep(Duration::from_millis(dice.below(150) as u64));
+        } else {
+            let start = Instant::now();
+            while size() == before && c.try_wait().unwrap().is_none() {
+                assert!(start.elapsed() < Duration::from_secs(60), "it writes nothing");
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            std::thread::sleep(Duration::from_millis(dice.below(900) as u64));
+        }
         assert!(c.try_wait().unwrap().is_none(), "it ended by itself before kill {k}: see {}", dir.display());
         c.kill().unwrap();
         c.wait().unwrap();

@@ -219,6 +219,8 @@ sheet is slow for everybody and past 100,000 rows cannot be copied at all. `sync
 for the others' changes, the other sends its own at once. Breaking the wait off is no way: nucleus 0.5.4 takes the cancellation, but
 `SYNC` does not look at it while it waits. Rounds that meet each other or the typing may fail with `40001` and are run again. An answer that comes late or twice is let go by nucleus since 0.5.3, so it cannot bring old data back.
 
+A rule is set on a table outside a transaction, so **switching sharing on is a list of steps that can be run again**, and no device is let in before the last.
+
 **5.5 A device gets columns, not rules.** Types, `NOT NULL` and the key come;
 checks, defaults and relations do not. So a sheet's description is synced too,
 and the program checks rules as one types. The hub has the last word.
