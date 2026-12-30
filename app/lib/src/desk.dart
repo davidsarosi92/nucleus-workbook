@@ -16,6 +16,7 @@ import 'app.dart';
 import 'book.dart';
 import 'core.dart';
 import 'dialogs.dart';
+import 'exchange.dart';
 import 'files.dart';
 import 'sheets.dart';
 
@@ -30,6 +31,7 @@ class DeskPage extends StatefulWidget {
 
 class _DeskPageState extends State<DeskPage> {
   Book? book;
+  var sheets = GlobalKey<SheetsPageState>();
   bool busy = false;
   List<String> recent = const [];
   List<Map<String, dynamic>> left = const [];
@@ -71,7 +73,10 @@ class _DeskPageState extends State<DeskPage> {
     book?.removeListener(redraw);
     book?.dispose();
     b?.addListener(redraw);
-    setState(() => book = b);
+    setState(() {
+      book = b;
+      sheets = GlobalKey();
+    });
     if (b == null) unawaited(look());
   }
 
@@ -101,7 +106,73 @@ class _DeskPageState extends State<DeskPage> {
     path ??= await Files.of.toOpen(words.workbookFiles);
     if (path == null || !mounted) return;
     if (book != null) return Files.of.window(path);
+    if (!isOurs(path)) return bring(path);
     await run(() => withPassword(nameOf(path!), (p) => Book.open(path!, password: p)));
+  }
+
+  /// Takes another program's file into the workbook, or into a new one. The
+  /// file itself is not touched.
+  Future<void> bring([String? path]) async {
+    path ??= await Files.of.toOpen(words.otherFiles, own: false);
+    if (path == null || !mounted) return;
+    final language = Localizations.localeOf(context).languageCode == 'hu' ? 'hu' : 'en';
+    final how = await askImport(context, path, language, words.columnName);
+    if (how == null || !mounted) return Core.ask('file.forget');
+    await run(() async {
+      final to = book ?? Book.create(null);
+      try {
+        final done = await to.actLater('book.import', {'path': path, 'how': how}) as Map;
+        to.show = (done['new'] as List).first as String;
+        if (book == null) {
+          take(to);
+        } else {
+          to.changed();
+        }
+      } on CoreError {
+        if (book == null) {
+          await to.close(lose: true);
+          to.dispose();
+        }
+        rethrow;
+      }
+    });
+  }
+
+  Future<void> export() async {
+    final b = book!, seen = sheets.currentState?.sheet;
+    if (seen == null || seen.grid.finish() == false) return;
+    final sheet = seen.name;
+    final what = await askExport(context, sheet: sheet, narrowed: seen.narrowed);
+    if (what == null || !mounted) return;
+    final name = what.kind == 'excel' ? (b.path == null ? words.untitled : nameOf(b.path!)) : sheet;
+    final path = await Files.of.toSave(name.replaceAll(RegExp(r'[\\/:*?"<>|]'), ' '), what.extension);
+    if (path == null) return;
+    await run(() async {
+      final one = what.kind == 'excel' ? const <String, Object?>{} : {'view': seen.view, 'all': what.all};
+      final done = await b.askLater('book.export', {
+        'path': path,
+        'what': {
+          'kind': what.kind,
+          ...one,
+          if (what.kind == 'csv') 'separator': what.separator,
+          if (what.kind == 'excel' || what.kind == 'csv') 'language': b.language,
+        },
+      }) as Map;
+      final notes = done['notes'] as Map;
+      final text = [
+        if (notes['rounded'] case final int n) words.exportRounded(n),
+        if (notes['cut'] case final int n) words.exportCut(n),
+      ];
+      if (text.isNotEmpty && mounted) {
+        await showDialog<void>(
+          context: context,
+          builder: (context) => AlertDialog(
+            content: SizedBox(width: 400, child: Text(text.join('\n\n'))),
+            actions: [FilledButton(onPressed: () => Navigator.pop(context), child: Text(words.ok))],
+          ),
+        );
+      }
+    });
   }
 
   Future<void> recover(Map<String, dynamic> one) =>
@@ -268,6 +339,9 @@ class _DeskPageState extends State<DeskPage> {
                     ),
                     MenuItemButton(onPressed: can && !b.readOnly ? password : null, child: Text(words.passwordMenu)),
                     const Divider(height: 8),
+                    MenuItemButton(onPressed: can && !b.readOnly ? bring : null, child: Text(words.importMenu)),
+                    MenuItemButton(onPressed: can ? export : null, child: Text(words.exportMenu)),
+                    const Divider(height: 8),
                     MenuItemButton(onPressed: can ? leave : null, shortcut: key(.keyW), child: Text(words.close)),
                   ],
                 ],
@@ -278,7 +352,7 @@ class _DeskPageState extends State<DeskPage> {
               if (b != null && b.readOnly)
                 _Notice(text: words.errReadOnly, action: words.saveAs, onAction: () => save(under: true)),
               Expanded(
-                child: b == null ? _first() : SheetsPage(key: ValueKey(b), book: b),
+                child: b == null ? _first() : SheetsPage(key: sheets, book: b),
               ),
             ],
           ),

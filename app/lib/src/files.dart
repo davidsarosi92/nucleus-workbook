@@ -12,31 +12,50 @@ import 'package:flutter/services.dart';
 /// The extension of a workbook's file.
 const extension = 'ncwb';
 
+/// What other programs' files that can be read are called.
+const others = ['xlsx', 'xlsm', 'csv', 'tsv', 'txt', 'json', 'jsonl'];
+
 /// The system's own dialogs; a test puts others in their place.
 class Files {
   const Files();
   static Files of = const Files();
 
-  Future<String?> toOpen(String kind) async {
+  /// [own]: workbooks too, not only other programs' files.
+  Future<String?> toOpen(String kind, {bool own = true}) async {
     final group = XTypeGroup(
       label: kind,
-      extensions: const [extension],
-      uniformTypeIdentifiers: const ['org.nucleusdb.workbook.file'],
+      extensions: [if (own) extension, ...others],
+      uniformTypeIdentifiers: [
+        if (own) 'org.nucleusdb.workbook.file',
+        'org.openxmlformats.spreadsheetml.sheet',
+        'org.openxmlformats.spreadsheetml.sheet.macroenabled',
+        'public.comma-separated-values-text',
+        'public.tab-separated-values-text',
+        'public.plain-text',
+        'public.json',
+      ],
     );
     return (await openFile(acceptedTypeGroups: [group]))?.path;
   }
 
-  Future<String?> toSave(String name) async => (await getSaveLocation(suggestedName: '$name.$extension'))?.path;
+  Future<String?> toSave(String name, [String as = extension]) async =>
+      (await getSaveLocation(suggestedName: '$name.$as'))?.path;
 
   /// Another window: a program of its own.
   Future<void> window([String? path]) =>
       Process.start(Platform.resolvedExecutable, [?path], mode: ProcessStartMode.detached);
 }
 
-/// A file's name without its folder and extension.
+/// Whether a file is a workbook by its name.
+bool isOurs(String path) => path.toLowerCase().endsWith('.$extension');
+
+/// A file's name without its folder.
+String fileName(String path) => path.split(Platform.isWindows ? RegExp(r'[\\/]') : '/').last;
+
+/// The same without the extension of workbooks.
 String nameOf(String path) {
-  final name = path.split(Platform.isWindows ? RegExp(r'[\\/]') : '/').last;
-  return name.endsWith('.$extension') ? name.substring(0, name.length - extension.length - 1) : name;
+  final name = fileName(path);
+  return isOurs(name) ? name.substring(0, name.length - extension.length - 1) : name;
 }
 
 /// The files the system asks this window to open: on macOS a double click

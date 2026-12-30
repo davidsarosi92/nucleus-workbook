@@ -7,6 +7,7 @@ What is built. What is to be built is in `PLAN.md`.
 | | |
 |---|---|
 | `crates/book` | an open workbook (`Workbook`), what can be changed in it (`Change`), the engine beneath (`engine`), a workbook as one file (`file`), and the registry of commands (`Registry`, `Part`) |
+| `crates/exchange` | files of other programs: Excel, CSV and JSON in (`excel`, `plain`), these and SQL out (`out`), what looks are called there (`looks`) |
 | `crates/share` | working together: so far the rule by which two people's changes of one row meet (`merge`), and a device's way to its hub (`reach`) |
 | `crates/hub` | the hub's port (`Door`) and certificates (`Identity`); nothing in the program opens it yet |
 | `crates/ffi` | the C interface, and `library!`, which makes a program's library |
@@ -51,6 +52,10 @@ in `with`, what the window needs besides to say it in the user's language.
 | `view.replace` of `sought` by `with`, `at` one cell or in all | in how many cells |
 | `view.preview_kind`, `view.set_kind` of a `column` to a `kind` | how many values, and the first `some` as they were and would be; or the error with the cells in the way |
 | `view.names` from a `row` | the row is gone, and is the columns' names |
+| `file.look` at a `path`, `how` | what it would become: its `sheets` with their `names` row, `columns`, a `sample` and what is `left_out`; of a CSV file also its `csv` |
+| `file.forget` | lets go of what `file.look` read |
+| `book.import` of a `path`, `how` | the ids of the `new` sheets; one change |
+| `book.export` to a `path` of `what` | `notes`: how many numbers were `rounded` and texts `cut`, as Excel holds no more |
 | `value.read` of a `text`, `value.show` of a `value`, by `kind` and `language` | the one in the form of the other; shown by a `style` if one is given |
 | `view.rows` with `styled` | also `styles`, the different ones, and `looks`: for each row which of them each cell has, or `null` if none |
 | `view.style` of an area `at` a `level`, `set` | sets properties there; `null` takes one away |
@@ -59,6 +64,10 @@ in `with`, what the window needs besides to say it in the user's language.
 
 A `look` has, each of them if wanted, `sort` (`column`, `down`), `filters` (`column` and what its cells have to be, `is`: `one_of`, `containing`, `not_containing`,
 `between`, `empty`, `not_empty`), `hidden` columns, how many are `frozen`, `widths`, and how many `lines` high the rows are. `book.change` keeps one by name with `save_view`, and `delete_view` drops it.
+
+`how` of a file has the `language` of the window, the name of a `column` without one, for CSV `separator`, `written` (the language of its numbers) and `encoding` if they are not
+to be found out, and in `sheets`, by their numbers, what is to be otherwise: `leave`, the `names` row, `kinds` of columns. `what` is exported has a `kind`: `excel` with a `language` and maybe
+`sheets`, or one `view` as `csv` (`separator`, `language`), `json` or `sql`, with `all` or only what is seen.
 
 An area is `top`, `left`, `bottom`, `right`, by numbers as seen, the last two not in it. `how` says how values are typed: the `language`, the name of a new `column`,
 and with `lenient` that what does not fit is left out. Without that the error has `count` and the first `cells`, each with its row, column and code.

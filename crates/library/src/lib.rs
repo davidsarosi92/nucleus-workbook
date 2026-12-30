@@ -6,8 +6,8 @@
 use workbook_ffi::{Registry, Taken};
 
 fn parts() -> Result<Registry, Taken> {
-    #[allow(unused_mut)]
     let mut r = Registry::new()?;
+    r.add(&workbook_exchange::Exchange)?;
     #[cfg(feature = "share")]
     {
         r.add(&workbook_share::Share)?;

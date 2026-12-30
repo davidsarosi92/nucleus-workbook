@@ -787,4 +787,195 @@ class WordsHu extends Words {
   String errTooManyCells(int limit) {
     return 'Ez több mint $limit külön cella. Inkább egész oszlopokat vagy sorokat jelölj ki a fejlécükkel.';
   }
+
+  @override
+  String get importMenu => 'Importálás ebbe a munkafüzetbe…';
+
+  @override
+  String get exportMenu => 'Exportálás…';
+
+  @override
+  String importTitle(String name) {
+    return '$name importálása';
+  }
+
+  @override
+  String get importDo => 'Importálás';
+
+  @override
+  String get importNames => 'Oszlopnevek';
+
+  @override
+  String get importNoNames => 'nincsenek';
+
+  @override
+  String importRow(int n) {
+    return 'a(z) $n. sorban';
+  }
+
+  @override
+  String importAbove(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'A nevek feletti $n sor kimarad.',
+      one: 'A nevek feletti sor kimarad.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importMore(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'És még $n oszlop.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importLeftOut(String what) {
+    return 'Nem jön át: $what.';
+  }
+
+  @override
+  String outFormulas(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n képlet (az eredményük igen)',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String outMerged(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n cellaegyesítés',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String outConditions(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n feltételes formázás',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get outDrawings => 'diagramok, képek és megjegyzések';
+
+  @override
+  String outErrors(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n hibás cella (üresen marad)',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String outHiddenRows(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n sor elrejtése',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get csvSeparator => 'Elválasztó';
+
+  @override
+  String get csvWritten => 'A számok alakja';
+
+  @override
+  String get csvEncoding => 'Karakterkódolás';
+
+  @override
+  String get semicolon => 'pontosvessző';
+
+  @override
+  String get comma => 'vessző';
+
+  @override
+  String get tabulator => 'tabulátor';
+
+  @override
+  String get exportTitle => 'Exportálás';
+
+  @override
+  String get exportDo => 'Exportálás…';
+
+  @override
+  String get exportExcel => 'Az egész munkafüzet, a formázással';
+
+  @override
+  String exportCsv(String name) {
+    return 'A(z) „$name” munkalap, bármilyen programnak';
+  }
+
+  @override
+  String exportJson(String name) {
+    return 'A(z) „$name” munkalap, programoknak';
+  }
+
+  @override
+  String exportSql(String name) {
+    return 'A(z) „$name” munkalap, adatbázisnak';
+  }
+
+  @override
+  String get exportSeen => 'Csak a látható sorok és oszlopok';
+
+  @override
+  String exportRounded(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other:
+          '$n szám 15 számjegynél hosszabb, és az Excel csak 15-öt őriz meg.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String exportCut(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other:
+          '$n szöveg hosszabb, mint amit az Excel enged, ezért rövidebb lett.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get errNotExcel => 'Ez nem Excel-fájl, vagy megsérült.';
+
+  @override
+  String get errOldExcel =>
+      'Ez régi Excel-formátum. Előbb nyisd meg Excelben, és mentsd .xlsx-ként.';
+
+  @override
+  String errNotJson(int n) {
+    return 'Ebből a fájlból nem olvashatók ki sorok ($n. sor).';
+  }
+
+  @override
+  String errTooManyRows(String name, int limit) {
+    return 'A(z) „$name” munkalapon több sor van, mint amennyi egy Excel-munkalapra fér ($limit). Exportáld CSV-be.';
+  }
+
+  @override
+  String get otherFiles => 'Excel-, CSV- és JSON-fájlok';
 }

@@ -588,7 +588,7 @@ impl Workbook {
 
 /// Whether the first of these rows looks like names of columns: all of it
 /// texts, no two the same, and below it something else than texts.
-pub(crate) fn names_likely(cells: &[Vec<Option<String>>], language: Language) -> bool {
+pub fn names_likely(cells: &[Vec<Option<String>>], language: Language) -> bool {
     let [first, rest @ ..] = cells else { return false };
     if rest.is_empty() {
         return false;

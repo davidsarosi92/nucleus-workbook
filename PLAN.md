@@ -491,7 +491,7 @@ In shared workbooks only. Alone, there is no login.
 
 | Part | How |
 |---|---|
-| `import`, `export`, `store`, `sort`, `session`, `nucleus` (`wb-core`) | a dependency, pinned to a release; not copied |
+| Finding out a CSV file's letters, separator and columns | its pattern, written for a workbook (`crates/exchange`); `wb-core` itself is no dependency (1.6) |
 | Checking data, charts, comparing rows, PDF reports | their pattern, in a workbook's terms (§18) |
 | The grid (`grid`, `cells`, `edits`, `core`: about 1,600 lines of Dart) | a marked copy at first, as it is part of the app there; a shared package later |
 | Keychain, signed updates, installers, language files | by the same pattern |
@@ -502,7 +502,7 @@ In shared workbooks only. Alone, there is no login.
 the whole result again at each change. Here one row has to be replaced
 while selection, scrolling and an unfinished edit stay where they are.
 
-`wb-core` brings what is not needed here (SSH, the Java bridge). If size or
+`wb-core` would bring what is not needed here (Arrow, SSH, the keychain, an async runtime), so it is not taken (1.6). If size or
 build time shows it, the common part becomes a crate of its own. It also has to be on the
 **same nucleus release** as this program, or two engines are built in: 0.7.0 is on 0.5.2.
 
@@ -956,8 +956,13 @@ The trial's code is in `trial/` and is thrown away. What 0.2 made stays, in `cra
 - *Left for later:* named styles and conditional formats (2.5).
 
 **1.6 Import and export**
-- Excel, CSV and JSON in, with a preview of the types; Excel with formats, CSV, JSON and SQL out (§15). `wb-core` as a dependency; whether its unneeded parts have to be split off is decided here.
-- *Done when* every format survives writing and reading back, and ten real Excel files open rightly.
+- Excel, CSV and JSON in, with a preview of the types; Excel with formats, CSV, JSON and SQL out (§15). - *Done when* every format survives writing and reading back, and ten real Excel files open rightly.
+- **Done** (2026-12-30): every format comes back from Excel in both languages, and values from CSV and JSON; the SQL is run by the engine. Public Excel files, from
+  public institutions and from the tests of spreadsheet libraries, were compared cell by cell with what another reader finds in them: no difference by our fault.
+- 500,000 rows of four columns: read in 0.6 to 1.4 s, taken in in 1.8 s, written in 5 s (CSV, JSON, SQL) or 7 s (Excel).
+- *Decided:* `wb-core` is not a dependency. Excel is read by a reader of our own, after the published standard (ECMA-376); written with `rust_xlsxwriter`.
+- *Decided:* a formula comes in as its last result until formulas are built (2.1). What does not come over is told before the import.
+- *Decided:* an import is one change, so one undo takes it back.
 
 **1.7 Checking, importing again, templates** — §18: what is out of the ordinary is shown, a file imported again changes only what differs, workbooks saved as templates. *Done when* the same file twice changes nothing, and own columns survive any import.
 
@@ -1019,7 +1024,6 @@ The trial's code is in `trial/` and is thrown away. What 0.2 made stays, in `cra
 | Decision | By | How |
 |---|---|---|
 | Go on after the trial | 0.5 | by its results |
-| `wb-core` whole, or its common part split off | 1.6 | by size and build time |
 | Step 3 or step 4 first | after 2.9 | from everyday use |
 | Engine of the calculation sheet | 3.2 | by the trial |
 | Foreign databases through nucleus's modules or `wb-core`'s drivers | 3.3 | by a trial |

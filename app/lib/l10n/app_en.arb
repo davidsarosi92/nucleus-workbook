@@ -477,5 +477,163 @@
         "type": "int"
       }
     }
-  }
+  },
+  "importMenu": "Import into this workbook…",
+  "exportMenu": "Export…",
+  "importTitle": "Import {name}",
+  "@importTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "importDo": "Import",
+  "importNames": "Names of the columns",
+  "importNoNames": "there are none",
+  "importRow": "in row {n}",
+  "@importRow": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "importAbove": "{n, plural, =1{The row above the names is left out.} other{The {n} rows above the names are left out.}}",
+  "@importAbove": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "importMore": "{n, plural, =1{And 1 more column.} other{And {n} more columns.}}",
+  "@importMore": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "importLeftOut": "Does not come over: {what}.",
+  "@importLeftOut": {
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "outFormulas": "{n, plural, =1{1 formula (its result does)} other{{n} formulas (their results do)}}",
+  "@outFormulas": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "outMerged": "{n, plural, =1{the merging of 1 group of cells} other{the merging of {n} groups of cells}}",
+  "@outMerged": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "outConditions": "{n, plural, =1{1 conditional format} other{{n} conditional formats}}",
+  "@outConditions": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "outDrawings": "charts, pictures and notes",
+  "outErrors": "{n, plural, =1{1 cell with an error (left empty)} other{{n} cells with errors (left empty)}}",
+  "@outErrors": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "outHiddenRows": "{n, plural, =1{the hiding of 1 row} other{the hiding of {n} rows}}",
+  "@outHiddenRows": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "csvSeparator": "Separator",
+  "csvWritten": "Numbers are written",
+  "csvEncoding": "Encoding",
+  "semicolon": "semicolon",
+  "comma": "comma",
+  "tabulator": "tabulator",
+  "exportTitle": "Export",
+  "exportDo": "Export…",
+  "exportExcel": "The whole workbook, with its formats",
+  "exportCsv": "The sheet “{name}”, for any program",
+  "@exportCsv": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "exportJson": "The sheet “{name}”, for programs",
+  "@exportJson": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "exportSql": "The sheet “{name}”, for a database",
+  "@exportSql": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "exportSeen": "Only the rows and columns that are seen",
+  "exportRounded": "{n, plural, =1{1 number has more than 15 digits, and Excel keeps only 15.} other{{n} numbers have more than 15 digits, and Excel keeps only 15.}}",
+  "@exportRounded": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "exportCut": "{n, plural, =1{1 text is longer than Excel allows, and was cut.} other{{n} texts are longer than Excel allows, and were cut.}}",
+  "@exportCut": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "errNotExcel": "This is not an Excel file, or it is damaged.",
+  "errOldExcel": "This is an old form of Excel files. Open it in Excel, and save it as .xlsx first.",
+  "errNotJson": "There are no rows to be read from this file (line {n}).",
+  "@errNotJson": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "errTooManyRows": "“{name}” has more rows than an Excel sheet can hold ({limit}). Export it as CSV.",
+  "@errTooManyRows": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
+  "otherFiles": "Excel, CSV and JSON files"
 }

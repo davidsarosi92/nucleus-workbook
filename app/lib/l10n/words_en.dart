@@ -795,4 +795,201 @@ class WordsEn extends Words {
   String errTooManyCells(int limit) {
     return 'That is more than $limit cells one by one. Choose whole columns or rows by their heads.';
   }
+
+  @override
+  String get importMenu => 'Import into this workbook…';
+
+  @override
+  String get exportMenu => 'Export…';
+
+  @override
+  String importTitle(String name) {
+    return 'Import $name';
+  }
+
+  @override
+  String get importDo => 'Import';
+
+  @override
+  String get importNames => 'Names of the columns';
+
+  @override
+  String get importNoNames => 'there are none';
+
+  @override
+  String importRow(int n) {
+    return 'in row $n';
+  }
+
+  @override
+  String importAbove(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'The $n rows above the names are left out.',
+      one: 'The row above the names is left out.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importMore(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'And $n more columns.',
+      one: 'And 1 more column.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importLeftOut(String what) {
+    return 'Does not come over: $what.';
+  }
+
+  @override
+  String outFormulas(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n formulas (their results do)',
+      one: '1 formula (its result does)',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String outMerged(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'the merging of $n groups of cells',
+      one: 'the merging of 1 group of cells',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String outConditions(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n conditional formats',
+      one: '1 conditional format',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get outDrawings => 'charts, pictures and notes';
+
+  @override
+  String outErrors(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n cells with errors (left empty)',
+      one: '1 cell with an error (left empty)',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String outHiddenRows(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'the hiding of $n rows',
+      one: 'the hiding of 1 row',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get csvSeparator => 'Separator';
+
+  @override
+  String get csvWritten => 'Numbers are written';
+
+  @override
+  String get csvEncoding => 'Encoding';
+
+  @override
+  String get semicolon => 'semicolon';
+
+  @override
+  String get comma => 'comma';
+
+  @override
+  String get tabulator => 'tabulator';
+
+  @override
+  String get exportTitle => 'Export';
+
+  @override
+  String get exportDo => 'Export…';
+
+  @override
+  String get exportExcel => 'The whole workbook, with its formats';
+
+  @override
+  String exportCsv(String name) {
+    return 'The sheet “$name”, for any program';
+  }
+
+  @override
+  String exportJson(String name) {
+    return 'The sheet “$name”, for programs';
+  }
+
+  @override
+  String exportSql(String name) {
+    return 'The sheet “$name”, for a database';
+  }
+
+  @override
+  String get exportSeen => 'Only the rows and columns that are seen';
+
+  @override
+  String exportRounded(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n numbers have more than 15 digits, and Excel keeps only 15.',
+      one: '1 number has more than 15 digits, and Excel keeps only 15.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String exportCut(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n texts are longer than Excel allows, and were cut.',
+      one: '1 text is longer than Excel allows, and was cut.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get errNotExcel => 'This is not an Excel file, or it is damaged.';
+
+  @override
+  String get errOldExcel =>
+      'This is an old form of Excel files. Open it in Excel, and save it as .xlsx first.';
+
+  @override
+  String errNotJson(int n) {
+    return 'There are no rows to be read from this file (line $n).';
+  }
+
+  @override
+  String errTooManyRows(String name, int limit) {
+    return '“$name” has more rows than an Excel sheet can hold ($limit). Export it as CSV.';
+  }
+
+  @override
+  String get otherFiles => 'Excel, CSV and JSON files';
 }

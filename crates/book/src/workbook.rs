@@ -293,6 +293,10 @@ impl Workbook {
     }
 
     /// Those of a sheet that are deleted too.
+    pub(crate) fn every_sheet(&self) -> impl Iterator<Item = &Sheet> {
+        self.sheets.iter()
+    }
+
     pub(crate) fn every_column(&self, sheet: Id) -> impl Iterator<Item = &Column> {
         self.columns.iter().filter(move |c| c.sheet == sheet)
     }
@@ -720,6 +724,11 @@ impl Workbook {
     }
 
     /// The sheet a window is over.
+    /// The sheet a window is on.
+    pub fn sheet_of(&self, view: u64) -> Result<Id, Fault> {
+        self.seen(view)
+    }
+
     pub(crate) fn seen(&self, view: u64) -> Result<Id, Fault> {
         self.window(view).map(|w| w.sheet)
     }

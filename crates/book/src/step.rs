@@ -169,7 +169,7 @@ pub enum Step {
 
 /// Up to so many rows are looked up one by one, through the key; more by
 /// reading the table once.
-const FEW: usize = 200;
+pub const FEW: usize = 200;
 
 /// Rows in one statement.
 const MANY: usize = 200_000;
@@ -187,7 +187,9 @@ pub fn look(
     what: &str,
     ids: &[Id],
 ) -> Result<HashMap<Id, Vec<Option<String>>>, Fault> {
-    let sql = if ids.len() <= FEW {
+    // A join reads all of the table: up to some thousand, many short lists are quicker.
+    let (one_by_one, size) = if ids.len() <= 50 * FEW { (true, FEW) } else { (false, MANY) };
+    let sql = if one_by_one {
         format!("SELECT t.id::text{what} FROM {table} AS t WHERE t.id = ANY($1::uuid[])")
     } else {
         format!("SELECT t.id::text{what} FROM unnest($1::uuid[]) AS v(id) JOIN {table} AS t ON t.id = v.id")
@@ -204,7 +206,7 @@ pub fn look(
         }
         return Ok(out);
     }
-    for part in ids.chunks(MANY) {
+    for part in ids.chunks(size) {
         for mut r in e.rows(&sql, &[&list(part.iter().copied())])? {
             let id = r.remove(0).ok_or("a row without an id")?.parse::<Id>()?;
             out.insert(id, r);
@@ -248,11 +250,12 @@ pub fn sheets(e: &mut Engine) -> Result<Vec<Sheet>, Fault> {
 
 /// The columns of all sheets, those deleted too, in order.
 pub fn columns(e: &mut Engine) -> Result<Vec<Column>, Fault> {
-    let rows = e.rows(
-        "SELECT id::text, sheet::text, name, place::text, deleted, kind, field, rules FROM wb_column \
-         ORDER BY place, id",
-        &[],
-    )?;
+    some_columns(e, "ORDER BY place, id", &[])
+}
+
+fn some_columns(e: &mut Engine, which: &str, with: &[&str]) -> Result<Vec<Column>, Fault> {
+    let what = "id::text, sheet::text, name, place::text, deleted, kind, field, rules";
+    let rows = e.rows(&format!("SELECT {what} FROM wb_column {which}"), with)?;
     rows.into_iter()
         .map(|r| {
             let [id, sheet, name, at, deleted, kind, field, rules] = <[_; 8]>::try_from(r).expect("eight");
@@ -333,7 +336,8 @@ impl Step {
                 Ok(Some(Self::Sheet(old.unwrap_or(Sheet { deleted: true, ..s }))))
             }
             Self::Column(c) => {
-                let old = columns(e)?.into_iter().find(|o| o.id == c.id);
+                // Not all of them: an import brings a thousand.
+                let old = some_columns(e, "WHERE id = $1::uuid", &[&c.id.to_string()])?.pop();
                 let rules = json!(c.rules).to_string();
                 e.rows(
                     "INSERT INTO wb_column VALUES ($1::uuid, $2::uuid, $3, $4::numeric, $5::boolean, $6, $7, $8) \

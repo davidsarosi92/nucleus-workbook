@@ -9,6 +9,7 @@
 
 mod alphabet;
 mod area;
+mod bring;
 pub mod commands;
 pub mod desk;
 pub mod engine;
@@ -26,16 +27,19 @@ mod typed;
 mod workbook;
 
 pub use area::{Area, Entry};
+pub use bring::{COLUMNS, Table, TableColumn};
+pub use commands::{Open, arg};
 pub use desk::{Desk, Paper};
 pub use fault::Fault;
 pub use id::Id;
 pub use kind::{Kind, Rules};
+pub use look::names_likely;
 pub use look::{Filter, Look, Sort, Sought, Test};
 pub use place::Place;
 pub use registry::{Command, Part, Registry, Taken};
 pub use step::{Column, Sheet};
 pub use style::{Level, Looks, PROPERTIES, Style, Target};
-pub use typed::Language;
+pub use typed::{Language, between, later};
 pub use workbook::{Change, Set, Workbook};
 
 /// The core's own part.

@@ -41,6 +41,10 @@ String toldBy(Words words, String code, Map<String, dynamic> values, String mess
   'too_many_choices' => words.errTooManyChoices(values['limit'] as int),
   'locked_cells' => words.errLocked(values['count'] as int),
   'too_many_cells' => words.errTooManyCells(values['limit'] as int),
+  'not_excel' => words.errNotExcel,
+  'old_excel' => words.errOldExcel,
+  'not_json' => words.errNotJson(values['line'] as int),
+  'too_many_rows' => words.errTooManyRows('${values['name']}', values['limit'] as int),
   'rule_does_not_fit' => words.errRule,
   _ => words.errOther(message),
 };

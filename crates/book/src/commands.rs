@@ -74,7 +74,7 @@ fn desk() -> Result<Desk, Fault> {
 
 /// Adds the commands.
 pub fn register(r: &mut Registry) -> Result<(), Taken> {
-    let open = Arc::new(Open::default());
+    let open = r.books();
 
     let o = Arc::clone(&open);
     r.command("book.new", move |q| {

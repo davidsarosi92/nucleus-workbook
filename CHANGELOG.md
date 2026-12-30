@@ -10,6 +10,8 @@ What a user or a program built on this one will notice. There is no release yet.
 - Rows sorted in the order of a Hungarian or English dictionary, and filtered; finding and replacing; ways of looking at a sheet kept by name.
 - Cells, rows, columns and sheets formatted: letters, colours for the light and the dark window, borders, alignment, decimals, currencies, per cent, forms of dates. A narrower setting wins over a wider one, and the bar tells where each comes from.
 - Cells can be locked against a slip.
+- Excel, CSV and JSON files opened as a new workbook or imported into one, after a preview: which sheets, which row has the names, what each column holds, and what does not come over.
+- A workbook exported to Excel with its formats, a sheet to CSV, JSON or SQL, whole or only what is seen.
 - After a paste the first row can become the names of the columns.
 - A column knows what it holds, guessed from its first values. What does not fit is told at the cell.
 - A workbook saves itself after a short pause. What was not saved when the program ended by force is offered the next time.
@@ -19,4 +21,5 @@ What a user or a program built on this one will notice. There is no release yet.
 - For programs built on this one: `workbook_book::file`, a workbook saved as one file and opened again, with a password if wanted.
 - For programs built on this one: `workbook_hub::Door`, by which devices reach a hub over TLS 1.3 with certificates, and `workbook_share::reach`, their way there.
 - For programs built on this one: `workbook_share::merge`, by which two people's changes of different cells of a row both stay.
+- For programs built on this one: `workbook_exchange`, files of other programs in and out, and `Workbook::bring`, whole sheets put in as one change.
 - Programs built on this one add their parts to the core and to the window.

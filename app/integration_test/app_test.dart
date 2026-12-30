@@ -27,9 +27,9 @@ class Answers extends Files {
   String? open, save;
   final windows = <String?>[];
   @override
-  Future<String?> toOpen(String kind) async => open;
+  Future<String?> toOpen(String kind, {bool own = true}) async => open;
   @override
-  Future<String?> toSave(String name) async => save;
+  Future<String?> toSave(String name, [String as = extension]) async => save;
   @override
   Future<void> window([String? path]) async => windows.add(path);
 }
@@ -688,6 +688,87 @@ void main() {
     await see(t, 'Not found.');
     await press(t, LogicalKeyboardKey.escape);
     expect(find.text('Not found.'), findsNothing);
+  });
+
+  testWidgets('files of other programs are taken in, and written', (t) async {
+    final csv = '${dir.path}/Orders.csv';
+    File(csv).writeAsStringSync(
+      'Orders of the week\n\nCode;Product;Amount;Ordered;Paid\n'
+      '007;Bolt M8;1250,5;2026-12-21;yes\n012;Hinge;18400;2026-12-22;no\n031;"Lock; large";319,99;2026-12-28;yes\n',
+    );
+    await show(t);
+    answers.open = csv;
+    await tap(t, 'Open…');
+    await see(t, 'Import Orders.csv');
+    await see(t, '3 rows');
+    expect(find.text('The 2 rows above the names are left out.'), findsNothing, reason: 'an empty line is no row');
+    expect(find.text('The row above the names is left out.'), findsOneWidget);
+    await picture(t, 'import');
+    expect(find.text('2026-12-21'), findsOneWidget, reason: 'in the language of the window');
+    await tap(t, 'Import');
+    await until(t, () => find.byType(DataGrid).evaluate().isNotEmpty, 'the sheet');
+    SheetViewState now() => t.state(find.byType(SheetView).last);
+    var s = now();
+    expect(
+      [for (final c in s.columns) '${c['name']} ${c['kind']}'],
+      ['Code text', 'Product text', 'Amount number', 'Ordered date', 'Paid truth'],
+    );
+    expect(all(s).split('\n').last, '031\tLock; large\t319.99\t2026-12-28\tyes');
+    s.grid.select(CellRange((0, 2), (2, 2)));
+    await settle(t);
+    await t.tap(find.byTooltip('Bold'));
+    await settle(t);
+    // All of it as Excel, and back beside what there is.
+    answers.save = '${dir.path}/All.xlsx';
+    await tap(t, 'File');
+    await tap(t, 'Export…');
+    await see(t, 'The whole workbook, with its formats');
+    await picture(t, 'export');
+    await tap(t, 'Export…');
+    await until(t, () => File('${dir.path}/All.xlsx').existsSync() && !s.book.working, 'the file');
+    answers.open = '${dir.path}/All.xlsx';
+    await tap(t, 'File');
+    await tap(t, 'Import into this workbook…');
+    await see(t, 'Import All.xlsx');
+    await see(t, '3 rows');
+    await tap(t, 'Import');
+    await see(t, 'Orders 2');
+    s = now();
+    expect(s.name, 'Orders 2');
+    s.grid.go(1, 2);
+    await settle(t);
+    expect(s.selected.value.$1['bold'], 'true');
+    expect(s.columns.first['kind'], 'text');
+    // Only what is seen, as CSV.
+    s.setLook({
+      'filters': [
+        {
+          'column': s.columns.last['id'],
+          'is': 'one_of',
+          'values': ['true'],
+        },
+      ],
+    });
+    await settle(t);
+    answers.save = '${dir.path}/some.csv';
+    await tap(t, 'File');
+    await tap(t, 'Export…');
+    await tap(t, 'CSV');
+    await tap(t, 'Export…');
+    await until(t, () => File('${dir.path}/some.csv').existsSync() && !s.book.working, 'the file');
+    expect(File('${dir.path}/some.csv').readAsLinesSync().skip(1), [
+      '007,Bolt M8,1250.5,2026-12-21,yes',
+      '031,Lock; large,319.99,2026-12-28,yes',
+    ]);
+    // What is none of these is said.
+    File('${dir.path}/bad.xlsx').writeAsStringSync('no');
+    answers.open = '${dir.path}/bad.xlsx';
+    await tap(t, 'File');
+    await tap(t, 'Import into this workbook…');
+    await see(t, 'This is not an Excel file, or it is damaged.');
+    await tap(t, 'Cancel');
+    await settle(t);
+    expect(t.takeException(), isNull);
   });
 
   testWidgets(

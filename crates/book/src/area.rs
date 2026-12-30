@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use crate::Id;
+use crate::bring::COLUMNS;
 use crate::engine::Row;
 use crate::fault::Fault;
 use crate::kind::{Kind, Rules};
@@ -47,9 +48,6 @@ pub struct Entry {
 
 /// Rows and columns beyond the last that may be skipped.
 const GAP: usize = 1000;
-
-/// Columns a sheet may have.
-const COLUMNS: usize = 500;
 
 impl Workbook {
     /// Writes `cells` with the first at `top`, `left`. Rows and columns that

@@ -8,9 +8,11 @@
 
 use std::collections::BTreeMap;
 use std::fmt;
+use std::sync::Arc;
 
 use serde_json::{Value, json};
 
+use crate::commands::Open;
 use crate::fault::Fault;
 
 /// What a command does: takes its request, gives its answer or says why not.
@@ -41,6 +43,7 @@ impl std::error::Error for Taken {}
 pub struct Registry {
     parts: Vec<&'static str>,
     commands: BTreeMap<&'static str, Command>,
+    books: Arc<Open>,
 }
 
 impl Registry {
@@ -49,6 +52,11 @@ impl Registry {
         let mut r = Self::default();
         r.add(&crate::Book)?;
         Ok(r)
+    }
+
+    /// The workbooks that are open, for the commands of any part.
+    pub fn books(&self) -> Arc<Open> {
+        Arc::clone(&self.books)
     }
 
     /// Adds a part with all it brings. A program whose parts do not go

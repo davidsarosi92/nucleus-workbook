@@ -1,0 +1,409 @@
+// SPDX-FileCopyrightText: 2026 Dávid Sárosi
+// SPDX-License-Identifier: AGPL-3.0-only
+
+//! Writing sheets as CSV, JSON, SQL and Excel's `.xlsx`.
+
+use std::collections::{BTreeMap, HashMap};
+use std::io::Write;
+
+use rust_xlsxwriter::{
+    Color, DataValidation, DocProperties, Format, FormatAlign, FormatBorder, FormatUnderline, Worksheet,
+    XlsxError,
+};
+use workbook_book::{Column, Fault, Id, Kind, Language, Style, Workbook, between, file};
+
+use crate::excel::OURS;
+use crate::looks::{format, to_rgb};
+
+/// Rows read at a time.
+const PART: usize = 5000;
+
+/// What was not written as it is: a code and how many.
+pub type Notes = BTreeMap<&'static str, usize>;
+
+fn io(e: std::io::Error) -> Fault {
+    file::Error::Io(e).into()
+}
+
+fn each_part(
+    b: &mut Workbook,
+    view: u64,
+    mut f: impl FnMut(&mut Workbook, usize, Vec<(Id, Vec<Option<String>>)>) -> Result<(), Fault>,
+) -> Result<usize, Fault> {
+    let count = b.count(view)?;
+    for from in (0..count).step_by(PART) {
+        let rows = b.rows(view, from, PART)?;
+        f(b, from, rows)?;
+    }
+    Ok(count)
+}
+
+/// As CSV: UTF-8, with the mark by which Excel knows it.
+pub fn csv(
+    b: &mut Workbook,
+    view: u64,
+    separator: char,
+    l: Language,
+    to: &mut impl Write,
+) -> Result<usize, Fault> {
+    let columns = b.columns_seen(view)?;
+    let quoted = |t: &str| {
+        let plain = !t.contains([separator, '"', '\n', '\r']) && t.trim() == t;
+        if plain { t.to_string() } else { format!("\"{}\"", t.replace('"', "\"\"")) }
+    };
+    let by = separator.to_string();
+    let names: Vec<String> = columns.iter().map(|c| quoted(&c.name)).collect();
+    write!(to, "\u{feff}{}\r\n", names.join(&by)).map_err(io)?;
+    each_part(b, view, |_, _, rows| {
+        for (_, r) in rows {
+            let mut line: Vec<String> = r
+                .iter()
+                .zip(&columns)
+                .map(|(v, c)| v.as_deref().map(|v| quoted(&l.show(c.kind, v))).unwrap_or_default())
+                .collect();
+            // An empty line would be no row.
+            if line.len() == 1 && line[0].is_empty() {
+                line[0] = "\"\"".into();
+            }
+            write!(to, "{}\r\n", line.join(&by)).map_err(io)?;
+        }
+        Ok(())
+    })
+}
+
+/// As JSON: a list with an object for each row.
+pub fn json(b: &mut Workbook, view: u64, to: &mut impl Write) -> Result<usize, Fault> {
+    let text = |t: &str| serde_json::Value::from(t).to_string();
+    let columns = b.columns_seen(view)?;
+    let names: Vec<String> = columns.iter().map(|c| text(&c.name)).collect();
+    to.write_all(b"[").map_err(io)?;
+    let n = each_part(b, view, |_, from, rows| {
+        for (i, (_, r)) in rows.iter().enumerate() {
+            let all: Vec<String> = r
+                .iter()
+                .zip(columns.iter().zip(&names))
+                .map(|(v, (c, name))| {
+                    let v = match (c.kind, v.as_deref()) {
+                        (_, None) => "null".into(),
+                        (Kind::Number | Kind::Truth, Some(v)) => v.to_string(),
+                        (Kind::Moment, Some(v)) => text(&v.replace(' ', "T")),
+                        (_, Some(v)) => text(v),
+                    };
+                    format!("{name}: {v}")
+                })
+                .collect();
+            let comma = if from + i > 0 { "," } else { "" };
+            write!(to, "{comma}\n  {{{}}}", all.join(", ")).map_err(io)?;
+        }
+        Ok(())
+    })?;
+    to.write_all(b"\n]\n").map_err(io)?;
+    Ok(n)
+}
+
+/// As SQL of the standard: a table, and what is in it.
+pub fn sql(b: &mut Workbook, view: u64, table: &str, to: &mut impl Write) -> Result<usize, Fault> {
+    let name = |t: &str| format!("\"{}\"", t.replace('"', "\"\""));
+    let text = |t: &str| format!("'{}'", t.replace('\'', "''"));
+    let columns = b.columns_seen(view)?;
+    let made: Vec<String> = columns
+        .iter()
+        .map(|c| {
+            let kind = match c.kind {
+                Kind::Text | Kind::Choice => "TEXT",
+                Kind::Number => "NUMERIC",
+                Kind::Date => "DATE",
+                Kind::Moment => "TIMESTAMP",
+                Kind::Truth => "BOOLEAN",
+            };
+            format!("  {} {kind}", name(&c.name))
+        })
+        .collect();
+    let table = name(table);
+    write!(to, "CREATE TABLE {table} (\n{}\n);\n", made.join(",\n")).map_err(io)?;
+    let names: Vec<String> = columns.iter().map(|c| name(&c.name)).collect();
+    let into = format!("INSERT INTO {table} ({}) VALUES", names.join(", "));
+    each_part(b, view, |_, _, rows| {
+        for part in rows.chunks(500) {
+            let rows: Vec<String> = part
+                .iter()
+                .map(|(_, r)| {
+                    let all: Vec<String> = r
+                        .iter()
+                        .zip(&columns)
+                        .map(|(v, c)| match (c.kind, v.as_deref()) {
+                            (_, None) => "NULL".into(),
+                            (Kind::Number | Kind::Truth, Some(v)) => v.to_string(),
+                            (_, Some(v)) => text(v),
+                        })
+                        .collect();
+                    format!("  ({})", all.join(", "))
+                })
+                .collect();
+            write!(to, "{into}\n{};\n", rows.join(",\n")).map_err(io)?;
+        }
+        Ok(())
+    })
+}
+
+fn wrong(e: XlsxError) -> Fault {
+    match e {
+        XlsxError::IoError(e) => io(e),
+        e => e.to_string().into(),
+    }
+}
+
+/// A sheet's name as Excel lets it be.
+fn sheet_name(name: &str, taken: &mut Vec<String>) -> String {
+    let clean: String = name.chars().map(|c| if "[]:*?/\\".contains(c) { ' ' } else { c }).collect();
+    let clean = clean.trim_matches(|c: char| c == '\'' || c.is_whitespace());
+    let base = if clean.is_empty() || clean.eq_ignore_ascii_case("history") { "Sheet" } else { clean };
+    // Excel counts as UTF-16 does.
+    let cut = |t: &str, most: usize| {
+        let mut n = 0;
+        t.chars()
+            .take_while(|c| {
+                n += c.len_utf16();
+                n <= most
+            })
+            .collect::<String>()
+    };
+    let mut is = cut(base, 31);
+    for n in 2.. {
+        if !taken.contains(&is.to_lowercase()) {
+            break;
+        }
+        let end = format!(" {n}");
+        is = cut(base, 31 - end.len()) + &end;
+    }
+    taken.push(is.to_lowercase());
+    is
+}
+
+/// A look as Excel's.
+fn cell_format(kind: Kind, value: Option<&str>, s: &Style, locks: bool, l: Language) -> Format {
+    let mut f = Format::new();
+    let is = |p: &str| s.get(p) == Some("true");
+    if is("bold") {
+        f = f.set_bold();
+    }
+    if is("italic") {
+        f = f.set_italic();
+    }
+    if is("underline") {
+        f = f.set_underline(FormatUnderline::Single);
+    }
+    if is("strike") {
+        f = f.set_font_strikethrough();
+    }
+    if is("wrap") {
+        f = f.set_text_wrap();
+    }
+    if let Some(name) = s.get("font") {
+        f = f.set_font_name(name);
+    }
+    if let Some(size) = s.get("size").and_then(|n| n.parse::<f64>().ok()) {
+        f = f.set_font_size((size * 11.0 / 13.0 * 100.0).round() / 100.0);
+    }
+    if let Some(c) = s.get("color").and_then(|c| to_rgb(c, false)) {
+        f = f.set_font_color(Color::RGB(c));
+    }
+    if let Some(c) = s.get("fill").and_then(|c| to_rgb(c, true)) {
+        f = f.set_background_color(Color::RGB(c));
+    }
+    let indent = s.get("indent").and_then(|n| n.parse::<u8>().ok()).filter(|n| *n > 0);
+    match s.get("align") {
+        Some("left") => f = f.set_align(FormatAlign::Left),
+        Some("right") => f = f.set_align(FormatAlign::Right),
+        Some("center") => f = f.set_align(FormatAlign::Center),
+        _ => {}
+    }
+    if let Some(n) = indent {
+        f = f.set_indent(n);
+    }
+    f = f.set_align(match s.get("valign") {
+        Some("top") => FormatAlign::Top,
+        Some("bottom") => FormatAlign::Bottom,
+        _ => FormatAlign::VerticalCenter,
+    });
+    for side in ["border_top", "border_right", "border_bottom", "border_left"] {
+        let Some(v) = s.get(side) else { continue };
+        let (line, color) = v.split_once(' ').unwrap_or((v, ""));
+        let line = match line {
+            "thin" => FormatBorder::Thin,
+            "medium" => FormatBorder::Medium,
+            "thick" => FormatBorder::Thick,
+            "dashed" => FormatBorder::Dashed,
+            "dotted" => FormatBorder::Dotted,
+            "double" => FormatBorder::Double,
+            _ => continue,
+        };
+        let color = to_rgb(color, false).map_or(Color::Automatic, Color::RGB);
+        f = match side {
+            "border_top" => f.set_border_top(line).set_border_top_color(color),
+            "border_right" => f.set_border_right(line).set_border_right_color(color),
+            "border_bottom" => f.set_border_bottom(line).set_border_bottom_color(color),
+            _ => f.set_border_left(line).set_border_left_color(color),
+        };
+    }
+    if let Some(n) = format(kind, value, s, l == Language::Hu) {
+        f = f.set_num_format(n);
+    }
+    if locks && !is("locked") {
+        f = f.set_unlocked();
+    }
+    f
+}
+
+/// A day as Excel counts it; none before March 1900, where it counts wrong.
+fn day(v: &str) -> Option<f64> {
+    between("1899-12-30", v).filter(|n| *n >= 61).map(|n| n as f64)
+}
+
+fn write_cell(
+    w: &mut Worksheet,
+    (r, c): (u32, u16),
+    column: &Column,
+    v: &str,
+    f: &Format,
+    l: Language,
+    notes: &mut Notes,
+) -> Result<(), XlsxError> {
+    let number = match column.kind {
+        Kind::Number => v.parse::<f64>().ok().inspect(|n| {
+            if n.to_string() != v {
+                *notes.entry("rounded").or_default() += 1;
+            }
+        }),
+        Kind::Truth => {
+            w.write_boolean_with_format(r, c, v == "true", f)?;
+            return Ok(());
+        }
+        Kind::Date => day(v),
+        Kind::Moment => v.split_once(' ').and_then(|(d, t)| {
+            let mut t = t.split(':').map(|p| p.parse::<f64>().unwrap_or(0.0));
+            let s = t.next()? * 3600.0 + t.next()? * 60.0 + t.next().unwrap_or(0.0);
+            Some(day(d)? + s / 86_400.0)
+        }),
+        Kind::Text | Kind::Choice => None,
+    };
+    if let Some(n) = number {
+        w.write_number_with_format(r, c, n, f)?;
+        return Ok(());
+    }
+    let mut t = l.show(column.kind, v);
+    if t.encode_utf16().count() > 32_767 {
+        *notes.entry("cut").or_default() += 1;
+        t = t.chars().take(16_000).collect();
+    }
+    w.write_string_with_format(r, c, t, f)?;
+    Ok(())
+}
+
+/// Sheets as an Excel workbook. All their rows and columns, in their own
+/// order; what is hidden is hidden there too.
+pub fn excel(
+    b: &mut Workbook,
+    sheets: &[Id],
+    l: Language,
+    to: impl Write + Send + std::io::Seek,
+) -> Result<(usize, Notes), Fault> {
+    let mut book = rust_xlsxwriter::Workbook::new();
+    book.set_properties(&DocProperties::new().set_custom_property(OURS, true));
+    let (mut taken, mut notes, mut all) = (vec![], Notes::new(), 0);
+    let names: Vec<(Id, String)> =
+        b.sheets().filter(|s| sheets.contains(&s.id)).map(|s| (s.id, s.name.clone())).collect();
+    for (sheet, name) in names {
+        let (view, count) = b.view(sheet)?;
+        if count >= 1 << 20 {
+            b.close_view(view);
+            return Err(Fault::new("too_many_rows", "more rows than an Excel sheet has".into())
+                .with("limit", (1 << 20) - 1)
+                .with("name", name));
+        }
+        let look = b.last_look(sheet);
+        let locks = b.any_locked(sheet)?;
+        let columns = b.columns_seen(view)?;
+        let w = book.add_worksheet_with_constant_memory().map_err(wrong)?;
+        w.set_name(sheet_name(&name, &mut taken)).map_err(wrong)?;
+        // Beyond the last row a cell looks as its column does.
+        let mut above = vec![];
+        for (j, c) in columns.iter().enumerate() {
+            let s: Style = serde_json::from_value(b.look_of(view, usize::MAX - 1, j)?["style"].take())
+                .map_err(|e| e.to_string())?;
+            let at = j as u16;
+            w.set_column_format(at, &cell_format(c.kind, None, &s, locks, l)).map_err(wrong)?;
+            above.push(s);
+            let width =
+                look.widths.get(&c.id).copied().unwrap_or(if c.kind == Kind::Number { 110.0 } else { 150.0 });
+            w.set_column_width_pixels(at, width.round() as u32).map_err(wrong)?;
+            if look.hidden.contains(&c.id) {
+                w.set_column_hidden(at).map_err(wrong)?;
+            }
+            if c.kind == Kind::Choice
+                && let Ok(list) = DataValidation::new().allow_list_strings(&c.rules.choices)
+            {
+                w.add_data_validation(1, at, (1 << 20) - 1, at, &list).map_err(wrong)?;
+            }
+        }
+        if look.lines > 1 {
+            w.set_default_row_height(15.0 * look.lines as f64);
+        }
+        w.set_freeze_panes(1, look.frozen as u16).map_err(wrong)?;
+        if locks {
+            w.protect();
+        }
+        let mut head = Format::new().set_bold().set_align(FormatAlign::VerticalCenter);
+        if locks {
+            head = head.set_locked();
+        }
+        for (j, c) in columns.iter().enumerate() {
+            w.write_string_with_format(0, j as u16, &c.name, &head).map_err(wrong)?;
+        }
+        // Each look once, and each format of it.
+        let mut styles: Vec<Style> = vec![];
+        let mut formats: HashMap<(usize, usize, usize, bool), Format> = HashMap::new();
+        all += each_part(b, view, |b, from, rows| {
+            let ids: Vec<Id> = rows.iter().map(|r| r.0).collect();
+            let looks = b.looks(view, &ids)?;
+            let number: Vec<usize> = looks
+                .each
+                .into_iter()
+                .map(|s| {
+                    styles.iter().position(|o| *o == s).unwrap_or_else(|| {
+                        styles.push(s);
+                        styles.len() - 1
+                    })
+                })
+                .collect();
+            for (i, (_, r)) in rows.iter().enumerate() {
+                for (j, (v, c)) in r.iter().zip(&columns).enumerate() {
+                    let s = number[looks.cells[i].as_ref().map_or(0, |x| x[j])];
+                    if v.is_none() && styles[s] == above[j] {
+                        continue;
+                    }
+                    let v = v.as_deref();
+                    let part = if c.kind == Kind::Number {
+                        v.and_then(|v| v.split_once('.')).map_or(0, |p| p.1.len())
+                    } else {
+                        0
+                    };
+                    let digits =
+                        v.is_some_and(|v| v.starts_with(|c: char| c.is_ascii_digit() || "=+-@".contains(c)));
+                    let f = formats
+                        .entry((s, j, part, digits))
+                        .or_insert_with(|| cell_format(c.kind, v, &styles[s], locks, l));
+                    let at = ((from + i + 1) as u32, j as u16);
+                    match v {
+                        Some(v) => write_cell(w, at, c, v, f, l, &mut notes).map_err(wrong)?,
+                        None => w.write_blank(at.0, at.1, f).map(drop).map_err(wrong)?,
+                    }
+                }
+            }
+            Ok(())
+        })?;
+        b.close_view(view);
+    }
+    book.save_to_writer(to).map_err(wrong)?;
+    Ok((all, notes))
+}

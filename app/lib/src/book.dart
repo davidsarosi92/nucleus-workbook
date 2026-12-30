@@ -19,8 +19,8 @@ class Book extends ChangeNotifier {
     _read();
   }
 
-  /// A new one, with a sheet of this name.
-  static Book create(String sheet) => Book._(Core.ask('book.new', {'sheet': sheet}) as int);
+  /// A new one, with a sheet of this name if there is one.
+  static Book create(String? sheet) => Book._(Core.ask('book.new', {'sheet': sheet}) as int);
 
   static Future<Book> open(String path, {String? password}) async =>
       Book._(await Core.later('book.open', {'path': path, 'password': password}) as int);
@@ -33,6 +33,9 @@ class Book extends ChangeNotifier {
   late Map<String, dynamic> _is;
   Timer? _soon;
   bool _saving = false, _closed = false, _working = false;
+
+  /// The sheet that is to be seen next.
+  String? show;
 
   /// How values are typed and shown: the window's language.
   String language = 'en';

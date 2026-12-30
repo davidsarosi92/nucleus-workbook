@@ -152,6 +152,10 @@ class SheetsPageState extends State<SheetsPage> {
   @override
   Widget build(BuildContext context) {
     final all = book.sheets;
+    if (book.show case final id?) {
+      _now = id;
+      book.show = null;
+    }
     if (!all.any((s) => s['id'] == _now)) _now = all.first['id'] as String;
     _seen.removeWhere((id, _) => !all.any((s) => s['id'] == id));
     _seen.putIfAbsent(_now, GlobalKey.new);
@@ -455,6 +459,13 @@ class SheetViewState extends State<SheetView> implements GridSource {
     await _do('view.clear_style', {'at': at.area, 'level': level}, level == 'cells' ? _there(at).cells : rows);
     if (mounted) grid.focus();
   }
+
+  /// Its number in the core, and its name.
+  int get view => _view;
+  String get name => book.sheets.firstWhere((s) => s['id'] == _id)['name'] as String;
+
+  /// Whether some rows or columns are not seen.
+  bool get narrowed => _filters.isNotEmpty || (look['hidden'] as List? ?? const []).isNotEmpty;
 
   /// How high the rows are, in lines.
   int get lines => math.max(1, look['lines'] as int? ?? 1);

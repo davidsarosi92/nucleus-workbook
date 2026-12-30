@@ -1356,6 +1356,222 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'That is more than {limit} cells one by one. Choose whole columns or rows by their heads.'**
   String errTooManyCells(int limit);
+
+  /// No description provided for @importMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'Import into this workbook…'**
+  String get importMenu;
+
+  /// No description provided for @exportMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'Export…'**
+  String get exportMenu;
+
+  /// No description provided for @importTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Import {name}'**
+  String importTitle(String name);
+
+  /// No description provided for @importDo.
+  ///
+  /// In en, this message translates to:
+  /// **'Import'**
+  String get importDo;
+
+  /// No description provided for @importNames.
+  ///
+  /// In en, this message translates to:
+  /// **'Names of the columns'**
+  String get importNames;
+
+  /// No description provided for @importNoNames.
+  ///
+  /// In en, this message translates to:
+  /// **'there are none'**
+  String get importNoNames;
+
+  /// No description provided for @importRow.
+  ///
+  /// In en, this message translates to:
+  /// **'in row {n}'**
+  String importRow(int n);
+
+  /// No description provided for @importAbove.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{The row above the names is left out.} other{The {n} rows above the names are left out.}}'**
+  String importAbove(int n);
+
+  /// No description provided for @importMore.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{And 1 more column.} other{And {n} more columns.}}'**
+  String importMore(int n);
+
+  /// No description provided for @importLeftOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Does not come over: {what}.'**
+  String importLeftOut(String what);
+
+  /// No description provided for @outFormulas.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 formula (its result does)} other{{n} formulas (their results do)}}'**
+  String outFormulas(int n);
+
+  /// No description provided for @outMerged.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{the merging of 1 group of cells} other{the merging of {n} groups of cells}}'**
+  String outMerged(int n);
+
+  /// No description provided for @outConditions.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 conditional format} other{{n} conditional formats}}'**
+  String outConditions(int n);
+
+  /// No description provided for @outDrawings.
+  ///
+  /// In en, this message translates to:
+  /// **'charts, pictures and notes'**
+  String get outDrawings;
+
+  /// No description provided for @outErrors.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 cell with an error (left empty)} other{{n} cells with errors (left empty)}}'**
+  String outErrors(int n);
+
+  /// No description provided for @outHiddenRows.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{the hiding of 1 row} other{the hiding of {n} rows}}'**
+  String outHiddenRows(int n);
+
+  /// No description provided for @csvSeparator.
+  ///
+  /// In en, this message translates to:
+  /// **'Separator'**
+  String get csvSeparator;
+
+  /// No description provided for @csvWritten.
+  ///
+  /// In en, this message translates to:
+  /// **'Numbers are written'**
+  String get csvWritten;
+
+  /// No description provided for @csvEncoding.
+  ///
+  /// In en, this message translates to:
+  /// **'Encoding'**
+  String get csvEncoding;
+
+  /// No description provided for @semicolon.
+  ///
+  /// In en, this message translates to:
+  /// **'semicolon'**
+  String get semicolon;
+
+  /// No description provided for @comma.
+  ///
+  /// In en, this message translates to:
+  /// **'comma'**
+  String get comma;
+
+  /// No description provided for @tabulator.
+  ///
+  /// In en, this message translates to:
+  /// **'tabulator'**
+  String get tabulator;
+
+  /// No description provided for @exportTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Export'**
+  String get exportTitle;
+
+  /// No description provided for @exportDo.
+  ///
+  /// In en, this message translates to:
+  /// **'Export…'**
+  String get exportDo;
+
+  /// No description provided for @exportExcel.
+  ///
+  /// In en, this message translates to:
+  /// **'The whole workbook, with its formats'**
+  String get exportExcel;
+
+  /// No description provided for @exportCsv.
+  ///
+  /// In en, this message translates to:
+  /// **'The sheet “{name}”, for any program'**
+  String exportCsv(String name);
+
+  /// No description provided for @exportJson.
+  ///
+  /// In en, this message translates to:
+  /// **'The sheet “{name}”, for programs'**
+  String exportJson(String name);
+
+  /// No description provided for @exportSql.
+  ///
+  /// In en, this message translates to:
+  /// **'The sheet “{name}”, for a database'**
+  String exportSql(String name);
+
+  /// No description provided for @exportSeen.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the rows and columns that are seen'**
+  String get exportSeen;
+
+  /// No description provided for @exportRounded.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 number has more than 15 digits, and Excel keeps only 15.} other{{n} numbers have more than 15 digits, and Excel keeps only 15.}}'**
+  String exportRounded(int n);
+
+  /// No description provided for @exportCut.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 text is longer than Excel allows, and was cut.} other{{n} texts are longer than Excel allows, and were cut.}}'**
+  String exportCut(int n);
+
+  /// No description provided for @errNotExcel.
+  ///
+  /// In en, this message translates to:
+  /// **'This is not an Excel file, or it is damaged.'**
+  String get errNotExcel;
+
+  /// No description provided for @errOldExcel.
+  ///
+  /// In en, this message translates to:
+  /// **'This is an old form of Excel files. Open it in Excel, and save it as .xlsx first.'**
+  String get errOldExcel;
+
+  /// No description provided for @errNotJson.
+  ///
+  /// In en, this message translates to:
+  /// **'There are no rows to be read from this file (line {n}).'**
+  String errNotJson(int n);
+
+  /// No description provided for @errTooManyRows.
+  ///
+  /// In en, this message translates to:
+  /// **'“{name}” has more rows than an Excel sheet can hold ({limit}). Export it as CSV.'**
+  String errTooManyRows(String name, int limit);
+
+  /// No description provided for @otherFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Excel, CSV and JSON files'**
+  String get otherFiles;
 }
 
 class _WordsDelegate extends LocalizationsDelegate<Words> {

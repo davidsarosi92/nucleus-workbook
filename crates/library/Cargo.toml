@@ -21,6 +21,7 @@ share = ["dep:workbook-share", "dep:workbook-hub"]
 
 [dependencies]
 workbook-book.workspace = true
+workbook-exchange.workspace = true
 workbook-ffi.workspace = true
 workbook-hub = { workspace = true, optional = true }
 workbook-share = { workspace = true, optional = true }

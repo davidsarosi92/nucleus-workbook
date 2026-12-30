@@ -59,6 +59,15 @@ impl Style {
         self.0.is_empty()
     }
 
+    pub(crate) fn unchecked(all: BTreeMap<String, String>) -> Self {
+        Self(all)
+    }
+
+    /// What is set, in the order of the names.
+    pub fn all(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.0.iter().map(|(k, v)| (k.as_str(), v.as_str()))
+    }
+
     /// One property.
     pub fn get(&self, name: &str) -> Option<&str> {
         self.0.get(name).map(String::as_str)
@@ -237,7 +246,11 @@ fn of_rows(e: &mut Engine, rows: &[Id]) -> Result<HashMap<Target, Style>, Fault>
     if rows.is_empty() {
         return Ok(HashMap::new());
     }
-    Ok(read(e, "WHERE line = ANY($1::uuid[])", &[&step::list(rows.iter().copied())])?.into_iter().collect())
+    let mut all = HashMap::new();
+    for part in rows.chunks(step::FEW) {
+        all.extend(read(e, "WHERE line = ANY($1::uuid[])", &[&step::list(part.iter().copied())])?);
+    }
+    Ok(all)
 }
 
 /// Sets what each of these has, all of it; what undoes that.
@@ -255,23 +268,29 @@ pub fn go(e: &mut Engine, sheet: Id, styles: Vec<(Target, Style)>) -> Result<Vec
         }
         back.extend(part.iter().map(|(t, _)| (*t, old.get(t).cloned().unwrap_or_default())));
         let keys = json!(part.iter().map(|s| s.0.key()).collect::<Vec<_>>()).to_string();
-        e.rows(&format!("DELETE FROM wb_style USING {those} WHERE wb_style.at = k.at"), &[&keys])?;
+        if !old.is_empty() {
+            e.rows(&format!("DELETE FROM wb_style USING {those} WHERE wb_style.at = k.at"), &[&keys])?;
+        }
+        // Only of what some of them have: most columns are empty.
+        let used: Vec<&str> =
+            PROPERTIES.iter().copied().filter(|p| part.iter().any(|(_, s)| s.get(p).is_some())).collect();
         let rows: Vec<Value> = part
             .iter()
             .filter(|(_, s)| !s.is_empty())
             .map(|(t, s)| {
                 let whose = if *t == Target::Book { None } else { Some(sheet) };
                 let head = [json!(t.key()), json!(whose), json!(t.column()), json!(t.row())];
-                head.into_iter().chain(PROPERTIES.iter().map(|p| json!(s.get(p)))).collect()
+                head.into_iter().chain(used.iter().map(|p| json!(s.get(p)))).collect()
             })
             .collect();
         if rows.is_empty() {
             continue;
         }
-        let values: String = (0..PROPERTIES.len()).map(|i| format!(", x->>{}", i + 4)).collect();
+        let values: String = (0..used.len()).map(|i| format!(", x->>{}", i + 4)).collect();
+        let names: String = used.iter().map(|p| format!(", {p}")).collect();
         e.rows(
             &format!(
-                "INSERT INTO wb_style SELECT x->>0, (x->>1)::uuid, (x->>2)::uuid, (x->>3)::uuid{values} \
+                "INSERT INTO wb_style (at, sheet, col, line{names}) SELECT x->>0, (x->>1)::uuid, (x->>2)::uuid, (x->>3)::uuid{values} \
                  FROM json_array_elements($1::json) AS x"
             ),
             &[&Value::from(rows).to_string()],
@@ -339,6 +358,12 @@ impl Workbook {
             })
             .collect();
         Ok(Looks { each, cells })
+    }
+
+    /// Whether anything in a sheet is locked.
+    pub fn any_locked(&mut self, sheet: Id) -> Result<bool, Fault> {
+        let sql = "SELECT at FROM wb_style WHERE locked = 'true' AND (sheet = $1::uuid OR at = 'b') LIMIT 1";
+        Ok(!self.engine_mut().rows(sql, &[&sheet.to_string()])?.is_empty())
     }
 
     /// How one cell looks, and which level each property of that comes from.
