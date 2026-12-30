@@ -16,6 +16,7 @@ use crate::fault::Fault;
 use crate::kind::Kind;
 use crate::registry::{Registry, Taken};
 use crate::style::Style;
+use crate::template::{self, Own};
 use crate::typed::Language;
 use crate::workbook::{Change, Workbook};
 
@@ -78,6 +79,15 @@ pub fn register(r: &mut Registry) -> Result<(), Taken> {
 
     let o = Arc::clone(&open);
     r.command("book.new", move |q| {
+        // As a template is: one of a file, or one of the program's own.
+        let (path, password): (Option<PathBuf>, Option<String>) = (arg(q, "path")?, arg(q, "password")?);
+        if let Some(path) = path {
+            return Ok(json!(o.add(desk()?.new_from(&path, password.as_deref())?)));
+        }
+        if let Some(own) = arg::<Option<Own>>(q, "template")? {
+            let l = arg(q, "language")?;
+            return Ok(json!(o.add(desk()?.new_with(|b| template::put(own, l, b))?)));
+        }
         // With a first sheet, of this name.
         let first: Option<String> = arg(q, "sheet")?;
         let begin = |b: &mut Workbook| {
@@ -101,6 +111,10 @@ pub fn register(r: &mut Registry) -> Result<(), Taken> {
     r.command("book.save", move |q| {
         let to: Option<PathBuf> = arg(q, "path")?;
         o.get(q)?.save(to.as_deref(), q["over"] == true).map(|()| Value::Null)
+    })?;
+    let o = Arc::clone(&open);
+    r.command("book.save_template", move |q| {
+        o.get(q)?.save_template(&arg::<PathBuf>(q, "path")?).map(|()| Value::Null)
     })?;
     let o = Arc::clone(&open);
     r.command("book.password", move |q| {

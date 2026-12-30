@@ -615,7 +615,7 @@
     }
   },
   "errNotExcel": "This is not an Excel file, or it is damaged.",
-  "errOldExcel": "This is an old form of Excel files. Open it in Excel, and save it as .xlsx first.",
+  "errOldExcel": "This is an old form of Excel files, or one with a password. Open it in Excel, and save it as .xlsx without a password first.",
   "errNotJson": "There are no rows to be read from this file (line {n}).",
   "@errNotJson": {
     "placeholders": {
@@ -635,5 +635,217 @@
       }
     }
   },
-  "otherFiles": "Excel, CSV and JSON files"
+  "otherFiles": "Excel, CSV and JSON files",
+  "importInto": "Goes into",
+  "importNewSheet": "a new sheet",
+  "importKey": "Rows are the same by",
+  "importKeyWhole": "everything in them",
+  "againNew": "{n, plural, =1{1 new row} other{{n} new rows}}",
+  "@againNew": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "againChanged": "{n, plural, =1{1 changed} other{{n} changed}}",
+  "@againChanged": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "againSame": "{n, plural, =1{1 the same} other{{n} the same}}",
+  "@againSame": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "againGone": "{n, plural, =1{1 no longer in the file} other{{n} no longer in the file}}",
+  "@againGone": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "againCells": "{n, plural, =1{1 cell changes} other{{n} cells change}}",
+  "@againCells": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "againColumns": "{n, plural, =1{1 new column comes after the others.} other{{n} new columns come after the others.}}",
+  "@againColumns": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "againUnfit": "{n, plural, =1{1 value does not fit its column, and is left out.} other{{n} values do not fit their columns, and are left out.}}",
+  "@againUnfit": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "againNothing": "Nothing differs.",
+  "againDelete": "{n, plural, =1{Delete the row that is no longer in the file} other{Delete the {n} rows that are no longer in the file}}",
+  "@againDelete": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "columnNumber": "Column {n}",
+  "@columnNumber": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "checkDoubles": "{n, plural, =1{1 row is there more than once} other{{n} rows are there more than once}} (row {rows}).",
+  "@checkDoubles": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "rows": {
+        "type": "String"
+      }
+    }
+  },
+  "checkDoublesOut": "{n, plural, =1{1 repeated row is left out} other{{n} repeated rows are left out}} (row {rows}).",
+  "@checkDoublesOut": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "rows": {
+        "type": "String"
+      }
+    }
+  },
+  "checkOnce": "Take them once",
+  "checkKeep": "Keep them",
+  "checkTextNumbers": "{name}: {n, plural, =1{1 number is written as text} other{{n} numbers are written as text}} (row {rows}).",
+  "@checkTextNumbers": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "n": {
+        "type": "int"
+      },
+      "rows": {
+        "type": "String"
+      }
+    }
+  },
+  "checkMostly": "{name}: could be “{kind}”, but for {n, plural, =1{1 value} other{{n} values}} (row {rows}).",
+  "@checkMostly": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "kind": {
+        "type": "String"
+      },
+      "n": {
+        "type": "int"
+      },
+      "rows": {
+        "type": "String"
+      }
+    }
+  },
+  "checkEmptied": "{name}: {n, plural, =1{1 value does not fit, and will be empty} other{{n} values do not fit, and will be empty}} (row {rows}).",
+  "@checkEmptied": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "n": {
+        "type": "int"
+      },
+      "rows": {
+        "type": "String"
+      }
+    }
+  },
+  "checkAs": "Take as “{kind}”",
+  "@checkAs": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "checkAsRest": "Take as “{kind}”, the rest empty",
+  "@checkAsRest": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "checkDateForms": "{name}: {n, plural, =1{1 date is written in another way than the rest} other{{n} dates are written in another way than the rest}} (row {rows}).",
+  "@checkDateForms": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "n": {
+        "type": "int"
+      },
+      "rows": {
+        "type": "String"
+      }
+    }
+  },
+  "checkFar": "{name}: {n, plural, =1{1 value is far from the rest} other{{n} values are far from the rest}} (row {rows}).",
+  "@checkFar": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "n": {
+        "type": "int"
+      },
+      "rows": {
+        "type": "String"
+      }
+    }
+  },
+  "checkEmpty": "{name}: {n, plural, =1{1 cell is empty in a column that is otherwise full} other{{n} cells are empty in a column that is otherwise full}} (row {rows}).",
+  "@checkEmpty": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "n": {
+        "type": "int"
+      },
+      "rows": {
+        "type": "String"
+      }
+    }
+  },
+  "templates": "Start from a template",
+  "templateStock": "Stock",
+  "templateOrders": "Orders",
+  "templateTime": "Working time",
+  "templateSave": "Save as template…",
+  "templateForget": "Take it off this list",
+  "errNothingCommon": "The file has none of this sheet’s columns.",
+  "errSameSheet": "Two of the file’s sheets would go into the same sheet."
 }

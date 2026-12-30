@@ -7,6 +7,7 @@
 //! back. The window asks through the [`Registry`], where everything that can
 //! be asked of the core is added.
 
+mod again;
 mod alphabet;
 mod area;
 mod bring;
@@ -23,11 +24,13 @@ mod place;
 mod registry;
 mod step;
 mod style;
+pub mod template;
 mod typed;
 mod workbook;
 
+pub use again::{Again, Difference, Key, Source, To};
 pub use area::{Area, Entry};
-pub use bring::{COLUMNS, Table, TableColumn};
+pub use bring::{COLUMNS, Table, TableColumn, free_name};
 pub use commands::{Open, arg};
 pub use desk::{Desk, Paper};
 pub use fault::Fault;

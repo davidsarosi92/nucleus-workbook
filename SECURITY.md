@@ -39,6 +39,9 @@ There is no release yet, and the program speaks to no network. In scope today:
 - **Importing a file** (`crates/exchange`): Excel, CSV and JSON files from elsewhere are read by our own code on top of
   `zip`, `quick-xml` and `serde_json`. Only values and looks are taken: no macro, formula or link in them is run or followed. One part of an
   Excel file is read up to 4 GiB unpacked, so a file made for it can still use up much memory.
+- **A template** (`crates/book/src/template.rs`) has no rows, and is saved without a password: names of sheets and columns, lists to choose
+  from and names of kept views are in it for anyone to read. A workbook begun from one goes through the same look as any file.
+- **What an import remembers**: the file's name, its sheet's and its columns' names are kept in the workbook, not where the file was.
 - **Exporting**: a text that begins with `=` is written to CSV as it is, and a spreadsheet program may take it for a formula.
   To Excel it is written as text.
 - **What is stored** (`crates/book/src/desk.rs`): each open workbook is a folder in the user's own

@@ -33,11 +33,12 @@ class _DeskPageState extends State<DeskPage> {
   Book? book;
   var sheets = GlobalKey<SheetsPageState>();
   bool busy = false;
-  List<String> recent = const [];
+  List<String> recent = const [], templates = const [];
   List<Map<String, dynamic>> left = const [];
   late final AppLifecycleListener life;
 
   Words get words => Words.of(context);
+  String get language => Localizations.localeOf(context).languageCode == 'hu' ? 'hu' : 'en';
 
   @override
   void initState() {
@@ -65,6 +66,7 @@ class _DeskPageState extends State<DeskPage> {
   /// What the first page shows.
   Future<void> look() async {
     recent = (Core.ask('desk.recent') as List).cast<String>().where((p) => File(p).existsSync()).toList();
+    templates = Book.templates.where((p) => File(p).existsSync()).toList();
     final all = (await Core.later('desk.left') as List).cast<Map<String, dynamic>>();
     if (mounted) setState(() => left = all);
   }
@@ -106,6 +108,10 @@ class _DeskPageState extends State<DeskPage> {
     path ??= await Files.of.toOpen(words.workbookFiles);
     if (path == null || !mounted) return;
     if (book != null) return Files.of.window(path);
+    if (isTemplate(path)) {
+      await run(() => withPassword(nameOf(path!), (p) => Book.from(path!, password: p)));
+      return;
+    }
     if (!isOurs(path)) return bring(path);
     await run(() => withPassword(nameOf(path!), (p) => Book.open(path!, password: p)));
   }
@@ -115,14 +121,13 @@ class _DeskPageState extends State<DeskPage> {
   Future<void> bring([String? path]) async {
     path ??= await Files.of.toOpen(words.otherFiles, own: false);
     if (path == null || !mounted) return;
-    final language = Localizations.localeOf(context).languageCode == 'hu' ? 'hu' : 'en';
-    final how = await askImport(context, path, language, words.columnName);
+    final how = await askImport(context, path, language, words.columnName, book: book);
     if (how == null || !mounted) return Core.ask('file.forget');
     await run(() async {
       final to = book ?? Book.create(null);
       try {
         final done = await to.actLater('book.import', {'path': path, 'how': how}) as Map;
-        to.show = (done['new'] as List).first as String;
+        to.show = [...done['new'] as List, ...done['there'] as List].first as String;
         if (book == null) {
           take(to);
         } else {
@@ -135,6 +140,18 @@ class _DeskPageState extends State<DeskPage> {
         }
         rethrow;
       }
+    });
+  }
+
+  /// Saves the workbook without its data, to begin others with.
+  Future<void> saveTemplate() async {
+    final b = book!;
+    if (sheets.currentState?.sheet?.grid.finish() == false) return;
+    final path = await Files.of.toSave(b.path == null ? words.untitled : nameOf(b.path!), template);
+    if (path == null) return;
+    await run(() async {
+      await b.askLater('book.save_template', {'path': path});
+      Book.templates = [path, ...Book.templates.where((t) => t != path)];
     });
   }
 
@@ -280,7 +297,7 @@ class _DeskPageState extends State<DeskPage> {
   @override
   Widget build(BuildContext context) {
     final b = book;
-    b?.language = Localizations.localeOf(context).languageCode == 'hu' ? 'hu' : 'en';
+    b?.language = language;
     final command = Platform.isMacOS;
     SingleActivator key(LogicalKeyboardKey k, {bool shift = false}) =>
         SingleActivator(k, meta: command, control: !command, shift: shift);
@@ -329,6 +346,7 @@ class _DeskPageState extends State<DeskPage> {
                       shortcut: key(.keyS, shift: true),
                       child: Text(words.saveAs),
                     ),
+                    MenuItemButton(onPressed: can ? saveTemplate : null, child: Text(words.templateSave)),
                     CheckboxMenuButton(
                       value: Book.savesItself,
                       onChanged: (on) {
@@ -384,6 +402,37 @@ class _DeskPageState extends State<DeskPage> {
                   icon: const Icon(Icons.folder_open),
                   label: Text(words.open),
                 ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Text(words.templates, style: TextTheme.of(context).titleMedium),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final (own, name, icon) in [
+                  ('stock', words.templateStock, Icons.inventory_2_outlined),
+                  ('orders', words.templateOrders, Icons.receipt_long_outlined),
+                  ('working_time', words.templateTime, Icons.schedule),
+                ])
+                  ActionChip(
+                    avatar: Icon(icon),
+                    label: Text(name),
+                    onPressed: busy ? null : () => run(() async => take(Book.like(own, language))),
+                  ),
+                for (final path in templates)
+                  InputChip(
+                    avatar: const Icon(Icons.description_outlined),
+                    label: Text(nameOf(path)),
+                    tooltip: path,
+                    onPressed: busy ? null : () => open(path),
+                    // Only from here: the file stays.
+                    deleteButtonTooltipMessage: words.templateForget,
+                    onDeleted: () => setState(() {
+                      Book.templates = [...Book.templates.where((t) => t != path)];
+                      templates = [...templates.where((t) => t != path)];
+                    }),
+                  ),
               ],
             ),
             if (left.isNotEmpty) ...[

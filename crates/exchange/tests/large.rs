@@ -8,7 +8,7 @@ use std::time::Instant;
 
 use serde_json::json;
 use workbook_book::{Id, Kind, Language, Rules, Style, Table, TableColumn, Workbook};
-use workbook_exchange::{Export, Import, export, tables};
+use workbook_exchange::{Export, Import, compare, export, import, look_for, tables};
 
 #[test]
 #[ignore = "a measurement"]
@@ -16,6 +16,7 @@ fn how_long_many_rows_take() {
     let n: usize = std::env::var("ROWS").ok().and_then(|n| n.parse().ok()).unwrap_or(500_000);
     let column = |name: &str, kind, style: &[(&str, &str)]| TableColumn {
         name: name.into(),
+        from: name.into(),
         kind,
         rules: Rules::default(),
         style: Style::of(style.iter().map(|(k, v)| (k.to_string(), v.to_string()))).unwrap(),
@@ -67,5 +68,19 @@ fn how_long_many_rows_take() {
             from.elapsed()
         );
     }
+    // The same again into the sheet it came into.
+    let mut b = Workbook::in_memory().unwrap();
+    let how = |sheets| -> Import {
+        serde_json::from_value(json!({"language": "en", "column": "Column", "sheets": sheets})).unwrap()
+    };
+    let file = folder.join("a.csv");
+    let s = import(&mut b, &file, &how(json!({}))).unwrap().0[0];
+    let from = Instant::now();
+    look_for(&file, &how(json!({})), &b).unwrap();
+    let looked = from.elapsed();
+    let into = how(json!({"0": {"into": {"sheet": s}}}));
+    let from = Instant::now();
+    assert_eq!(compare(&mut b, &file, &into, 0).unwrap()["same"], n);
+    println!("looked at with its checks in {looked:?}, compared in {:?}", from.elapsed());
     std::fs::remove_dir_all(&folder).unwrap();
 }

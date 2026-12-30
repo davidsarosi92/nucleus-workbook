@@ -1552,7 +1552,7 @@ abstract class Words {
   /// No description provided for @errOldExcel.
   ///
   /// In en, this message translates to:
-  /// **'This is an old form of Excel files. Open it in Excel, and save it as .xlsx first.'**
+  /// **'This is an old form of Excel files, or one with a password. Open it in Excel, and save it as .xlsx without a password first.'**
   String get errOldExcel;
 
   /// No description provided for @errNotJson.
@@ -1572,6 +1572,210 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'Excel, CSV and JSON files'**
   String get otherFiles;
+
+  /// No description provided for @importInto.
+  ///
+  /// In en, this message translates to:
+  /// **'Goes into'**
+  String get importInto;
+
+  /// No description provided for @importNewSheet.
+  ///
+  /// In en, this message translates to:
+  /// **'a new sheet'**
+  String get importNewSheet;
+
+  /// No description provided for @importKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Rows are the same by'**
+  String get importKey;
+
+  /// No description provided for @importKeyWhole.
+  ///
+  /// In en, this message translates to:
+  /// **'everything in them'**
+  String get importKeyWhole;
+
+  /// No description provided for @againNew.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 new row} other{{n} new rows}}'**
+  String againNew(int n);
+
+  /// No description provided for @againChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 changed} other{{n} changed}}'**
+  String againChanged(int n);
+
+  /// No description provided for @againSame.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 the same} other{{n} the same}}'**
+  String againSame(int n);
+
+  /// No description provided for @againGone.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 no longer in the file} other{{n} no longer in the file}}'**
+  String againGone(int n);
+
+  /// No description provided for @againCells.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 cell changes} other{{n} cells change}}'**
+  String againCells(int n);
+
+  /// No description provided for @againColumns.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 new column comes after the others.} other{{n} new columns come after the others.}}'**
+  String againColumns(int n);
+
+  /// No description provided for @againUnfit.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 value does not fit its column, and is left out.} other{{n} values do not fit their columns, and are left out.}}'**
+  String againUnfit(int n);
+
+  /// No description provided for @againNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing differs.'**
+  String get againNothing;
+
+  /// No description provided for @againDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{Delete the row that is no longer in the file} other{Delete the {n} rows that are no longer in the file}}'**
+  String againDelete(int n);
+
+  /// No description provided for @columnNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Column {n}'**
+  String columnNumber(int n);
+
+  /// No description provided for @checkDoubles.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 row is there more than once} other{{n} rows are there more than once}} (row {rows}).'**
+  String checkDoubles(int n, String rows);
+
+  /// No description provided for @checkDoublesOut.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 repeated row is left out} other{{n} repeated rows are left out}} (row {rows}).'**
+  String checkDoublesOut(int n, String rows);
+
+  /// No description provided for @checkOnce.
+  ///
+  /// In en, this message translates to:
+  /// **'Take them once'**
+  String get checkOnce;
+
+  /// No description provided for @checkKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep them'**
+  String get checkKeep;
+
+  /// No description provided for @checkTextNumbers.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}: {n, plural, =1{1 number is written as text} other{{n} numbers are written as text}} (row {rows}).'**
+  String checkTextNumbers(String name, int n, String rows);
+
+  /// No description provided for @checkMostly.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}: could be “{kind}”, but for {n, plural, =1{1 value} other{{n} values}} (row {rows}).'**
+  String checkMostly(String name, String kind, int n, String rows);
+
+  /// No description provided for @checkEmptied.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}: {n, plural, =1{1 value does not fit, and will be empty} other{{n} values do not fit, and will be empty}} (row {rows}).'**
+  String checkEmptied(String name, int n, String rows);
+
+  /// No description provided for @checkAs.
+  ///
+  /// In en, this message translates to:
+  /// **'Take as “{kind}”'**
+  String checkAs(String kind);
+
+  /// No description provided for @checkAsRest.
+  ///
+  /// In en, this message translates to:
+  /// **'Take as “{kind}”, the rest empty'**
+  String checkAsRest(String kind);
+
+  /// No description provided for @checkDateForms.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}: {n, plural, =1{1 date is written in another way than the rest} other{{n} dates are written in another way than the rest}} (row {rows}).'**
+  String checkDateForms(String name, int n, String rows);
+
+  /// No description provided for @checkFar.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}: {n, plural, =1{1 value is far from the rest} other{{n} values are far from the rest}} (row {rows}).'**
+  String checkFar(String name, int n, String rows);
+
+  /// No description provided for @checkEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}: {n, plural, =1{1 cell is empty in a column that is otherwise full} other{{n} cells are empty in a column that is otherwise full}} (row {rows}).'**
+  String checkEmpty(String name, int n, String rows);
+
+  /// No description provided for @templates.
+  ///
+  /// In en, this message translates to:
+  /// **'Start from a template'**
+  String get templates;
+
+  /// No description provided for @templateStock.
+  ///
+  /// In en, this message translates to:
+  /// **'Stock'**
+  String get templateStock;
+
+  /// No description provided for @templateOrders.
+  ///
+  /// In en, this message translates to:
+  /// **'Orders'**
+  String get templateOrders;
+
+  /// No description provided for @templateTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Working time'**
+  String get templateTime;
+
+  /// No description provided for @templateSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save as template…'**
+  String get templateSave;
+
+  /// No description provided for @templateForget.
+  ///
+  /// In en, this message translates to:
+  /// **'Take it off this list'**
+  String get templateForget;
+
+  /// No description provided for @errNothingCommon.
+  ///
+  /// In en, this message translates to:
+  /// **'The file has none of this sheet’s columns.'**
+  String get errNothingCommon;
+
+  /// No description provided for @errSameSheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Two of the file’s sheets would go into the same sheet.'**
+  String get errSameSheet;
 }
 
 class _WordsDelegate extends LocalizationsDelegate<Words> {

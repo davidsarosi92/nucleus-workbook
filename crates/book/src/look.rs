@@ -587,7 +587,8 @@ impl Workbook {
 }
 
 /// Whether the first of these rows looks like names of columns: all of it
-/// texts, no two the same, and below it something else than texts.
+/// texts, no two the same, and below it something else than texts: mostly,
+/// as an `n/a` among prices makes the names no less names.
 pub fn names_likely(cells: &[Vec<Option<String>>], language: Language) -> bool {
     let [first, rest @ ..] = cells else { return false };
     if rest.is_empty() {
@@ -603,6 +604,8 @@ pub fn names_likely(cells: &[Vec<Option<String>>], language: Language) -> bool {
     }
     (0..first.len()).any(|j| {
         let below = rest.iter().take(1000).filter_map(|r| r.get(j)?.as_deref());
-        language.guess(below) != Kind::Text
+        let all = below.clone().count();
+        let texts = below.filter(|v| language.guess(std::iter::once(*v)) == Kind::Text).count();
+        all > 0 && texts * 10 <= all
     })
 }

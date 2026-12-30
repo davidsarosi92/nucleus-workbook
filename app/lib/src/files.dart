@@ -12,6 +12,9 @@ import 'package:flutter/services.dart';
 /// The extension of a workbook's file.
 const extension = 'ncwb';
 
+/// And of a template's.
+const template = 'ncwt';
+
 /// What other programs' files that can be read are called.
 const others = ['xlsx', 'xlsm', 'csv', 'tsv', 'txt', 'json', 'jsonl'];
 
@@ -24,7 +27,10 @@ class Files {
   Future<String?> toOpen(String kind, {bool own = true}) async {
     final group = XTypeGroup(
       label: kind,
-      extensions: [if (own) extension, ...others],
+      extensions: [
+        if (own) ...[extension, template],
+        ...others,
+      ],
       uniformTypeIdentifiers: [
         if (own) 'org.nucleusdb.workbook.file',
         'org.openxmlformats.spreadsheetml.sheet',
@@ -49,13 +55,15 @@ class Files {
 /// Whether a file is a workbook by its name.
 bool isOurs(String path) => path.toLowerCase().endsWith('.$extension');
 
+bool isTemplate(String path) => path.toLowerCase().endsWith('.$template');
+
 /// A file's name without its folder.
 String fileName(String path) => path.split(Platform.isWindows ? RegExp(r'[\\/]') : '/').last;
 
 /// The same without the extension of workbooks.
 String nameOf(String path) {
   final name = fileName(path);
-  return isOurs(name) ? name.substring(0, name.length - extension.length - 1) : name;
+  return isOurs(name) || isTemplate(name) ? name.substring(0, name.lastIndexOf('.')) : name;
 }
 
 /// The files the system asks this window to open: on macOS a double click

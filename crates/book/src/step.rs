@@ -10,6 +10,7 @@ use std::collections::HashMap;
 use serde_json::{Value, json};
 
 use crate::Id;
+use crate::again::Source;
 use crate::engine::Engine;
 use crate::fault::Fault;
 use crate::kind::{Kind, Rules};
@@ -40,12 +41,15 @@ const MIGRATIONS: [&[&str]; VERSION as usize - 1] = [];
 const VIEWS: &str = "CREATE TABLE IF NOT EXISTS wb_view (id uuid PRIMARY KEY, sheet uuid NOT NULL, \
      name text NOT NULL, look text NOT NULL, deleted boolean NOT NULL)";
 
+/// So did this: where sheets that were imported came from.
+const SOURCES: &str = "CREATE TABLE IF NOT EXISTS wb_source (sheet uuid PRIMARY KEY, source text NOT NULL)";
+
 /// Makes the tables, or brings those of an older program up to date.
 pub fn prepare(e: &mut Engine) -> Result<(), Fault> {
     let there = e.rows("SELECT name FROM nc_catalog.tables WHERE name = 'wb_meta'", &[])?;
     if there.is_empty() {
         return e.together(|e| {
-            TABLES.iter().chain([&VIEWS]).try_for_each(|sql| e.rows(sql, &[]).map(drop))?;
+            TABLES.iter().chain([&VIEWS, &SOURCES]).try_for_each(|sql| e.rows(sql, &[]).map(drop))?;
             style::tables().iter().try_for_each(|sql| e.rows(sql, &[]).map(drop))
         });
     }
@@ -56,6 +60,7 @@ pub fn prepare(e: &mut Engine) -> Result<(), Fault> {
         return Err(Fault::new("newer", format!("made by a newer program (format {is})")));
     }
     e.rows(VIEWS, &[])?;
+    e.rows(SOURCES, &[])?;
     style::tables().iter().try_for_each(|sql| e.rows(sql, &[]).map(drop))?;
     for n in is..VERSION {
         e.together(|e| {
@@ -163,6 +168,8 @@ pub enum Step {
     Delete { sheet: Id, rows: Vec<Id> },
     /// Looks of some places in a sheet, each all of what is set there.
     Styles { sheet: Id, styles: Vec<(Target, Style)> },
+    /// What a sheet remembers of the file it came from.
+    Source { sheet: Id, source: Option<Source> },
     /// Rows put elsewhere.
     Places { sheet: Id, places: Vec<(Id, Place)> },
 }
@@ -292,6 +299,17 @@ pub fn saved(e: &mut Engine) -> Result<Vec<Saved>, Fault> {
         .collect()
 }
 
+/// What sheets remember of the files they came from.
+pub fn sources(e: &mut Engine) -> Result<HashMap<Id, Source>, Fault> {
+    e.rows("SELECT sheet::text, source FROM wb_source", &[])?
+        .into_iter()
+        .map(|r| {
+            let [sheet, source] = <[_; 2]>::try_from(r).expect("two");
+            Ok((text(sheet)?.parse()?, serde_json::from_str(&text(source)?).map_err(|e| e.to_string())?))
+        })
+        .collect()
+}
+
 /// Every field of a sheet's table.
 fn fields(e: &mut Engine, sheet: Id) -> Result<Vec<(String, Kind)>, Fault> {
     let rows = e.rows(
@@ -370,6 +388,19 @@ impl Step {
                     ],
                 )?;
                 Ok(Some(Self::View(old.unwrap_or(Saved { deleted: true, ..v }))))
+            }
+            Self::Source { sheet, source } => {
+                let old = sources(e)?.remove(&sheet);
+                let id = sheet.to_string();
+                match &source {
+                    Some(s) => e.rows(
+                        "INSERT INTO wb_source VALUES ($1::uuid, $2) ON CONFLICT (sheet) DO UPDATE \
+                         SET source = excluded.source",
+                        &[&id, &json!(s).to_string()],
+                    )?,
+                    None => e.rows("DELETE FROM wb_source WHERE sheet = $1::uuid", &[&id])?,
+                };
+                Ok(Some(Self::Source { sheet, source: old }))
             }
             Self::Styles { sheet, styles } => {
                 Ok(Some(Self::Styles { sheet, styles: style::go(e, sheet, styles)? }))

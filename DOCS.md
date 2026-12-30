@@ -23,7 +23,8 @@ in `with`, what the window needs besides to say it in the user's language.
 |---|---|
 | `parts` | the parts the core was put together from |
 | `engine.version` | the version of the nucleus built in |
-| `book.new` | a new workbook's number, `book` in all below; with a first sheet if `sheet` names one |
+| `book.new` | a new workbook's number, `book` in all below; with a first sheet if `sheet` names one, or as the file at a `path` begins, or as the program's own `template` in a `language` |
+| `book.save_template` to a `path` | the workbook without its rows |
 | `book.open` a `path`, with a `password` or null | the same: what a killed program left of it, or the file. Codes `locked` and `wrong_password` ask for a password |
 | `book.recover` a `left`, with a `password` or null | the same, for one of `desk.left` |
 | `book.save`, to another `path` or null, `over` or not | code `changed_outside`: the file is not as this workbook left it, and only `over` writes there |
@@ -52,9 +53,10 @@ in `with`, what the window needs besides to say it in the user's language.
 | `view.replace` of `sought` by `with`, `at` one cell or in all | in how many cells |
 | `view.preview_kind`, `view.set_kind` of a `column` to a `kind` | how many values, and the first `some` as they were and would be; or the error with the cells in the way |
 | `view.names` from a `row` | the row is gone, and is the columns' names |
-| `file.look` at a `path`, `how` | what it would become: its `sheets` with their `names` row, `columns`, a `sample` and what is `left_out`; of a CSV file also its `csv` |
+| `file.look` at a `path`, `how` | what it would become: its `sheets` with their `names` row, `columns`, a `sample`, what is `left_out` and the `checks`; of a CSV file also its `csv`. With a `book`, in `known` the sheet it came into before |
+| `book.compare` of a `path`, `how`, its sheet `at` | how it differs from the sheet it goes `into`: how many are `new`, `changed`, `same`, `gone`, the first of them, and by which `key` |
 | `file.forget` | lets go of what `file.look` read |
-| `book.import` of a `path`, `how` | the ids of the `new` sheets; one change |
+| `book.import` of a `path`, `how` | the ids of the `new` sheets, and of those that were `there`; one change |
 | `book.export` to a `path` of `what` | `notes`: how many numbers were `rounded` and texts `cut`, as Excel holds no more |
 | `value.read` of a `text`, `value.show` of a `value`, by `kind` and `language` | the one in the form of the other; shown by a `style` if one is given |
 | `view.rows` with `styled` | also `styles`, the different ones, and `looks`: for each row which of them each cell has, or `null` if none |
@@ -66,7 +68,8 @@ A `look` has, each of them if wanted, `sort` (`column`, `down`), `filters` (`col
 `between`, `empty`, `not_empty`), `hidden` columns, how many are `frozen`, `widths`, and how many `lines` high the rows are. `book.change` keeps one by name with `save_view`, and `delete_view` drops it.
 
 `how` of a file has the `language` of the window, the name of a `column` without one, for CSV `separator`, `written` (the language of its numbers) and `encoding` if they are not
-to be found out, and in `sheets`, by their numbers, what is to be otherwise: `leave`, the `names` row, `kinds` of columns. `what` is exported has a `kind`: `excel` with a `language` and maybe
+to be found out, and in `sheets`, by their numbers, what is to be otherwise: `leave`, the `names` row, `kinds` of columns, `loose` ones whose misfits become empty, `no_doubles`, and
+`into`: a `sheet`, by which `key` rows are the same (`whole` or a `column`), and whether to `delete` what is gone. `what` is exported has a `kind`: `excel` with a `language` and maybe
 `sheets`, or one `view` as `csv` (`separator`, `language`), `json` or `sql`, with `all` or only what is seen.
 
 An area is `top`, `left`, `bottom`, `right`, by numbers as seen, the last two not in it. `how` says how values are typed: the `language`, the name of a new `column`,
@@ -90,6 +93,7 @@ emptied, or deleted with its row, column or sheet (`locked_cells`); undoing goes
 | `wb_sheet`, `wb_column` | names, places, kinds and rules; what is deleted stays, marked |
 | `wb_field` | every column of the sheets' tables |
 | `wb_view` | ways of looking at a sheet, by name, and how it was last looked at |
+| `wb_source` | for a sheet that was imported, the file's columns and which one of its own each became |
 | `wb_style` | how things look: a row for whatever has something set, a column for each property |
 | `s_…` | a sheet: `id` (UUID, version 7), `place` (a number with room before and after it), and a `c_…` for each column |
 
@@ -111,6 +115,12 @@ An open workbook is a database in a folder. `file::save(&db, path, lock)` writes
 | `tests/file.rs` | there and back, a password, damaged files, saving during work, killed while saving (`FILE_KILLS`), a full disk (`FILE_SMALL_DISK` names one of a few MB) |
 | `tests/desk.rs` | a workbook's life, two at one file, changed outside, left by a killed program, files that hold more than data; killed at any moment: `DESK_KILLS=1000 cargo test --release -p workbook-book --test desk killed` |
 | `examples/file.rs` | times, sizes and memory: `cargo run --release -p workbook-book --example file -- <new folder> <rows>` |
+
+## A file imported again
+
+`again.rs` finds where a file's columns go (`columns_for`), which rows are the same (`differ`), and writes only what differs, as one change with whatever else the file brings
+(`bring_all`). Where a value cannot be in its column, the cell stays as it was, and is counted. `AGAIN_RUNS=300 cargo test --release -p workbook-exchange --test again` makes files at random, one after another;
+a failure names its seed.
 
 ## The workbooks being worked on
 

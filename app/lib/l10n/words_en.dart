@@ -978,7 +978,7 @@ class WordsEn extends Words {
 
   @override
   String get errOldExcel =>
-      'This is an old form of Excel files. Open it in Excel, and save it as .xlsx first.';
+      'This is an old form of Excel files, or one with a password. Open it in Excel, and save it as .xlsx without a password first.';
 
   @override
   String errNotJson(int n) {
@@ -992,4 +992,241 @@ class WordsEn extends Words {
 
   @override
   String get otherFiles => 'Excel, CSV and JSON files';
+
+  @override
+  String get importInto => 'Goes into';
+
+  @override
+  String get importNewSheet => 'a new sheet';
+
+  @override
+  String get importKey => 'Rows are the same by';
+
+  @override
+  String get importKeyWhole => 'everything in them';
+
+  @override
+  String againNew(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n new rows',
+      one: '1 new row',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String againChanged(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n changed',
+      one: '1 changed',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String againSame(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n the same',
+      one: '1 the same',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String againGone(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n no longer in the file',
+      one: '1 no longer in the file',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String againCells(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n cells change',
+      one: '1 cell changes',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String againColumns(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n new columns come after the others.',
+      one: '1 new column comes after the others.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String againUnfit(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n values do not fit their columns, and are left out.',
+      one: '1 value does not fit its column, and is left out.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get againNothing => 'Nothing differs.';
+
+  @override
+  String againDelete(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'Delete the $n rows that are no longer in the file',
+      one: 'Delete the row that is no longer in the file',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String columnNumber(int n) {
+    return 'Column $n';
+  }
+
+  @override
+  String checkDoubles(int n, String rows) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n rows are there more than once',
+      one: '1 row is there more than once',
+    );
+    return '$_temp0 (row $rows).';
+  }
+
+  @override
+  String checkDoublesOut(int n, String rows) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n repeated rows are left out',
+      one: '1 repeated row is left out',
+    );
+    return '$_temp0 (row $rows).';
+  }
+
+  @override
+  String get checkOnce => 'Take them once';
+
+  @override
+  String get checkKeep => 'Keep them';
+
+  @override
+  String checkTextNumbers(String name, int n, String rows) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n numbers are written as text',
+      one: '1 number is written as text',
+    );
+    return '$name: $_temp0 (row $rows).';
+  }
+
+  @override
+  String checkMostly(String name, String kind, int n, String rows) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n values',
+      one: '1 value',
+    );
+    return '$name: could be “$kind”, but for $_temp0 (row $rows).';
+  }
+
+  @override
+  String checkEmptied(String name, int n, String rows) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n values do not fit, and will be empty',
+      one: '1 value does not fit, and will be empty',
+    );
+    return '$name: $_temp0 (row $rows).';
+  }
+
+  @override
+  String checkAs(String kind) {
+    return 'Take as “$kind”';
+  }
+
+  @override
+  String checkAsRest(String kind) {
+    return 'Take as “$kind”, the rest empty';
+  }
+
+  @override
+  String checkDateForms(String name, int n, String rows) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n dates are written in another way than the rest',
+      one: '1 date is written in another way than the rest',
+    );
+    return '$name: $_temp0 (row $rows).';
+  }
+
+  @override
+  String checkFar(String name, int n, String rows) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n values are far from the rest',
+      one: '1 value is far from the rest',
+    );
+    return '$name: $_temp0 (row $rows).';
+  }
+
+  @override
+  String checkEmpty(String name, int n, String rows) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n cells are empty in a column that is otherwise full',
+      one: '1 cell is empty in a column that is otherwise full',
+    );
+    return '$name: $_temp0 (row $rows).';
+  }
+
+  @override
+  String get templates => 'Start from a template';
+
+  @override
+  String get templateStock => 'Stock';
+
+  @override
+  String get templateOrders => 'Orders';
+
+  @override
+  String get templateTime => 'Working time';
+
+  @override
+  String get templateSave => 'Save as template…';
+
+  @override
+  String get templateForget => 'Take it off this list';
+
+  @override
+  String get errNothingCommon => 'The file has none of this sheet’s columns.';
+
+  @override
+  String get errSameSheet =>
+      'Two of the file’s sheets would go into the same sheet.';
 }

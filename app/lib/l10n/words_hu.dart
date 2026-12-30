@@ -964,7 +964,7 @@ class WordsHu extends Words {
 
   @override
   String get errOldExcel =>
-      'Ez régi Excel-formátum. Előbb nyisd meg Excelben, és mentsd .xlsx-ként.';
+      'Ez régi Excel-formátum, vagy jelszó védi. Előbb nyisd meg Excelben, és mentsd .xlsx-ként, jelszó nélkül.';
 
   @override
   String errNotJson(int n) {
@@ -978,4 +978,226 @@ class WordsHu extends Words {
 
   @override
   String get otherFiles => 'Excel-, CSV- és JSON-fájlok';
+
+  @override
+  String get importInto => 'Ide kerül';
+
+  @override
+  String get importNewSheet => 'új munkalapra';
+
+  @override
+  String get importKey => 'Azonos sor, ha egyezik';
+
+  @override
+  String get importKeyWhole => 'minden értéke';
+
+  @override
+  String againNew(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n új sor',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String againChanged(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n változott',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String againSame(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n ugyanaz',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String againGone(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n már nincs a fájlban',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String againCells(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n cella változik',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String againColumns(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n új oszlop kerül a többi után.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String againUnfit(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n érték nem illik az oszlopába, ezért kimarad.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get againNothing => 'Nincs eltérés.';
+
+  @override
+  String againDelete(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'A fájlból hiányzó $n sor törlése',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String columnNumber(int n) {
+    return '$n. oszlop';
+  }
+
+  @override
+  String checkDoubles(int n, String rows) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n sor többször szerepel',
+    );
+    return '$_temp0 ($rows. sor).';
+  }
+
+  @override
+  String checkDoublesOut(int n, String rows) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n ismétlődő sor kimarad',
+    );
+    return '$_temp0 ($rows. sor).';
+  }
+
+  @override
+  String get checkOnce => 'Csak egyszer kell';
+
+  @override
+  String get checkKeep => 'Maradjanak';
+
+  @override
+  String checkTextNumbers(String name, int n, String rows) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n szám szövegként szerepel',
+    );
+    return '$name: $_temp0 ($rows. sor).';
+  }
+
+  @override
+  String checkMostly(String name, String kind, int n, String rows) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n érték',
+    );
+    return '$name: „$kind” is lehetne, $_temp0 kivételével ($rows. sor).';
+  }
+
+  @override
+  String checkEmptied(String name, int n, String rows) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n érték nem illik ide, üres lesz',
+    );
+    return '$name: $_temp0 ($rows. sor).';
+  }
+
+  @override
+  String checkAs(String kind) {
+    return 'Legyen „$kind”';
+  }
+
+  @override
+  String checkAsRest(String kind) {
+    return 'Legyen „$kind”, a többi üres';
+  }
+
+  @override
+  String checkDateForms(String name, int n, String rows) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n dátum más alakban szerepel, mint a többi',
+    );
+    return '$name: $_temp0 ($rows. sor).';
+  }
+
+  @override
+  String checkFar(String name, int n, String rows) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n érték messze esik a többitől',
+    );
+    return '$name: $_temp0 ($rows. sor).';
+  }
+
+  @override
+  String checkEmpty(String name, int n, String rows) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n üres cella egy különben kitöltött oszlopban',
+    );
+    return '$name: $_temp0 ($rows. sor).';
+  }
+
+  @override
+  String get templates => 'Kezdés sablonból';
+
+  @override
+  String get templateStock => 'Készlet';
+
+  @override
+  String get templateOrders => 'Rendelések';
+
+  @override
+  String get templateTime => 'Munkaidő';
+
+  @override
+  String get templateSave => 'Mentés sablonként…';
+
+  @override
+  String get templateForget => 'Levétel a listáról';
+
+  @override
+  String get errNothingCommon =>
+      'A fájlban nincs meg ennek a munkalapnak egyetlen oszlopa sem.';
+
+  @override
+  String get errSameSheet =>
+      'A fájl két munkalapja ugyanarra a munkalapra kerülne.';
 }

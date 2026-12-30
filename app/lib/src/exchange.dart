@@ -10,20 +10,24 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/words.dart';
+import 'book.dart';
 import 'columns.dart';
 import 'core.dart';
 import 'dialogs.dart';
 import 'files.dart';
 
 /// Shows what a file would become. The answer is how it is to be taken in.
-Future<Json?> askImport(BuildContext context, String path, String language, String column) => showDialog<Json>(
-  context: context,
-  builder: (_) => _Import(path: path, language: language, column: column),
-);
+/// [book]: the one it goes into, if there is one.
+Future<Json?> askImport(BuildContext context, String path, String language, String column, {Book? book}) =>
+    showDialog<Json>(
+      context: context,
+      builder: (_) => _Import(path: path, language: language, column: column, book: book),
+    );
 
 class _Import extends StatefulWidget {
-  const _Import({required this.path, required this.language, required this.column});
+  const _Import({required this.path, required this.language, required this.column, this.book});
   final String path, language, column;
+  final Book? book;
 
   @override
   State<_Import> createState() => _ImportState();
@@ -35,6 +39,9 @@ class _ImportState extends State<_Import> {
   CoreError? _wrong;
   bool _busy = false;
   int _now = 0;
+
+  /// By sheet, how it differs from the one it goes into.
+  final _differ = <int, Json>{};
   final _along = ScrollController();
 
   List<Json> get _sheets => (_is?['sheets'] as List? ?? const []).cast();
@@ -54,12 +61,18 @@ class _ImportState extends State<_Import> {
   Future<void> _look({bool first = false}) async {
     setState(() => _busy = true);
     try {
-      final is_ = await Core.later('file.look', {'path': widget.path, 'how': _how}) as Json;
+      final asked = {'path': widget.path, 'how': _how};
+      final book = widget.book;
+      final is_ = await (book == null ? Core.later('file.look', asked) : book.askLater('file.look', asked)) as Json;
       if (!mounted) return;
+      _differ.clear();
       setState(() {
         _wrong = null;
         _is = is_;
         if (!first) return;
+        for (final (i, s) in _sheets.indexed) {
+          if (s['known'] case final String sheet) _of(i)['into'] = <String, dynamic>{'sheet': sheet};
+        }
         // Empty and hidden sheets are left out unless they are wanted, if there are others.
         bool full(Json s) => s['rows'] as int > 0 && s['hidden'] != true;
         if (!_sheets.any(full)) return;
@@ -71,11 +84,26 @@ class _ImportState extends State<_Import> {
         }
         _now = _sheets.indexWhere(full);
       });
+      await _compare();
     } on CoreError catch (e) {
       if (mounted) setState(() => _wrong = e);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  /// Finds out how the sheet that is seen differs from the one it goes into.
+  Future<void> _compare() async {
+    final i = _now;
+    if (_differ.containsKey(i) || _of(i)['into'] == null) return;
+    final d = await widget.book!.askLater('book.compare', {'path': widget.path, 'how': _how, 'at': i}) as Json;
+    if (mounted) setState(() => _differ[i] = d);
+  }
+
+  Future<void> _see(int i) async {
+    setState(() => _now = i);
+    if (_busy || _differ.containsKey(i) || _of(i)['into'] == null) return;
+    await _look();
   }
 
   Json _of(int sheet) => (_how['sheets'] as Json).putIfAbsent('$sheet', () => <String, dynamic>{}) as Json;
@@ -175,7 +203,7 @@ class _ImportState extends State<_Import> {
     itemBuilder: (_, i) => Material(
       color: i == _now ? colors.secondaryContainer : Colors.transparent,
       child: InkWell(
-        onTap: () => setState(() => _now = i),
+        onTap: () => _see(i),
         child: Row(
           children: [
             Checkbox(
@@ -221,44 +249,64 @@ class _ImportState extends State<_Import> {
             ],
           ),
           if ((names ?? 0) > 0) Text(words.importAbove(names!), style: soft),
-          Expanded(
-            child: Scrollbar(
-              controller: _along,
-              thumbVisibility: true,
-              child: SingleChildScrollView(
+          if (widget.book case final book?)
+            Wrap(
+              spacing: 24,
+              runSpacing: 8,
+              children: [
+                _choice<String>(words.importInto, (_of(i)['into'] as Json?)?['sheet'] as String? ?? '', [
+                  ('', words.importNewSheet),
+                  for (final s in book.sheets) (s['id'] as String, s['name'] as String),
+                ], (id) => _of(i)['into'] = id.isEmpty ? null : <String, dynamic>{'sheet': id}),
+                if (_differ[i] case final d?)
+                  _choice<String>(words.importKey, d['key'] is Map ? (d['key'] as Map)['column'] as String : '', [
+                    ('', words.importKeyWhole),
+                    for (final k in (d['keys'] as List).cast<Json>()) (k['id'] as String, k['name'] as String),
+                  ], (id) => (_of(i)['into'] as Json)['key'] = id.isEmpty ? 'whole' : {'column': id}),
+              ],
+            ),
+          if (_of(i)['into'] != null)
+            Expanded(child: _differs(words, colors, i))
+          else
+            Expanded(
+              child: Scrollbar(
                 controller: _along,
-                scrollDirection: Axis.horizontal,
+                thumbVisibility: true,
                 child: SingleChildScrollView(
-                  child: Table(
-                    defaultColumnWidth: const FixedColumnWidth(150),
-                    border: TableBorder.all(color: colors.outlineVariant),
-                    children: [
-                      TableRow(
-                        decoration: BoxDecoration(color: colors.surfaceContainerHigh),
-                        children: [for (final c in columns.take(seen)) _head(words, i, c)],
-                      ),
-                      for (final r in sample)
+                  controller: _along,
+                  scrollDirection: Axis.horizontal,
+                  child: SingleChildScrollView(
+                    child: Table(
+                      defaultColumnWidth: const FixedColumnWidth(150),
+                      border: TableBorder.all(color: colors.outlineVariant),
+                      children: [
                         TableRow(
-                          children: [
-                            for (final (j, v) in r.take(seen).indexed)
-                              Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                child: Text(
-                                  '${v ?? ''}',
-                                  maxLines: 1,
-                                  overflow: .ellipsis,
-                                  textAlign: columns[j]['kind'] == 'number' ? TextAlign.right : TextAlign.left,
-                                  style: const TextStyle(fontSize: 13),
-                                ),
-                              ),
-                          ],
+                          decoration: BoxDecoration(color: colors.surfaceContainerHigh),
+                          children: [for (final c in columns.take(seen)) _head(words, i, c)],
                         ),
-                    ],
+                        for (final r in sample)
+                          TableRow(
+                            children: [
+                              for (final (j, v) in r.take(seen).indexed)
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                  child: Text(
+                                    '${v ?? ''}',
+                                    maxLines: 1,
+                                    overflow: .ellipsis,
+                                    textAlign: columns[j]['kind'] == 'number' ? TextAlign.right : TextAlign.left,
+                                    style: const TextStyle(fontSize: 13),
+                                  ),
+                                ),
+                            ],
+                          ),
+                      ],
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
+          _checks(words, colors, i),
           if (columns.length > seen) Text(words.importMore(columns.length - seen), style: soft),
           if (out.isNotEmpty) Text(words.importLeftOut(out.join(', ')), style: soft),
         ],
@@ -266,8 +314,170 @@ class _ImportState extends State<_Import> {
     );
   }
 
+  /// What an import into a sheet that is there would change.
+  Widget _differs(Words words, ColorScheme colors, int i) {
+    final d = _differ[i];
+    if (d == null) return const SizedBox();
+    final soft = TextStyle(color: colors.onSurfaceVariant, fontSize: 13);
+    int n(String of) => d[of] as int;
+    final cells = (d['cells'] as List).cast<Json>();
+    final fresh = (d['new_rows'] as List).cast<String>(), gone = (d['gone_rows'] as List).cast<Json>();
+    Widget line(IconData icon, List<InlineSpan> text) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Row(
+        spacing: 8,
+        children: [
+          Icon(icon, size: 16, color: colors.onSurfaceVariant),
+          Expanded(
+            child: Text.rich(TextSpan(children: text), maxLines: 1, overflow: .ellipsis),
+          ),
+        ],
+      ),
+    );
+    const bold = TextStyle(fontWeight: FontWeight.w600);
+    Widget title(String t) => Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Text(t, style: bold),
+    );
+    return Column(
+      crossAxisAlignment: .start,
+      spacing: 6,
+      children: [
+        Text(
+          [
+            words.againNew(n('new')),
+            words.againChanged(n('changed')),
+            words.againSame(n('same')),
+            words.againGone(n('gone')),
+          ].join('  ·  '),
+        ),
+        if (n('new_columns') > 0) Text(words.againColumns(n('new_columns')), style: soft),
+        if (n('unfit') > 0) Text(words.againUnfit(n('unfit')), style: TextStyle(color: colors.error, fontSize: 13)),
+        Expanded(
+          child: Container(
+            decoration: BoxDecoration(border: Border.all(color: colors.outlineVariant)),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            child: cells.isEmpty && fresh.isEmpty && gone.isEmpty
+                ? Center(child: Text(words.againNothing))
+                : ListView(
+                    children: [
+                      if (cells.isNotEmpty) title(words.againCells(n('cells_all'))),
+                      for (final c in cells)
+                        line(Icons.edit_outlined, [
+                          TextSpan(text: '${c['name']}  ', style: bold),
+                          TextSpan(
+                            text: '${c['column']}: ${c['was'] ?? words.emptyCells}  →  ${c['is'] ?? words.emptyCells}',
+                          ),
+                        ]),
+                      if (fresh.isNotEmpty) title(words.againNew(n('new'))),
+                      for (final r in fresh) line(Icons.add, [TextSpan(text: r)]),
+                      if (gone.isNotEmpty) title(words.againGone(n('gone'))),
+                      for (final r in gone) line(Icons.remove, [TextSpan(text: '${r['name']}')]),
+                    ],
+                  ),
+          ),
+        ),
+        if (n('gone') > 0)
+          Row(
+            children: [
+              Checkbox(
+                value: (_of(i)['into'] as Json)['delete'] == true,
+                onChanged: (on) => setState(() => (_of(i)['into'] as Json)['delete'] = on),
+              ),
+              Flexible(child: Text(words.againDelete(n('gone')))),
+            ],
+          ),
+      ],
+    );
+  }
+
+  /// What is out of the ordinary, and how it could be mended. Nothing is
+  /// unless it is asked.
+  Widget _checks(Words words, ColorScheme colors, int i) {
+    final s = _sheets[i];
+    final names = {for (final c in (s['columns'] as List).cast<Json>()) c['at']: '${c['name']}'};
+    final into = _of(i)['into'] != null;
+    final lines = <(String, String?, VoidCallback?)>[];
+    for (final c in (s['checks'] as List).cast<Json>()) {
+      final n = c['count'] as int, at = c['column'], kind = c['kind'] as String?;
+      final name = (names[at] ?? '').trim().isEmpty ? words.columnNumber((at as int? ?? 0) + 1) : names[at]!;
+      final rows = (c['rows'] as List).join(', ') + (n > (c['rows'] as List).length ? ', …' : '');
+      void as_({required bool loose}) {
+        (_of(i).putIfAbsent('kinds', () => <String, dynamic>{}) as Json)['$at'] = kind;
+        if (loose) (_of(i).putIfAbsent('loose', () => <dynamic>[]) as List).add(at);
+      }
+
+      final mend = into || kind == null ? null : words.checkAs(kindName(words, kind));
+      switch (c['code']) {
+        case 'doubles':
+          final once = s['no_doubles'] == true;
+          lines.add((
+            once ? words.checkDoublesOut(n, rows) : words.checkDoubles(n, rows),
+            once ? words.checkKeep : words.checkOnce,
+            () => _of(i)['no_doubles'] = !once,
+          ));
+        case 'text_numbers':
+          lines.add((words.checkTextNumbers(name, n, rows), mend, () => as_(loose: false)));
+        case 'mostly' when !into:
+          lines.add((
+            words.checkMostly(name, kindName(words, kind!), n, rows),
+            words.checkAsRest(kindName(words, kind)),
+            () => as_(loose: true),
+          ));
+        case 'emptied' when !into:
+          lines.add((
+            words.checkEmptied(name, n, rows),
+            words.checkAs(words.kindText),
+            () {
+              (_of(i)['kinds'] as Json).remove('$at');
+              (_of(i)['loose'] as List).remove(at);
+            },
+          ));
+        case 'date_forms':
+          lines.add((words.checkDateForms(name, n, rows), null, null));
+        case 'far':
+          lines.add((words.checkFar(name, n, rows), null, null));
+        case 'empty':
+          lines.add((words.checkEmpty(name, n, rows), null, null));
+      }
+    }
+    if (lines.isEmpty) return const SizedBox();
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxHeight: 112),
+      child: SingleChildScrollView(
+        child: Column(
+          children: [
+            for (final (text, action, what) in lines)
+              Container(
+                color: colors.tertiaryContainer,
+                constraints: const BoxConstraints(minHeight: 32),
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                margin: const EdgeInsets.only(bottom: 2),
+                child: Row(
+                  spacing: 8,
+                  children: [
+                    Icon(Icons.info_outline, size: 16, color: colors.onTertiaryContainer),
+                    Expanded(
+                      child: Text(text, style: TextStyle(color: colors.onTertiaryContainer, fontSize: 13)),
+                    ),
+                    if (action != null)
+                      TextButton(
+                        style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+                        onPressed: _busy ? null : () => _set(what!),
+                        child: Text(action),
+                      ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _head(Words words, int sheet, Json c) {
-    final fits = (c['fits'] as List).cast<String>();
+    // One that was asked for in spite of some values too.
+    final fits = {...(c['fits'] as List).cast<String>(), c['kind'] as String};
     final name = c['name'] as String;
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 4, 4, 2),

@@ -283,6 +283,25 @@ impl Desk {
         }
     }
 
+    /// A new workbook that begins as the template at `path` is, or as any other
+    /// workbook's file: that file is only read.
+    pub fn new_from(&self, path: &Path, password: Option<&str>) -> Result<Paper, Fault> {
+        let path = canonical(path)?;
+        let _turn = self.turn()?;
+        let (id, folder, held) = self.make()?;
+        match self.load(&path, password, &folder.join("db")) {
+            Ok((mut book, _, _)) => {
+                let about = About { saved: book.changes()?, ..About::default() };
+                self.paper(id, held, book, about, None, false)
+            }
+            Err(e) => {
+                drop(held);
+                let _ = std::fs::remove_dir_all(&folder);
+                Err(e)
+            }
+        }
+    }
+
     fn load(
         &self,
         path: &Path,
@@ -548,6 +567,23 @@ impl Paper {
         if turn.is_some() {
             self.desk.remember(&to);
         }
+        Ok(())
+    }
+
+    /// Writes a template: the workbook without its rows, and without a
+    /// password.
+    pub fn save_template(&self, to: &Path) -> Result<(), Fault> {
+        let to = canonical(to)?;
+        {
+            let turn = self.desk.turn()?;
+            let of =
+                |(_, a, f): &(Id, About, Found)| a.path.as_ref() == Some(&to) && matches!(f, Found::InUse);
+            if self.desk.folders(&turn)?.iter().any(of) {
+                return Err(Fault::new("open_elsewhere", "that file is open".into()));
+            }
+        }
+        let empty = self.with(|b| b.without_rows())?;
+        file::save(empty.engine().database(), &to, None, Mark { session: None, changes: 0 })?;
         Ok(())
     }
 

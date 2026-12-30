@@ -730,7 +730,11 @@ void main() {
     await tap(t, 'File');
     await tap(t, 'Import into this workbook…');
     await see(t, 'Import All.xlsx');
-    await see(t, '3 rows');
+    // It would go into the sheet it is from.
+    await see(t, 'Nothing differs.');
+    await tap(t, 'Orders');
+    await tap(t, 'a new sheet');
+    await until(t, () => find.text('Nothing differs.').evaluate().isEmpty, 'the sample');
     await tap(t, 'Import');
     await see(t, 'Orders 2');
     s = now();
@@ -768,6 +772,81 @@ void main() {
     await see(t, 'This is not an Excel file, or it is damaged.');
     await tap(t, 'Cancel');
     await settle(t);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('a file that comes again changes only what differs', (t) async {
+    final file = '${dir.path}/Prices.csv';
+    void prices(Map<String, String> of) => File(file).writeAsStringSync(
+      'Code,Product,Price\n${[for (final MapEntry(:key, :value) in of.entries) '$key,$value\n'].join()}',
+    );
+    final first = {for (var i = 1; i <= 24; i++) 'P-${100 + i}': 'Product $i,${i * 10 + 5}'};
+    prices({...first, 'P-105': 'Product 5,n/a'});
+    await show(t);
+    answers.open = file;
+    await tap(t, 'Open…');
+    await see(t, 'Price: could be “Number”, but for 1 value (row 6).');
+    await picture(t, 'import-checks');
+    await tap(t, 'Take as “Number”, the rest empty');
+    await see(t, 'Price: 1 value does not fit, and will be empty (row 6).');
+    await tap(t, 'Import');
+    await until(t, () => find.byType(DataGrid).evaluate().isNotEmpty, 'the sheet');
+    final s = t.state<SheetViewState>(find.byType(SheetView).last);
+    expect((s.rows, s.columns.last['kind']), (24, 'number'));
+    // The same once more.
+    await tap(t, 'File');
+    await tap(t, 'Import into this workbook…');
+    await see(t, 'Nothing differs.');
+    await tap(t, 'Cancel');
+    await settle(t);
+    // The next one, with the user's own column beside it.
+    s.book.change({'what': 'add_column', 'sheet': s.book.sheets.first['id'], 'name': 'Note', 'kind': 'text'});
+    await settle(t);
+    prices({
+      ...first..remove('P-103'),
+      'P-104': 'Product 4,48.50',
+      'P-107': 'Product 7 XL,75',
+      'P-201': 'Hinge,320',
+      'P-202': 'Lock,1250',
+    });
+    await tap(t, 'File');
+    await tap(t, 'Import into this workbook…');
+    await see(t, '2 new rows  ·  3 changed  ·  20 the same  ·  1 no longer in the file');
+    await picture(t, 'import-again');
+    await tap(t, 'Import');
+    await until(t, () => s.rows == 26, 'the new rows');
+    expect([for (final c in s.columns) c['name']], ['Code', 'Product', 'Price', 'Note']);
+    expect(all(s), contains('P-104\tProduct 4\t48.5'));
+    expect(all(s), contains('P-103'), reason: 'it was not asked to delete it');
+    // One step back.
+    s.book.undo();
+    await settle(t);
+    expect(s.rows, 24);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('workbooks begin as templates', (t) async {
+    await show(t);
+    await see(t, 'Start from a template');
+    await tap(t, 'Orders');
+    await until(t, () => find.byType(DataGrid).evaluate().isNotEmpty, 'the sheet');
+    await see(t, 'Customers');
+    final s = t.state<SheetViewState>(find.byType(SheetView).last);
+    expect(s.columns.first['name'], 'Order number');
+    await picture(t, 'template');
+    s.book.change({'what': 'rename_sheet', 'sheet': s.book.sheets.first['id'], 'name': 'Our orders'});
+    answers.save = '${dir.path}/Our way.ncwt';
+    await tap(t, 'File');
+    await tap(t, 'Save as template…');
+    await until(t, () => File('${dir.path}/Our way.ncwt').existsSync() && !s.book.working, 'the file');
+    await tap(t, 'File');
+    await tap(t, 'Close');
+    await tap(t, "Don't save");
+    await see(t, 'Our way');
+    await picture(t, 'templates');
+    await tap(t, 'Our way');
+    await see(t, 'Our orders');
+    await see(t, 'Untitled');
     expect(t.takeException(), isNull);
   });
 

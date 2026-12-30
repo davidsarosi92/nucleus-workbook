@@ -965,6 +965,13 @@ The trial's code is in `trial/` and is thrown away. What 0.2 made stays, in `cra
 - *Decided:* an import is one change, so one undo takes it back.
 
 **1.7 Checking, importing again, templates** — §18: what is out of the ordinary is shown, a file imported again changes only what differs, workbooks saved as templates. *Done when* the same file twice changes nothing, and own columns survive any import.
+- **Done** (2026-12-30): 300 random series of four files each: the same file twice changes nothing, own columns stay with their rows, and one undo takes an import back.
+  500,000 rows are looked at with their checks in 1.6 s and compared in 2.8 s.
+- *Decided:* a sheet remembers which of its columns came from which of the file's. A column renamed since is still filled, one deleted since stays away, and a new one in the
+  file never goes into an own column of the same name.
+- *Decided:* rows are the same by the column whose values are there once in both and mostly meet; if there is none, by all their values. The user can choose another.
+- *Decided:* a check is only shown. What it proposes is done when it is asked for, and what does not fit a column is left as it was.
+- *Decided:* a template is a workbook's file without rows and without what is filtered by (`.ncwt`). Three come with the program: stock, orders, working time.
 
 ### Step 2: formulas
 

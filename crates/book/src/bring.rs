@@ -4,9 +4,10 @@
 //! Whole tables taken in at once, as an import gives them: sheets, with their
 //! columns, rows and looks, in one change that can be taken back.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 
 use crate::Id;
+use crate::again::{Again, Difference, Source};
 use crate::engine::Row;
 use crate::fault::Fault;
 use crate::kind::{Kind, Rules};
@@ -38,6 +39,10 @@ pub struct Table {
     pub frozen: usize,
     /// How high its rows are, in lines.
     pub lines: usize,
+    /// The file it is from, and its name there: to be remembered.
+    pub from: Option<(String, String)>,
+    /// Rows that were there more than once were taken once.
+    pub no_doubles: bool,
 }
 
 /// A column of it.
@@ -45,6 +50,8 @@ pub struct Table {
 pub struct TableColumn {
     /// As wanted.
     pub name: String,
+    /// What the file knows it by.
+    pub from: String,
     /// What it holds.
     pub kind: Kind,
     /// What may be in it.
@@ -58,7 +65,7 @@ pub struct TableColumn {
 }
 
 /// `name` as one can be: without breaks, not too long, and unlike `others`.
-pub(crate) fn free_name(name: &str, other: &str, others: &mut Vec<String>) -> String {
+pub fn free_name(name: &str, other: &str, others: &mut Vec<String>) -> String {
     let base: String = name
         .split(|c: char| c.is_whitespace() || c.is_control())
         .filter(|w| !w.is_empty())
@@ -80,6 +87,31 @@ pub(crate) fn free_name(name: &str, other: &str, others: &mut Vec<String>) -> St
 impl Workbook {
     /// Makes a sheet of each table, after the last; their ids.
     pub fn bring(&mut self, tables: Vec<Table>) -> Result<Vec<Id>, Fault> {
+        Ok(self.bring_all(tables, vec![])?.0)
+    }
+
+    /// The same with others that go into sheets that are there: all of it is
+    /// one change. The ids of the new sheets, and what differed in the others.
+    pub fn bring_all(
+        &mut self,
+        new: Vec<Table>,
+        again: Vec<(Id, Again)>,
+    ) -> Result<(Vec<Id>, Vec<Difference>), Fault> {
+        let (mut steps, ids) = self.new_sheets(new)?;
+        let (mut into, mut all) = (HashSet::new(), vec![]);
+        for (sheet, a) in again {
+            if !into.insert(sheet) {
+                return Err(Fault::new("same_sheet", "two of the file's sheets go into one".into()));
+            }
+            let (more, d) = self.steps_again(sheet, a)?;
+            steps.extend(more);
+            all.push(d);
+        }
+        self.done("import", steps)?;
+        Ok((ids, all))
+    }
+
+    fn new_sheets(&self, tables: Vec<Table>) -> Result<(Vec<Step>, Vec<Id>), Fault> {
         let mut names: Vec<String> = self.sheets().map(|s| s.name.to_lowercase()).collect();
         let last = self.every_sheet().map(|s| s.place).max();
         let places = Place::between(last, None, tables.len()).ok_or("no room for sheets")?;
@@ -98,6 +130,12 @@ impl Workbook {
             let (mut taken, mut look) =
                 (vec![], Look { frozen: t.frozen, lines: t.lines, ..Look::default() });
             let mut columns = vec![];
+            let mut source = t.from.map(|(file, name)| Source {
+                file,
+                sheet: name,
+                no_doubles: t.no_doubles,
+                ..Source::default()
+            });
             let places = Place::between(None, None, t.columns.len()).ok_or("no room for columns")?;
             for (c, place) in t.columns.into_iter().zip(places) {
                 let id = Id::new();
@@ -112,6 +150,9 @@ impl Workbook {
                 }
                 let name = free_name(&c.name, &(columns.len() + 1).to_string(), &mut taken);
                 let rules = c.rules.checked(c.kind)?;
+                if let Some(s) = &mut source {
+                    s.columns.push((c.from, id));
+                }
                 columns.push(Column { id, sheet, name, place, deleted: false, kind: c.kind, field, rules });
             }
             // One that hides all shows nothing to begin with.
@@ -148,13 +189,15 @@ impl Workbook {
                 steps.push(Step::Insert { sheet, fields, rows });
             }
             steps.push(Step::Styles { sheet, styles });
+            if source.is_some() {
+                steps.push(Step::Source { sheet, source });
+            }
             if look != Look::default() {
                 // Without a name: how it was last looked at.
                 steps.push(Step::View(Saved { id: sheet, sheet, name: String::new(), look, deleted: false }));
             }
         }
-        self.done("import", steps)?;
-        Ok(ids)
+        Ok((steps, ids))
     }
 }
 

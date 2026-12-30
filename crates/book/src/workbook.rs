@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::Id;
+use crate::again::Source;
 use crate::engine::{Engine, Row};
 use crate::fault::Fault;
 use crate::kind::{Kind, Rules};
@@ -233,6 +234,8 @@ pub struct Workbook {
     /// Ways of looking at sheets, kept; one with its sheet's own id is how
     /// that was last looked at.
     saved: Vec<Saved>,
+    /// What sheets that were imported remember.
+    sources: HashMap<Id, Source>,
     /// The looks of the workbook, the sheets and the columns.
     styles: HashMap<Target, Style>,
     views: HashMap<u64, Window>,
@@ -255,6 +258,7 @@ impl Workbook {
         let (sheets, columns) = (step::sheets(&mut engine)?, step::columns(&mut engine)?);
         let saved = step::saved(&mut engine)?;
         let styles = style::wide(&mut engine)?;
+        let sources = step::sources(&mut engine)?;
         Ok(Self {
             engine,
             sheets,
@@ -263,6 +267,7 @@ impl Workbook {
             redo: vec![],
             orders: HashMap::new(),
             saved,
+            sources,
             styles,
             views: HashMap::new(),
             next_view: 1,
@@ -276,6 +281,10 @@ impl Workbook {
 
     pub(crate) fn engine_mut(&mut self) -> &mut Engine {
         &mut self.engine
+    }
+
+    pub(crate) fn sources(&self) -> &HashMap<Id, Source> {
+        &self.sources
     }
 
     pub(crate) fn wide_styles(&self) -> &HashMap<Target, Style> {
@@ -295,6 +304,10 @@ impl Workbook {
     /// Those of a sheet that are deleted too.
     pub(crate) fn every_sheet(&self) -> impl Iterator<Item = &Sheet> {
         self.sheets.iter()
+    }
+
+    pub(crate) fn every_saved(&self) -> impl Iterator<Item = &Saved> {
+        self.saved.iter()
     }
 
     pub(crate) fn every_column(&self, sheet: Id) -> impl Iterator<Item = &Column> {
@@ -391,8 +404,10 @@ impl Workbook {
     }
 
     /// Does all the steps or none; what undoes them.
-    fn go(&mut self, steps: Vec<Step>) -> Result<Vec<Step>, Fault> {
-        let described = steps.iter().any(|s| matches!(s, Step::Sheet(_) | Step::Column(_) | Step::View(_)));
+    pub(crate) fn go(&mut self, steps: Vec<Step>) -> Result<Vec<Step>, Fault> {
+        let described = steps
+            .iter()
+            .any(|s| matches!(s, Step::Sheet(_) | Step::Column(_) | Step::View(_) | Step::Source { .. }));
         let styled = steps.iter().any(|s| matches!(s, Step::Styles { .. }));
         let moved: Vec<Moved> = steps
             .iter()
@@ -428,6 +443,7 @@ impl Workbook {
             self.sheets = step::sheets(&mut self.engine)?;
             self.columns = step::columns(&mut self.engine)?;
             self.saved = step::saved(&mut self.engine)?;
+            self.sources = step::sources(&mut self.engine)?;
         }
         if styled {
             self.styles = style::wide(&mut self.engine)?;
@@ -724,7 +740,6 @@ impl Workbook {
     }
 
     /// The sheet a window is over.
-    /// The sheet a window is on.
     pub fn sheet_of(&self, view: u64) -> Result<Id, Fault> {
         self.seen(view)
     }

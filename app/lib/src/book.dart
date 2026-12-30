@@ -25,6 +25,17 @@ class Book extends ChangeNotifier {
   static Future<Book> open(String path, {String? password}) async =>
       Book._(await Core.later('book.open', {'path': path, 'password': password}) as int);
 
+  /// A new one that begins as a template: a file, or one of the program's own.
+  static Future<Book> from(String path, {String? password}) async =>
+      Book._(await Core.later('book.new', {'path': path, 'password': password}) as int);
+  static Book like(String own, String language) =>
+      Book._(Core.ask('book.new', {'template': own, 'language': language}) as int);
+
+  /// The templates the user saved, wherever they are.
+  static List<String> get templates =>
+      ((Core.ask('desk.settings') as Map)['templates'] as List? ?? const []).cast<String>();
+  static set templates(List<String> all) => Core.ask('desk.set', {'name': 'templates', 'value': all});
+
   /// Goes on with what a killed program left.
   static Future<Book> recover(String left, {String? password}) async =>
       Book._(await Core.later('book.recover', {'left': left, 'password': password}) as int);
