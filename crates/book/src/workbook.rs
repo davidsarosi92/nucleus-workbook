@@ -17,6 +17,7 @@ use crate::kind::{Kind, Rules};
 use crate::look::Look;
 use crate::place::Place;
 use crate::step::{self, Cell, Column, Kept, Saved, Sheet, Step};
+use crate::style::{self, Style, Target};
 
 /// What a user can change. All of it is done, or nothing.
 #[allow(missing_docs)] // The names say it.
@@ -145,6 +146,7 @@ impl Done {
             Step::Insert { fields, rows, .. } => rows.len() * (fields.len() + 1),
             Step::Delete { rows, .. } => rows.len(),
             Step::Places { places, .. } => places.len(),
+            Step::Styles { styles, .. } => styles.len(),
             _ => 1,
         };
         self.back.iter().map(of).sum()
@@ -221,7 +223,7 @@ const NAMED: usize = 100;
 
 /// An open workbook.
 pub struct Workbook {
-    engine: Engine,
+    pub(crate) engine: Engine,
     sheets: Vec<Sheet>,
     columns: Vec<Column>,
     undo: Vec<Done>,
@@ -231,6 +233,8 @@ pub struct Workbook {
     /// Ways of looking at sheets, kept; one with its sheet's own id is how
     /// that was last looked at.
     saved: Vec<Saved>,
+    /// The looks of the workbook, the sheets and the columns.
+    styles: HashMap<Target, Style>,
     views: HashMap<u64, Window>,
     next_view: u64,
 }
@@ -250,6 +254,7 @@ impl Workbook {
         step::prepare(&mut engine)?;
         let (sheets, columns) = (step::sheets(&mut engine)?, step::columns(&mut engine)?);
         let saved = step::saved(&mut engine)?;
+        let styles = style::wide(&mut engine)?;
         Ok(Self {
             engine,
             sheets,
@@ -258,6 +263,7 @@ impl Workbook {
             redo: vec![],
             orders: HashMap::new(),
             saved,
+            styles,
             views: HashMap::new(),
             next_view: 1,
         })
@@ -270,6 +276,10 @@ impl Workbook {
 
     pub(crate) fn engine_mut(&mut self) -> &mut Engine {
         &mut self.engine
+    }
+
+    pub(crate) fn wide_styles(&self) -> &HashMap<Target, Style> {
+        &self.styles
     }
 
     /// The sheets, in order.
@@ -322,6 +332,7 @@ impl Workbook {
 
     /// Does steps as one change, which can be taken back.
     pub(crate) fn done(&mut self, what: &'static str, steps: Vec<Step>) -> Result<(), Fault> {
+        self.check_locks(&steps)?;
         let back = self.go(steps)?;
         // What changed nothing is nothing to undo.
         if !back.is_empty() {
@@ -378,6 +389,7 @@ impl Workbook {
     /// Does all the steps or none; what undoes them.
     fn go(&mut self, steps: Vec<Step>) -> Result<Vec<Step>, Fault> {
         let described = steps.iter().any(|s| matches!(s, Step::Sheet(_) | Step::Column(_) | Step::View(_)));
+        let styled = steps.iter().any(|s| matches!(s, Step::Styles { .. }));
         let moved: Vec<Moved> = steps
             .iter()
             .filter_map(|s| match s {
@@ -399,6 +411,7 @@ impl Workbook {
                 Step::Insert { rows, .. } => !rows.is_empty(),
                 Step::Delete { rows, .. } => !rows.is_empty(),
                 Step::Places { places, .. } => !places.is_empty(),
+                Step::Styles { styles, .. } => !styles.is_empty(),
                 _ => true,
             });
             back.reverse();
@@ -411,6 +424,9 @@ impl Workbook {
             self.sheets = step::sheets(&mut self.engine)?;
             self.columns = step::columns(&mut self.engine)?;
             self.saved = step::saved(&mut self.engine)?;
+        }
+        if styled {
+            self.styles = style::wide(&mut self.engine)?;
         }
         self.follow(moved);
         Ok(back)

@@ -1020,6 +1020,342 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'The least is more than the greatest.'**
   String get errRule;
+
+  /// No description provided for @bold.
+  ///
+  /// In en, this message translates to:
+  /// **'Bold'**
+  String get bold;
+
+  /// No description provided for @italic.
+  ///
+  /// In en, this message translates to:
+  /// **'Italic'**
+  String get italic;
+
+  /// No description provided for @underline.
+  ///
+  /// In en, this message translates to:
+  /// **'Underlined'**
+  String get underline;
+
+  /// No description provided for @strike.
+  ///
+  /// In en, this message translates to:
+  /// **'Struck through'**
+  String get strike;
+
+  /// No description provided for @font.
+  ///
+  /// In en, this message translates to:
+  /// **'Font'**
+  String get font;
+
+  /// No description provided for @size.
+  ///
+  /// In en, this message translates to:
+  /// **'Size of the letters'**
+  String get size;
+
+  /// No description provided for @textColor.
+  ///
+  /// In en, this message translates to:
+  /// **'Colour of the text'**
+  String get textColor;
+
+  /// No description provided for @fill.
+  ///
+  /// In en, this message translates to:
+  /// **'Background'**
+  String get fill;
+
+  /// No description provided for @ownColor.
+  ///
+  /// In en, this message translates to:
+  /// **'Another colour'**
+  String get ownColor;
+
+  /// No description provided for @asAbove.
+  ///
+  /// In en, this message translates to:
+  /// **'Not set here'**
+  String get asAbove;
+
+  /// No description provided for @lookFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'{label}: from {level}'**
+  String lookFrom(String label, String level);
+
+  /// No description provided for @levelBook.
+  ///
+  /// In en, this message translates to:
+  /// **'the workbook'**
+  String get levelBook;
+
+  /// No description provided for @levelSheet.
+  ///
+  /// In en, this message translates to:
+  /// **'the sheet'**
+  String get levelSheet;
+
+  /// No description provided for @levelColumn.
+  ///
+  /// In en, this message translates to:
+  /// **'the column'**
+  String get levelColumn;
+
+  /// No description provided for @levelRow.
+  ///
+  /// In en, this message translates to:
+  /// **'the row'**
+  String get levelRow;
+
+  /// No description provided for @align.
+  ///
+  /// In en, this message translates to:
+  /// **'Across the cell'**
+  String get align;
+
+  /// No description provided for @alignByKind.
+  ///
+  /// In en, this message translates to:
+  /// **'By what it holds'**
+  String get alignByKind;
+
+  /// No description provided for @alignLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Left'**
+  String get alignLeft;
+
+  /// No description provided for @alignCenter.
+  ///
+  /// In en, this message translates to:
+  /// **'Middle'**
+  String get alignCenter;
+
+  /// No description provided for @alignRight.
+  ///
+  /// In en, this message translates to:
+  /// **'Right'**
+  String get alignRight;
+
+  /// No description provided for @valign.
+  ///
+  /// In en, this message translates to:
+  /// **'Up or down in the cell'**
+  String get valign;
+
+  /// No description provided for @valignTop.
+  ///
+  /// In en, this message translates to:
+  /// **'Top'**
+  String get valignTop;
+
+  /// No description provided for @valignMiddle.
+  ///
+  /// In en, this message translates to:
+  /// **'Middle'**
+  String get valignMiddle;
+
+  /// No description provided for @valignBottom.
+  ///
+  /// In en, this message translates to:
+  /// **'Bottom'**
+  String get valignBottom;
+
+  /// No description provided for @wrap.
+  ///
+  /// In en, this message translates to:
+  /// **'In several lines'**
+  String get wrap;
+
+  /// No description provided for @rowHeight.
+  ///
+  /// In en, this message translates to:
+  /// **'Height of the rows'**
+  String get rowHeight;
+
+  /// No description provided for @linesHigh.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 line} other{{n} lines}}'**
+  String linesHigh(int n);
+
+  /// No description provided for @borders.
+  ///
+  /// In en, this message translates to:
+  /// **'Borders'**
+  String get borders;
+
+  /// No description provided for @borderNone.
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get borderNone;
+
+  /// No description provided for @borderAll.
+  ///
+  /// In en, this message translates to:
+  /// **'On every side'**
+  String get borderAll;
+
+  /// No description provided for @borderTop.
+  ///
+  /// In en, this message translates to:
+  /// **'Above'**
+  String get borderTop;
+
+  /// No description provided for @borderBottom.
+  ///
+  /// In en, this message translates to:
+  /// **'Below'**
+  String get borderBottom;
+
+  /// No description provided for @borderBottomThick.
+  ///
+  /// In en, this message translates to:
+  /// **'Below, thicker'**
+  String get borderBottomThick;
+
+  /// No description provided for @borderBottomDouble.
+  ///
+  /// In en, this message translates to:
+  /// **'Below, double'**
+  String get borderBottomDouble;
+
+  /// No description provided for @borderLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Left'**
+  String get borderLeft;
+
+  /// No description provided for @borderRight.
+  ///
+  /// In en, this message translates to:
+  /// **'Right'**
+  String get borderRight;
+
+  /// No description provided for @borderDashed.
+  ///
+  /// In en, this message translates to:
+  /// **'Dashed, on every side'**
+  String get borderDashed;
+
+  /// No description provided for @fewerDecimals.
+  ///
+  /// In en, this message translates to:
+  /// **'Fewer decimals'**
+  String get fewerDecimals;
+
+  /// No description provided for @moreDecimals.
+  ///
+  /// In en, this message translates to:
+  /// **'More decimals'**
+  String get moreDecimals;
+
+  /// No description provided for @grouped.
+  ///
+  /// In en, this message translates to:
+  /// **'Thousands apart'**
+  String get grouped;
+
+  /// No description provided for @unit.
+  ///
+  /// In en, this message translates to:
+  /// **'Currency or per cent'**
+  String get unit;
+
+  /// No description provided for @dates.
+  ///
+  /// In en, this message translates to:
+  /// **'How dates are written'**
+  String get dates;
+
+  /// No description provided for @locked.
+  ///
+  /// In en, this message translates to:
+  /// **'Locked'**
+  String get locked;
+
+  /// No description provided for @clearLooks.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear the formatting'**
+  String get clearLooks;
+
+  /// No description provided for @gray.
+  ///
+  /// In en, this message translates to:
+  /// **'Grey'**
+  String get gray;
+
+  /// No description provided for @brown.
+  ///
+  /// In en, this message translates to:
+  /// **'Brown'**
+  String get brown;
+
+  /// No description provided for @red.
+  ///
+  /// In en, this message translates to:
+  /// **'Red'**
+  String get red;
+
+  /// No description provided for @orange.
+  ///
+  /// In en, this message translates to:
+  /// **'Orange'**
+  String get orange;
+
+  /// No description provided for @yellow.
+  ///
+  /// In en, this message translates to:
+  /// **'Yellow'**
+  String get yellow;
+
+  /// No description provided for @green.
+  ///
+  /// In en, this message translates to:
+  /// **'Green'**
+  String get green;
+
+  /// No description provided for @teal.
+  ///
+  /// In en, this message translates to:
+  /// **'Teal'**
+  String get teal;
+
+  /// No description provided for @blue.
+  ///
+  /// In en, this message translates to:
+  /// **'Blue'**
+  String get blue;
+
+  /// No description provided for @purple.
+  ///
+  /// In en, this message translates to:
+  /// **'Purple'**
+  String get purple;
+
+  /// No description provided for @pink.
+  ///
+  /// In en, this message translates to:
+  /// **'Pink'**
+  String get pink;
+
+  /// No description provided for @errLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{This is locked. The lock in the bar above opens it.} other{{n} of these cells are locked. The lock in the bar above opens them.}}'**
+  String errLocked(int n);
+
+  /// No description provided for @errTooManyCells.
+  ///
+  /// In en, this message translates to:
+  /// **'That is more than {limit} cells one by one. Choose whole columns or rows by their heads.'**
+  String errTooManyCells(int limit);
 }
 
 class _WordsDelegate extends LocalizationsDelegate<Words> {

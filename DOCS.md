@@ -51,10 +51,14 @@ in `with`, what the window needs besides to say it in the user's language.
 | `view.replace` of `sought` by `with`, `at` one cell or in all | in how many cells |
 | `view.preview_kind`, `view.set_kind` of a `column` to a `kind` | how many values, and the first `some` as they were and would be; or the error with the cells in the way |
 | `view.names` from a `row` | the row is gone, and is the columns' names |
-| `value.read` of a `text`, `value.show` of a `value`, by `kind` and `language` | the one in the form of the other |
+| `value.read` of a `text`, `value.show` of a `value`, by `kind` and `language` | the one in the form of the other; shown by a `style` if one is given |
+| `view.rows` with `styled` | also `styles`, the different ones, and `looks`: for each row which of them each cell has, or `null` if none |
+| `view.style` of an area `at` a `level`, `set` | sets properties there; `null` takes one away |
+| `view.clear_style` of an area `at` a `level` | takes away what is set there and within it, but no lock |
+| `view.style_of` a `row`, `column` | the cell's `style`, and `from` which level each property of it is |
 
 A `look` has, each of them if wanted, `sort` (`column`, `down`), `filters` (`column` and what its cells have to be, `is`: `one_of`, `containing`, `not_containing`,
-`between`, `empty`, `not_empty`), `hidden` columns, how many are `frozen`, and `widths`. `book.change` keeps one by name with `save_view`, and `delete_view` drops it.
+`between`, `empty`, `not_empty`), `hidden` columns, how many are `frozen`, `widths`, and how many `lines` high the rows are. `book.change` keeps one by name with `save_view`, and `delete_view` drops it.
 
 An area is `top`, `left`, `bottom`, `right`, by numbers as seen, the last two not in it. `how` says how values are typed: the `language`, the name of a new `column`,
 and with `lenient` that what does not fit is left out. Without that the error has `count` and the first `cells`, each with its row, column and code.
@@ -63,6 +67,12 @@ A change names itself in `what`: `add_sheet`, `rename_sheet`, `move_sheet`, `del
 `add_rows`, `delete_rows`, `set_cells`; what each takes is in `Change` (`crates/book/src/workbook.rs`). Values are texts in one form for every language: `-1234.5`, `2026-12-30`,
 `2026-12-30 14:05:00`, `true`.
 
+A `level` is `cells`, `rows`, `columns`, `sheet` or `book`; the narrower one wins, property by property. The properties are texts: `bold`, `italic`, `underline`,
+`strike`, `wrap`, `grouped`, `locked` (`true`, `false`), `font`, `size` (6 to 72), `color` and `fill` (a name from the palette, `#rrggbb` or `none`), `align`, `valign`,
+`indent`, `border_top` and the other three (`thin`, `medium`, `thick`, `dashed`, `dotted`, `double` or `none`, with a colour after it if wanted), `decimals`, `unit`,
+`dates` (`numeric`, `long`, `weekday`, `month`). A look never changes a value: what is copied, sorted and searched is the value. What is locked cannot be written,
+emptied, or deleted with its row, column or sheet (`locked_cells`); undoing goes through. A lock guards against a slip and is no secret: anyone can open it.
+
 ## In the database
 
 | Table | |
@@ -70,6 +80,8 @@ A change names itself in `what`: `add_sheet`, `rename_sheet`, `move_sheet`, `del
 | `wb_meta` | the format's number, and how many changes were made |
 | `wb_sheet`, `wb_column` | names, places, kinds and rules; what is deleted stays, marked |
 | `wb_field` | every column of the sheets' tables |
+| `wb_view` | ways of looking at a sheet, by name, and how it was last looked at |
+| `wb_style` | how things look: a row for whatever has something set, a column for each property |
 | `s_…` | a sheet: `id` (UUID, version 7), `place` (a number with room before and after it), and a `c_…` for each column |
 
 A change becomes steps (`step.rs`), and each step gives the one that undoes it. `BOOK_RUNS=150 cargo test --release -p workbook-book --test workbook` makes random changes and
@@ -167,6 +179,9 @@ built on this one takes the app as a package, and there nothing makes them. The 
 `app/lib/src/grid.dart` paints the rows in view and holds two screens around them. It asks a `GridSource` for rows and does everything through it; `sheets.dart` is
 that over the core. More than 3,000 cells are changed beside the window, which shows what it has until then. How it scrolls:
 `flutter test integration_test/app_test.dart -d macos --plain-name 'a million rows' --dart-define=MILLION=true`.
+
+How a cell looks comes with its row. The names of the palette have a light and a dark form in `looks.dart`; a colour of one's own is the same in both, and the text on it is
+black or white, whichever can be read. On an edge of two cells the wider border is drawn, of equals that of the left or upper cell.
 
 ## Pictures
 

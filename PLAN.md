@@ -948,6 +948,12 @@ The trial's code is in `trial/` and is thrown away. What 0.2 made stays, in `cra
 **1.5 Looks and locks**
 - Properties by level (§8), inheritance, "clear formatting", borders, number formats; the *Locked* switch.
 - *Done when* each pair of levels passes its test and 100,000 formatted cells scroll smoothly.
+- **Done** (2026-12-30): each pair of the five levels in both orders, with undo and "clear formatting". With 100,000 formatted cells in 1,000,000 rows half of the
+  frames are built within 3.0 ms and 99% within 6.5 ms. Formatting 100,000 cells takes 1.4 s, a whole column 20 ms.
+- *Decided:* at most 200,000 cells or rows are formatted one by one; for more, whole columns are chosen.
+- *Decided:* locks are checked in one place, before anything is written, so every way of writing meets them. "Clear formatting" leaves them, and undo goes through.
+- *Decided:* the rows of a sheet are equally high, one to five lines, kept with how it is looked at: a height for each row would make a jump among a million rows slow.
+- *Left for later:* named styles and conditional formats (2.5).
 
 **1.6 Import and export**
 - Excel, CSV and JSON in, with a preview of the types; Excel with formats, CSV, JSON and SQL out (§15). `wb-core` as a dependency; whether its unneeded parts have to be split off is decided here.

@@ -126,7 +126,7 @@ fn cells_are_emptied_and_rows_come_and_go() {
     // A long one is cut for the window, never in the copy.
     let long = "é".repeat(5000);
     b.enter(v, 0, 1, &[vec![Some(long.clone())]], &how()).unwrap();
-    let cut = b.shown(v, 0, 1, Language::Hu, 300).unwrap()[0].1[1].clone().unwrap();
+    let cut = b.shown(v, 0, 1, Language::Hu, 300, None).unwrap()[0].1[1].clone().unwrap();
     assert_eq!(cut.chars().count(), 301);
     assert_eq!(b.copy(v, at(0, 1, 1, 2), Language::Hu).unwrap(), long);
 }

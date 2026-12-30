@@ -8,6 +8,7 @@ use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::{RwLock, RwLockReadGuard};
 use std::time::Duration;
 
 use nucleus_client::{Client, Config};
@@ -15,13 +16,28 @@ use nucleus_embedded::{Database, MEMORY};
 use workbook_book::file::{self, Mark};
 use workbook_book::{Change, Desk, Fault, Id, Kind, Paper, Rules, Set};
 
-struct Folder(PathBuf);
+/// A program being started holds for a moment what this one has open, locks
+/// too, on Linux at least: nothing is started while others open and close.
+static STARTING: RwLock<()> = RwLock::new(());
+
+type Quiet = RwLockReadGuard<'static, ()>;
+
+fn quiet() -> Quiet {
+    STARTING.read().unwrap_or_else(|e| e.into_inner())
+}
+
+/// The second: held by a test that starts no program itself.
+struct Folder(PathBuf, #[allow(dead_code)] Option<Quiet>);
 
 impl Folder {
     fn new(name: &str) -> Self {
+        let q = quiet();
+        Self::with(name, Some(q))
+    }
+    fn with(name: &str, quiet: Option<Quiet>) -> Self {
         let p = std::env::temp_dir().join(format!("workbook-desk-{name}-{}", std::process::id()));
         std::fs::create_dir_all(&p).unwrap();
-        Self(p.canonicalize().unwrap())
+        Self(p.canonicalize().unwrap(), quiet)
     }
     fn at(&self, name: &str) -> PathBuf {
         self.0.join(name)
@@ -349,16 +365,19 @@ fn child() {
 }
 
 fn killed(kills: u64, seed: u64) -> (u64, u64) {
-    let d = Folder::new(&format!("killed-{seed}"));
+    let d = Folder::with(&format!("killed-{seed}"), None);
+    let begins = quiet();
     let file = d.at("one.ncwb");
     let p = d.desk().new_book().unwrap();
     begin(&p);
     p.save(Some(&file), false).unwrap();
     p.close(false).unwrap();
     drop(p);
+    drop(begins);
     let mut s = seed;
     let (mut recovered, mut last) = (0, 0);
     for k in 0..kills {
+        let starting = STARTING.write().unwrap_or_else(|e| e.into_inner());
         let mut c = Command::new(std::env::current_exe().unwrap())
             .args(["--exact", "child", "--nocapture"])
             .env("DESK_KILL_DIR", &d.0)
@@ -366,6 +385,7 @@ fn killed(kills: u64, seed: u64) -> (u64, u64) {
             .stdout(Stdio::piped())
             .spawn()
             .unwrap();
+        drop(starting);
         // While opening as well, one time in eight.
         if dice(&mut s, 8) != 0 {
             let out = BufReader::new(c.stdout.take().unwrap());
@@ -375,6 +395,7 @@ fn killed(kills: u64, seed: u64) -> (u64, u64) {
         assert!(c.try_wait().unwrap().is_none(), "seed {seed}, kill {k}: it ended by itself");
         c.kill().unwrap();
         c.wait().unwrap();
+        let _quiet = quiet();
         // The file is whole: it is loaded beside the working copy.
         let far = Desk::at(d.at("far")).unwrap();
         let q = far.open(&file, None).unwrap_or_else(|e| panic!("seed {seed}, kill {k}: {e}"));

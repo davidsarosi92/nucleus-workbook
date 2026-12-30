@@ -599,4 +599,192 @@ class WordsHu extends Words {
 
   @override
   String get errRule => 'A legkisebb nagyobb a legnagyobbnál.';
+
+  @override
+  String get bold => 'Félkövér';
+
+  @override
+  String get italic => 'Dőlt';
+
+  @override
+  String get underline => 'Aláhúzott';
+
+  @override
+  String get strike => 'Áthúzott';
+
+  @override
+  String get font => 'Betűtípus';
+
+  @override
+  String get size => 'Betűméret';
+
+  @override
+  String get textColor => 'Betűszín';
+
+  @override
+  String get fill => 'Háttérszín';
+
+  @override
+  String get ownColor => 'Másik szín';
+
+  @override
+  String get asAbove => 'Itt nincs beállítva';
+
+  @override
+  String lookFrom(String label, String level) {
+    return '$label: innen jön: $level';
+  }
+
+  @override
+  String get levelBook => 'munkafüzet';
+
+  @override
+  String get levelSheet => 'munkalap';
+
+  @override
+  String get levelColumn => 'oszlop';
+
+  @override
+  String get levelRow => 'sor';
+
+  @override
+  String get align => 'Vízszintes igazítás';
+
+  @override
+  String get alignByKind => 'A tartalma szerint';
+
+  @override
+  String get alignLeft => 'Balra';
+
+  @override
+  String get alignCenter => 'Középre';
+
+  @override
+  String get alignRight => 'Jobbra';
+
+  @override
+  String get valign => 'Függőleges igazítás';
+
+  @override
+  String get valignTop => 'Felülre';
+
+  @override
+  String get valignMiddle => 'Középre';
+
+  @override
+  String get valignBottom => 'Alulra';
+
+  @override
+  String get wrap => 'Több sorba törve';
+
+  @override
+  String get rowHeight => 'Sorok magassága';
+
+  @override
+  String linesHigh(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n soros',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get borders => 'Szegélyek';
+
+  @override
+  String get borderNone => 'Nincs';
+
+  @override
+  String get borderAll => 'Minden oldalon';
+
+  @override
+  String get borderTop => 'Felül';
+
+  @override
+  String get borderBottom => 'Alul';
+
+  @override
+  String get borderBottomThick => 'Alul, vastagabb';
+
+  @override
+  String get borderBottomDouble => 'Alul, dupla';
+
+  @override
+  String get borderLeft => 'Balra';
+
+  @override
+  String get borderRight => 'Jobbra';
+
+  @override
+  String get borderDashed => 'Szaggatott, minden oldalon';
+
+  @override
+  String get fewerDecimals => 'Kevesebb tizedes';
+
+  @override
+  String get moreDecimals => 'Több tizedes';
+
+  @override
+  String get grouped => 'Ezres tagolás';
+
+  @override
+  String get unit => 'Pénznem vagy százalék';
+
+  @override
+  String get dates => 'Dátum alakja';
+
+  @override
+  String get locked => 'Zárolt';
+
+  @override
+  String get clearLooks => 'Formázás törlése';
+
+  @override
+  String get gray => 'Szürke';
+
+  @override
+  String get brown => 'Barna';
+
+  @override
+  String get red => 'Piros';
+
+  @override
+  String get orange => 'Narancs';
+
+  @override
+  String get yellow => 'Sárga';
+
+  @override
+  String get green => 'Zöld';
+
+  @override
+  String get teal => 'Türkiz';
+
+  @override
+  String get blue => 'Kék';
+
+  @override
+  String get purple => 'Lila';
+
+  @override
+  String get pink => 'Rózsaszín';
+
+  @override
+  String errLocked(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other:
+          'Ezek közül $n cella zárolva van. A fenti sáv lakatjával oldhatók fel.',
+      one: 'Ez zárolva van. A fenti sáv lakatjával oldható fel.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String errTooManyCells(int limit) {
+    return 'Ez több mint $limit külön cella. Inkább egész oszlopokat vagy sorokat jelölj ki a fejlécükkel.';
+  }
 }

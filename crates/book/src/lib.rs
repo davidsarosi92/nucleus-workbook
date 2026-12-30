@@ -21,6 +21,7 @@ mod only_data;
 mod place;
 mod registry;
 mod step;
+mod style;
 mod typed;
 mod workbook;
 
@@ -33,6 +34,7 @@ pub use look::{Filter, Look, Sort, Sought, Test};
 pub use place::Place;
 pub use registry::{Command, Part, Registry, Taken};
 pub use step::{Column, Sheet};
+pub use style::{Level, Looks, PROPERTIES, Style, Target};
 pub use typed::Language;
 pub use workbook::{Change, Set, Workbook};
 

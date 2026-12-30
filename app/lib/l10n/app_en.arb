@@ -390,5 +390,92 @@
       }
     }
   },
-  "errRule": "The least is more than the greatest."
+  "errRule": "The least is more than the greatest.",
+  "bold": "Bold",
+  "italic": "Italic",
+  "underline": "Underlined",
+  "strike": "Struck through",
+  "font": "Font",
+  "size": "Size of the letters",
+  "textColor": "Colour of the text",
+  "fill": "Background",
+  "ownColor": "Another colour",
+  "asAbove": "Not set here",
+  "lookFrom": "{label}: from {level}",
+  "@lookFrom": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "level": {
+        "type": "String"
+      }
+    }
+  },
+  "levelBook": "the workbook",
+  "levelSheet": "the sheet",
+  "levelColumn": "the column",
+  "levelRow": "the row",
+  "align": "Across the cell",
+  "alignByKind": "By what it holds",
+  "alignLeft": "Left",
+  "alignCenter": "Middle",
+  "alignRight": "Right",
+  "valign": "Up or down in the cell",
+  "valignTop": "Top",
+  "valignMiddle": "Middle",
+  "valignBottom": "Bottom",
+  "wrap": "In several lines",
+  "rowHeight": "Height of the rows",
+  "linesHigh": "{n, plural, =1{1 line} other{{n} lines}}",
+  "@linesHigh": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "borders": "Borders",
+  "borderNone": "None",
+  "borderAll": "On every side",
+  "borderTop": "Above",
+  "borderBottom": "Below",
+  "borderBottomThick": "Below, thicker",
+  "borderBottomDouble": "Below, double",
+  "borderLeft": "Left",
+  "borderRight": "Right",
+  "borderDashed": "Dashed, on every side",
+  "fewerDecimals": "Fewer decimals",
+  "moreDecimals": "More decimals",
+  "grouped": "Thousands apart",
+  "unit": "Currency or per cent",
+  "dates": "How dates are written",
+  "locked": "Locked",
+  "clearLooks": "Clear the formatting",
+  "gray": "Grey",
+  "brown": "Brown",
+  "red": "Red",
+  "orange": "Orange",
+  "yellow": "Yellow",
+  "green": "Green",
+  "teal": "Teal",
+  "blue": "Blue",
+  "purple": "Purple",
+  "pink": "Pink",
+  "errLocked": "{n, plural, =1{This is locked. The lock in the bar above opens it.} other{{n} of these cells are locked. The lock in the bar above opens them.}}",
+  "@errLocked": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "errTooManyCells": "That is more than {limit} cells one by one. Choose whole columns or rows by their heads.",
+  "@errTooManyCells": {
+    "placeholders": {
+      "limit": {
+        "type": "int"
+      }
+    }
+  }
 }

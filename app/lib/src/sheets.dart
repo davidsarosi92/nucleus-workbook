@@ -17,7 +17,9 @@ import 'book.dart';
 import 'columns.dart';
 import 'core.dart';
 import 'dialogs.dart';
+import 'format.dart';
 import 'grid.dart';
+import 'looks.dart';
 import 'search.dart';
 
 class SheetsPage extends StatefulWidget {
@@ -169,6 +171,7 @@ class SheetsPageState extends State<SheetsPage> {
       bindings: {find: _find},
       child: Column(
         children: [
+          if (sheet case final s? when !book.readOnly) FormatBar(sheet: s),
           if (_searching) SearchBarRow(key: _search, sheet: () => sheet, readOnly: book.readOnly, close: _found),
           Expanded(
             child: IndexedStack(
@@ -328,13 +331,16 @@ class SheetViewState extends State<SheetView> implements GridSource {
     book.addListener(_changed);
     // The keyboard is the grid's from the first.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) grid.focus();
+      if (!mounted) return;
+      grid.focus();
+      chosen();
     });
   }
 
   @override
   void dispose() {
     book.removeListener(_changed);
+    selected.dispose();
     super.dispose();
   }
 
@@ -384,6 +390,7 @@ class SheetViewState extends State<SheetView> implements GridSource {
       if (all == 0) _named = false;
       _revision++;
     });
+    chosen();
   }
 
   void _wide() => _widths
@@ -409,8 +416,57 @@ class SheetViewState extends State<SheetView> implements GridSource {
       _columns = _read();
       _revision++;
     });
+    chosen();
     grid.focus();
   }
+
+  /// How the selected cell looks, and by which level. Asked when that may have
+  /// changed, not when it is painted: the workbook may be closed by then.
+  final selected = ValueNotifier<(Json, Json)>((const {}, const {}));
+
+  @override
+  void chosen() {
+    final at = _grid.currentState?.range;
+    if (at == null || book.working) return;
+    final is_ = book.ask('view.style_of', {'view': _view, 'row': at.top, 'column': at.left}) as Json;
+    selected.value = (is_['style'] as Json, is_['from'] as Json);
+  }
+
+  String get _level => switch (grid.part) {
+    GridPart.cells => 'cells',
+    GridPart.rows => 'rows',
+    GridPart.column => 'columns',
+    GridPart.all => 'sheet',
+  };
+
+  Future<void> format(Map<String, String?> set) async {
+    if (!grid.finish()) return;
+    final at = grid.range, level = _level;
+    await _do('view.style', {'at': at.area, 'level': level, 'set': set}, level == 'cells' ? _there(at).cells : 1);
+    if (mounted) grid.focus();
+  }
+
+  @override
+  Future<void> toggle(String property) => format({property: selected.value.$1[property] == 'true' ? 'false' : 'true'});
+
+  Future<void> clearLooks() async {
+    if (!grid.finish()) return;
+    final at = grid.range, level = _level;
+    await _do('view.clear_style', {'at': at.area, 'level': level}, level == 'cells' ? _there(at).cells : rows);
+    if (mounted) grid.focus();
+  }
+
+  /// How high the rows are, in lines.
+  int get lines => math.max(1, look['lines'] as int? ?? 1);
+  void setLines(int n) => setLook({...look, 'lines': n});
+
+  /// A day as it would be written so.
+  String dateAs(String how) => Core.ask('value.show', {
+    'language': book.language,
+    'kind': 'date',
+    'value': '2026-12-30',
+    'style': {'dates': how},
+  }) as String;
 
   @override
   void widened() => setLook({...look, 'widths': Map.of(_widths)});
@@ -471,8 +527,18 @@ class SheetViewState extends State<SheetView> implements GridSource {
       'count': count,
       'language': book.language,
       'limit': 300,
+      'styled': true,
     }) as Map;
-    return [for (final r in got['rows'] as List) ((r as List).first as String, r.sublist(1).cast<String?>())];
+    final each = [for (final s in got['styles'] as List) CellLook((s as Map).cast())];
+    final looks = got['looks'] as List;
+    return [
+      for (final (i, r) in (got['rows'] as List).indexed)
+        (
+          (r as List).first as String,
+          r.sublist(1).cast<String?>(),
+          looks[i] == null ? null : [for (final l in looks[i] as List) each[l as int]],
+        ),
+    ];
   }
 
   @override
@@ -744,5 +810,6 @@ class SheetViewState extends State<SheetView> implements GridSource {
     frozen: _frozen,
     readOnly: book.readOnly,
     widths: _widths,
+    rowHeight: 26 + (lines - 1) * 17,
   );
 }

@@ -569,6 +569,100 @@ void main() {
     await press(t, LogicalKeyboardKey.escape);
   });
 
+  for (final (name, brightness) in [('looks', Brightness.light), ('looks-dark', Brightness.dark)]) {
+    testWidgets('cells are formatted, by the level that is selected: $name', (t) async {
+      final s = await sheet(t, brightness: brightness);
+      await Clipboard.setData(
+        const ClipboardData(
+          text:
+              'Item\tAmount\tShare\tDue\nRent\t1250.5\t0.4\t2027-01-05\nSalaries\t18400\t0.35\t2027-01-10\n'
+              'Tools\t-319.99\t0.125\t2027-01-17\nTravel, with the hotels of both trips\t2070\t0.125\t2027-02-01',
+        ),
+      );
+      await press(t, LogicalKeyboardKey.keyV, command: true);
+      await until(t, () => s.rows == 5, 'the rows');
+      await tap(t, 'Use as column names');
+      await until(t, () => s.rows == 4, 'the names');
+      final grid = t.getTopLeft(find.byType(DataGrid));
+      Future<void> column(int c) async {
+        await t.tapAt(grid + Offset(s.grid.headRight(c) - 40, 12));
+        await settle(t);
+      }
+
+      Future<void> press_(String tip) async {
+        await t.tap(find.byTooltip(tip));
+        await settle(t);
+      }
+
+      Future<void> choose(String tip, String item) async {
+        await press_(tip);
+        await tap(t, item);
+        await settle(t);
+      }
+
+      // Of a column, by its head.
+      await column(1);
+      expect(s.grid.part, GridPart.column);
+      await choose('Currency or per cent', r'$');
+      await press_('Thousands apart');
+      await press_('More decimals');
+      expect(s.selected.value.$1, {'unit': r'$', 'grouped': 'true', 'decimals': '2'});
+      expect(s.selected.value.$2['unit'], 'column');
+      await column(2);
+      await choose('Currency or per cent', '%');
+      await column(3);
+      await choose('How dates are written', 'December 30, 2026');
+      // Of a row, by its number.
+      await t.tapAt(grid + const Offset(10, 30 + 26 * 2.5));
+      await settle(t);
+      expect(s.grid.part, GridPart.rows);
+      await press_('Background');
+      await picture(t, brightness == Brightness.light ? 'colors' : 'colors-dark');
+      await press_('Yellow');
+      // Of cells: by the keys too.
+      s.grid.select(CellRange((3, 0), (3, 3)));
+      await settle(t);
+      await press(t, LogicalKeyboardKey.keyB, command: true);
+      await choose('Borders', 'Below, double');
+      s.grid.select(CellRange((3, 0), (3, 0)));
+      await settle(t);
+      await press_('In several lines');
+      await choose('Height of the rows', '2 lines');
+      s.grid.go(2, 1);
+      await settle(t);
+      await press_('Colour of the text');
+      await press_('Red');
+      expect(s.selected.value.$1['color'], 'red');
+      expect(all(s).split('\n')[2], startsWith('Tools\t-319.99\t0.125'), reason: 'the value is as it was');
+      expect(find.byTooltip('Background: from the row'), findsOneWidget);
+      await picture(t, name);
+      await press(t, LogicalKeyboardKey.keyZ, command: true);
+      expect(s.selected.value.$1['color'], isNull);
+      await press_('Clear the formatting');
+      expect(s.selected.value.$2['fill'], 'row', reason: 'only what the cell has of its own');
+      expect(t.takeException(), isNull);
+    });
+  }
+
+  testWidgets('what is locked is not written over', (t) async {
+    final s = await listed(t);
+    s.grid.select(CellRange((1, 0), (2, 1)));
+    await settle(t);
+    await t.tap(find.byTooltip('Locked'));
+    await settle(t);
+    final was = all(s);
+    await press(t, LogicalKeyboardKey.delete);
+    await until(t, () => find.textContaining('4 of these cells are locked').evaluate().isNotEmpty, 'the reason');
+    await picture(t, 'locked');
+    expect(all(s), was);
+    await tap(t, 'OK');
+    await settle(t);
+    await t.tap(find.byTooltip('Locked'));
+    await settle(t);
+    await press(t, LogicalKeyboardKey.delete);
+    expect(all(s), isNot(was));
+  });
+
   testWidgets('something is found and replaced', (t) async {
     final s = await listed(t, language: 'en');
     s.grid.go(0, 0);
@@ -614,6 +708,14 @@ void main() {
       }
       await settle(t);
       expect(s.rows, 1000000);
+      // As many formatted cells as are promised to scroll.
+      await s.book.actLater('view.style', {
+        'view': 1,
+        'at': {'top': 0, 'left': 0, 'bottom': 33334, 'right': 3},
+        'level': 'cells',
+        'set': {'bold': 'true', 'fill': 'yellow', 'border_bottom': 'thin', 'grouped': 'true'},
+      });
+      await settle(t);
       final grid = t.renderObject(find.byType(DataGrid).first);
       expect(grid.attached, isTrue);
       final vertical = t.state<ScrollableState>(
@@ -629,7 +731,7 @@ void main() {
           i < 80
               ? i * 60.0
               : i < 160
-              ? 5e6 + i * 700.0
+              ? 2e5 + i * 700.0
               : p.maxScrollExtent * ((i * 7919) % 1000) / 1000,
         );
         await t.pump(const Duration(milliseconds: 8));

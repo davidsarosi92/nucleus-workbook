@@ -19,6 +19,8 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'looks.dart';
+
 /// Cells from one corner to the other, both in it.
 @immutable
 class CellRange {
@@ -69,8 +71,9 @@ class GridColumn {
       listEquals(choices, o.choices);
 }
 
-/// Rows read: each its id and its cells, null where empty.
-typedef Rows = List<(String, List<String?>)>;
+/// Rows read: each its id, its cells, null where empty, and how they look if
+/// any of them has a look.
+typedef Rows = List<(String, List<String?>, List<CellLook>?)>;
 
 /// What the grid asks of the sheet it is over.
 abstract class GridSource {
@@ -106,9 +109,16 @@ abstract class GridSource {
 
   /// The user has made a column wider or narrower.
   void widened();
+
+  /// Bold and the like, on or off.
+  void toggle(String property);
+
+  /// Something else is selected.
+  void chosen();
 }
 
-enum GridPart { cells, rows, column }
+/// What is selected: cells, or all of some rows, columns or the sheet.
+enum GridPart { cells, rows, column, all }
 
 /// Empty rows below the last.
 const blankRows = 100;
@@ -122,6 +132,7 @@ class DataGrid extends StatefulWidget {
     this.frozen = 0,
     this.readOnly = false,
     this.widths,
+    this.rowHeight = 26,
     this.autofocus = true,
   });
 
@@ -138,6 +149,7 @@ class DataGrid extends StatefulWidget {
 
   /// Kept from one time to the next, by the column's id.
   final Map<String, double>? widths;
+  final double rowHeight;
   final bool autofocus;
 
   @override
@@ -157,6 +169,9 @@ class DataGridState extends State<DataGrid> {
   /// The other corner of what is selected; null: only the one cell is.
   (int, int)? _corner;
 
+  /// How it was selected.
+  GridPart part = GridPart.cells;
+
   /// The id of the selected row, by which it is found again.
   String? _row;
 
@@ -171,7 +186,7 @@ class DataGridState extends State<DataGrid> {
   (int, int)? _tapped;
   DateTime _tappedAt = DateTime(0);
 
-  static const _rowHeight = 26.0;
+  double get _rowHeight => widget.rowHeight;
 
   /// The cell being changed in its place, what it had, and what is wrong with
   /// what was typed.
@@ -251,10 +266,12 @@ class DataGridState extends State<DataGrid> {
     }
   }
 
-  void _pick((int, int) cell, {(int, int)? to}) {
+  void _pick((int, int) cell, {(int, int)? to, GridPart part = GridPart.cells}) {
+    this.part = part;
     _selected = cell;
     _corner = to == cell ? null : to;
     _row = cell.$1 < _source.rows ? _source.read(cell.$1, 1)?.firstOrNull?.$1 : null;
+    _source.chosen();
   }
 
   /// Where a column's head ends, from the left of the grid.
@@ -390,6 +407,14 @@ class DataGridState extends State<DataGrid> {
           _fill(CellRange((r.top, r.left), (r.top, r.right)), r);
         case LogicalKeyboardKey.keyA:
           select(CellRange((0, 0), (math.max(0, _source.rows - 1), widget.columns.length - 1)));
+          part = GridPart.all;
+          _source.chosen();
+        case LogicalKeyboardKey.keyB when can:
+          _source.toggle('bold');
+        case LogicalKeyboardKey.keyI when can:
+          _source.toggle('italic');
+        case LogicalKeyboardKey.keyU when can:
+          _source.toggle('underline');
         case LogicalKeyboardKey.arrowDown:
           // To the last row, and from there to the end of the empty ones.
           final last = _source.rows - 1, now = (shift ? _corner : null)?.$1 ?? _selected.$1;
@@ -474,11 +499,11 @@ class DataGridState extends State<DataGrid> {
     final (int, int) place;
     if (grid.headAt(at) case final column?) {
       place = (-1, column);
-      setState(() => _pick((0, shift ? _selected.$2 : column), to: (last, column)));
+      setState(() => _pick((0, shift ? _selected.$2 : column), to: (last, column), part: .column));
       if (grid.onMenu(at)) return _source.menu(d.globalPosition, range, GridPart.column);
     } else if (grid.rowAt(at) case final row?) {
       place = (row, -1);
-      setState(() => _pick((shift ? _selected.$1 : row, 0), to: (row, widget.columns.length - 1)));
+      setState(() => _pick((shift ? _selected.$1 : row, 0), to: (row, widget.columns.length - 1), part: .rows));
     } else if (grid.cellAt(at) case final cell?) {
       place = cell;
       setState(() => shift ? _corner = cell : _pick(cell));
@@ -506,11 +531,11 @@ class DataGridState extends State<DataGrid> {
     GridPart part;
     if (grid.headAt(at) case final column?) {
       part = GridPart.column;
-      setState(() => _pick((0, column), to: (last, column)));
+      setState(() => _pick((0, column), to: (last, column), part: .column));
     } else if (grid.rowAt(at) case final row?) {
       part = GridPart.rows;
       final r = range;
-      if (!(r.has(row, 0) && r.has(row, wide))) setState(() => _pick((row, 0), to: (row, wide)));
+      if (!(r.has(row, 0) && r.has(row, wide))) setState(() => _pick((row, 0), to: (row, wide), part: .rows));
     } else if (grid.cellAt(at) case (final row, final column)?) {
       part = GridPart.cells;
       // On one of those selected: it is about all of them.
@@ -545,7 +570,7 @@ class DataGridState extends State<DataGrid> {
       _drawing = true;
     } else if (grid.rowAt(_mouse) case final row?) {
       _selectingRows = true;
-      setState(() => _pick((row, 0), to: (row, widget.columns.length - 1)));
+      setState(() => _pick((row, 0), to: (row, widget.columns.length - 1), part: .rows));
     } else if (grid.cellAt(_mouse) case final cell?) {
       _selecting = true;
       setState(() => _pick(cell));
@@ -863,8 +888,9 @@ class _GridBody extends LeafRenderObjectWidget {
 
 /// A row ready to paint: a paragraph a cell, null for an empty one.
 class _Row {
-  _Row(this.cells);
+  _Row(this.cells, this.looks);
   final List<ui.Paragraph?> cells;
+  final List<CellLook>? looks;
   void dispose() {
     for (final c in cells) {
       c?.dispose();
@@ -885,7 +911,7 @@ class _RenderGrid extends RenderBox {
   /// The rows held are of an earlier state: shown until there are others.
   bool _old = false;
 
-  double get headHeight => _w.rowHeight + 4;
+  double get headHeight => 30;
   double get gutter => math.max(44, '${_w.rows}'.length * 8.0 + 16);
 
   void update(_GridBody w) {
@@ -898,12 +924,12 @@ class _RenderGrid extends RenderBox {
       w.horizontal.addListener(markNeedsPaint);
     }
     final widths = !_same(old.widths, w.widths);
-    if (!identical(old.columns, w.columns) || widths || old.colors != w.colors) {
+    if (!identical(old.columns, w.columns) || widths || old.colors != w.colors || old.rowHeight != w.rowHeight) {
       _clear();
     } else if (old.revision != w.revision) {
       _old = true;
     }
-    if (old.rows != w.rows || widths || old.frozen != w.frozen) markNeedsLayout();
+    if (old.rows != w.rows || widths || old.frozen != w.frozen || old.rowHeight != w.rowHeight) markNeedsLayout();
     markNeedsPaint();
   }
 
@@ -1083,6 +1109,43 @@ class _RenderGrid extends RenderBox {
     return b.build()..layout(ui.ParagraphConstraints(width: math.max(0, width - 14)));
   }
 
+  bool get _dark => _w.colors.brightness == Brightness.dark;
+
+  ui.Paragraph _styled(String v, int c, CellLook look) {
+    final right = _w.columns[c].right;
+    final wrap = look.is_('wrap');
+    final lines = wrap ? math.max(1, _w.rowHeight ~/ (look.size * 1.25)) : 1;
+    final b =
+        ui.ParagraphBuilder(
+            ui.ParagraphStyle(
+              maxLines: lines,
+              ellipsis: '…',
+              fontSize: look.size,
+              textAlign: switch (look.set['align']) {
+                'left' => TextAlign.left,
+                'center' => TextAlign.center,
+                'right' => TextAlign.right,
+                _ => right ? TextAlign.right : TextAlign.left,
+              },
+            ),
+          )
+          ..pushStyle(
+            ui.TextStyle(
+              color: look.color(dark: _dark) ?? _w.colors.onSurface,
+              fontFamily: look.set['font'],
+              fontWeight: look.is_('bold') ? FontWeight.w700 : FontWeight.w400,
+              fontStyle: look.is_('italic') ? FontStyle.italic : FontStyle.normal,
+              decoration: TextDecoration.combine([
+                if (look.is_('underline')) TextDecoration.underline,
+                if (look.is_('strike')) TextDecoration.lineThrough,
+              ]),
+              fontFeatures: const [ui.FontFeature.tabularFigures()],
+            ),
+          )
+          ..addText(wrap ? v : v.replaceAll('\n', '↵'));
+    return b.build()..layout(ui.ParagraphConstraints(width: math.max(0, _w.widths[c] - 14 - look.indent)));
+  }
+
   static double _signsWidth(GridColumn c) =>
       c.id == null ? 0 : 14.0 * (1 + (c.down == null ? 0 : 1) + (c.filtered ? 1 : 0));
 
@@ -1102,9 +1165,11 @@ class _RenderGrid extends RenderBox {
 
   /// A cell of one line. A number that does not fit is not cut, as it would
   /// read as another.
-  ui.Paragraph _cell(String v, int c) {
+  ui.Paragraph _cell(String v, int c, CellLook? look) {
     final right = _w.columns[c].right;
-    final p = _text(v.replaceAll('\n', '↵'), _w.widths[c], _w.colors.onSurface, right: right);
+    final p = look == null
+        ? _text(v.replaceAll('\n', '↵'), _w.widths[c], _w.colors.onSurface, right: right)
+        : _styled(v, c, look);
     if (!right || !p.didExceedMaxLines) return p;
     p.dispose();
     return _text('#' * math.max(1, (_w.widths[c] - 14) ~/ 9), _w.widths[c], _w.colors.onSurface, right: true);
@@ -1115,7 +1180,7 @@ class _RenderGrid extends RenderBox {
     to = math.min(to, _w.filled);
     if (_old) {
       // Another state: all in view are read again, or stay for now.
-      final w = from < to ? _w.source.read(from, to - from) : const <(String, List<String?>)>[];
+      final w = from < to ? _w.source.read(from, to - from) : const <(String, List<String?>, List<CellLook>?)>[];
       if (w == null) return;
       _drop();
       return _keep(from, w);
@@ -1141,12 +1206,32 @@ class _RenderGrid extends RenderBox {
   }
 
   void _keep(int from, Rows rows) {
-    for (final (i, (_, cells)) in rows.indexed) {
+    for (final (i, (_, cells, looks)) in rows.indexed) {
       if (_rows.containsKey(from + i)) continue;
       _rows[from + i] = _Row([
         for (var c = 0; c < math.min(cells.length, _w.columns.length); c++)
-          if (cells[c] case final v?) _cell(v, c) else null,
-      ]);
+          if (cells[c] case final v?) _cell(v, c, looks?[c]) else null,
+      ], looks);
+    }
+  }
+
+  void _edge(Canvas canvas, Edge? e, Offset from, Offset to) {
+    if (e == null) return;
+    final paint = Paint()
+      ..color = colorOf(e.color, fill: false, dark: _dark) ?? _w.colors.onSurface
+      ..strokeWidth = e.line == 'double' ? 1 : e.width;
+    if (e.line == 'double') {
+      final by = from.dx == to.dx ? const Offset(1.5, 0) : const Offset(0, 1.5);
+      canvas.drawLine(from - by, to - by, paint);
+      canvas.drawLine(from + by, to + by, paint);
+    } else if (e.line == 'dashed' || e.line == 'dotted') {
+      final long = (to - from).distance, on = e.line == 'dashed' ? 4.0 : 1.5;
+      final one = (to - from) / long;
+      for (var d = 0.0; d < long; d += on * 2) {
+        canvas.drawLine(from + one * d, from + one * math.min(long, d + on), paint);
+      }
+    } else {
+      canvas.drawLine(from, to, paint);
     }
   }
 
@@ -1162,7 +1247,8 @@ class _RenderGrid extends RenderBox {
     final top = _w.vertical.pixels;
     final first = math.max(0, top ~/ h);
     final last = math.min(_w.rows, ((top + size.height - headHeight) / h).ceil());
-    if (first < last && _w.columns.isNotEmpty) _fetch(first, last);
+    // One more above: its lower border may be on the edge.
+    if (first < last && _w.columns.isNotEmpty) _fetch(math.max(0, first - 1), last);
     final line = Paint()
       ..color = c.outlineVariant.withValues(alpha: 0.6)
       ..strokeWidth = 1;
@@ -1178,8 +1264,12 @@ class _RenderGrid extends RenderBox {
         if (x + width < gutter || x > size.width) continue;
         for (var r = first; r < last; r++) {
           final y = headHeight + r * h - top;
-          if (_w.selected != (r, i) && range.has(r, i)) canvas.drawRect(Rect.fromLTWH(x, y, width, h), chosen);
           final row = _rows[r];
+          final look = i < (row?.looks?.length ?? 0) ? row!.looks![i] : null;
+          if (look?.fill(dark: _dark) case final fill?) {
+            canvas.drawRect(Rect.fromLTWH(x, y, width, h), Paint()..color = fill);
+          }
+          if (_w.selected != (r, i) && range.has(r, i)) canvas.drawRect(Rect.fromLTWH(x, y, width, h), chosen);
           if (row == null) {
             if (r < _w.filled && _w.columns[i].id != null) {
               canvas.drawRRect(
@@ -1190,9 +1280,43 @@ class _RenderGrid extends RenderBox {
             continue;
           }
           final p = i < row.cells.length ? row.cells[i] : null;
-          if (p != null) canvas.drawParagraph(p, Offset(x + 7, y + (h - p.height) / 2));
+          if (p != null) {
+            final left = look == null || look.set['align'] == 'right' ? 0.0 : look.indent;
+            final top = switch (look?.set['valign']) {
+              'top' => 3.0,
+              'bottom' => h - p.height - 3,
+              _ => (h - p.height) / 2,
+            };
+            // Letters too large for the row do not go into the next.
+            final high = p.height > h;
+            if (high) {
+              canvas.save();
+              canvas.clipRect(Rect.fromLTWH(x, y, width, h));
+            }
+            canvas.drawParagraph(p, Offset(x + 7 + left, high ? y : y + top));
+            if (high) canvas.restore();
+          }
         }
         canvas.drawLine(Offset(x + width, headHeight), Offset(x + width, size.height), line);
+      }
+      CellLook? look(int r, int i) {
+        final l = _rows[r]?.looks;
+        return l != null && i >= 0 && i < l.length ? l[i] : null;
+      }
+
+      for (var r = math.max(0, first - 1); r < last; r++) {
+        // Few rows have any.
+        if (_rows[r]?.looks == null && _rows[r + 1]?.looks == null) continue;
+        final y = headHeight + r * h - top;
+        for (var i = from; i < to && i < _w.columns.length; i++) {
+          final x = _left(i), width = _w.widths[i];
+          if (x + width < gutter || x > size.width) continue;
+          final own = look(r, i);
+          _edge(canvas, Edge.wider(own?.right, look(r, i + 1)?.left), Offset(x + width, y), Offset(x + width, y + h));
+          _edge(canvas, Edge.wider(own?.bottom, look(r + 1, i)?.top), Offset(x, y + h), Offset(x + width, y + h));
+          if (i == 0) _edge(canvas, own?.left, Offset(x, y), Offset(x, y + h));
+          if (r == 0) _edge(canvas, own?.top, Offset(x, y), Offset(x + width, y));
+        }
       }
     }
 

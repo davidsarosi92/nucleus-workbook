@@ -15,6 +15,7 @@ use crate::desk::{Desk, Paper, data_folder};
 use crate::fault::Fault;
 use crate::kind::Kind;
 use crate::registry::{Registry, Taken};
+use crate::style::Style;
 use crate::typed::Language;
 use crate::workbook::{Change, Workbook};
 
@@ -133,7 +134,8 @@ pub fn register(r: &mut Registry) -> Result<(), Taken> {
     r.command("value.show", |q| {
         let (l, kind, value): (Language, Kind, String) =
             (arg(q, "language")?, arg(q, "kind")?, arg(q, "value")?);
-        Ok(json!(l.show(kind, &value)))
+        let style: Option<Style> = arg(q, "style")?;
+        Ok(json!(l.show_as(kind, &value, &style.unwrap_or_default())))
     })?;
     // One that is read only can be looked at in any way, but that is not kept.
     let o = Arc::clone(&open);
@@ -165,6 +167,8 @@ pub fn register(r: &mut Registry) -> Result<(), Taken> {
                 "replace",
                 "set_kind",
                 "names",
+                "style",
+                "clear_style",
             ];
             if name.starts_with("book.") || changes.iter().any(|c| name.strip_prefix("view.") == Some(c)) {
                 paper.writable()?;
@@ -207,6 +211,13 @@ pub fn register(r: &mut Registry) -> Result<(), Taken> {
     on("view.insert_rows", |b, q| {
         b.insert_rows(arg(q, "view")?, arg(q, "at")?, arg(q, "count")?).map(|()| Value::Null)
     })?;
+    on("view.style_of", |b, q| b.look_of(arg(q, "view")?, arg(q, "row")?, arg(q, "column")?))?;
+    on("view.style", |b, q| {
+        b.set_style(arg(q, "view")?, arg(q, "at")?, arg(q, "level")?, &arg(q, "set")?).map(|()| Value::Null)
+    })?;
+    on("view.clear_style", |b, q| {
+        b.clear_style(arg(q, "view")?, arg(q, "at")?, arg(q, "level")?).map(|()| Value::Null)
+    })?;
     on("view.different", |b, q| {
         let limit: Option<usize> = arg(q, "limit")?;
         b.different(arg(q, "view")?, arg(q, "column")?, arg(q, "language")?, limit.unwrap_or(usize::MAX))
@@ -239,10 +250,16 @@ pub fn register(r: &mut Registry) -> Result<(), Taken> {
     on("view.rows", |b, q| {
         let view = arg(q, "view")?;
         let (from, count) = (arg(q, "from")?, arg(q, "count")?);
+        let looks = if q["styled"] == true {
+            let ids = b.ids(view, from, from + count)?;
+            Some(b.looks(view, &ids)?)
+        } else {
+            None
+        };
         let rows = match arg::<Option<Language>>(q, "language")? {
             Some(l) => {
                 let limit: Option<usize> = arg(q, "limit")?;
-                b.shown(view, from, count, l, limit.unwrap_or(usize::MAX))?
+                b.shown(view, from, count, l, limit.unwrap_or(usize::MAX), looks.as_ref())?
             }
             None => b.rows(view, from, count)?,
         };
@@ -252,6 +269,10 @@ pub fn register(r: &mut Registry) -> Result<(), Taken> {
                 std::iter::once(json!(id)).chain(values.into_iter().map(|v| json!(v))).collect()
             })
             .collect();
-        Ok(json!({"count": b.count(view)?, "all": b.count_all(view)?, "rows": rows}))
+        let mut is = json!({"count": b.count(view)?, "all": b.count_all(view)?, "rows": rows});
+        if let Some(l) = looks {
+            (is["styles"], is["looks"]) = (json!(l.each), json!(l.cells));
+        }
+        Ok(is)
     })
 }

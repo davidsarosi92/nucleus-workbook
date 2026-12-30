@@ -15,6 +15,7 @@ use crate::fault::Fault;
 use crate::kind::{Kind, Rules};
 use crate::look::Look;
 use crate::place::Place;
+use crate::style::{self, Style, Target};
 
 /// The format of the tables below. A higher one was made by a newer program.
 pub const VERSION: u32 = 1;
@@ -43,7 +44,10 @@ const VIEWS: &str = "CREATE TABLE IF NOT EXISTS wb_view (id uuid PRIMARY KEY, sh
 pub fn prepare(e: &mut Engine) -> Result<(), Fault> {
     let there = e.rows("SELECT name FROM nc_catalog.tables WHERE name = 'wb_meta'", &[])?;
     if there.is_empty() {
-        return e.together(|e| TABLES.iter().chain([&VIEWS]).try_for_each(|sql| e.rows(sql, &[]).map(drop)));
+        return e.together(|e| {
+            TABLES.iter().chain([&VIEWS]).try_for_each(|sql| e.rows(sql, &[]).map(drop))?;
+            style::tables().iter().try_for_each(|sql| e.rows(sql, &[]).map(drop))
+        });
     }
     let format = e.rows("SELECT value FROM wb_meta WHERE key = 'format'", &[])?;
     let is = format.first().and_then(|r| r[0].as_ref()?.parse::<u32>().ok()).filter(|v| *v > 0);
@@ -52,6 +56,7 @@ pub fn prepare(e: &mut Engine) -> Result<(), Fault> {
         return Err(Fault::new("newer", format!("made by a newer program (format {is})")));
     }
     e.rows(VIEWS, &[])?;
+    style::tables().iter().try_for_each(|sql| e.rows(sql, &[]).map(drop))?;
     for n in is..VERSION {
         e.together(|e| {
             MIGRATIONS[n as usize - 1].iter().try_for_each(|sql| e.rows(sql, &[]).map(drop))?;
@@ -156,6 +161,8 @@ pub enum Step {
     Insert { sheet: Id, fields: Vec<(String, Kind)>, rows: Vec<Kept> },
     /// Rows gone.
     Delete { sheet: Id, rows: Vec<Id> },
+    /// Looks of some places in a sheet, each all of what is set there.
+    Styles { sheet: Id, styles: Vec<(Target, Style)> },
     /// Rows put elsewhere.
     Places { sheet: Id, places: Vec<(Id, Place)> },
 }
@@ -359,6 +366,9 @@ impl Step {
                     ],
                 )?;
                 Ok(Some(Self::View(old.unwrap_or(Saved { deleted: true, ..v }))))
+            }
+            Self::Styles { sheet, styles } => {
+                Ok(Some(Self::Styles { sheet, styles: style::go(e, sheet, styles)? }))
             }
             Self::Cells { sheet, field, kind, cells } => cells_go(e, sheet, field, kind, cells),
             Self::Insert { sheet, fields, rows } => {

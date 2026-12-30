@@ -17,6 +17,7 @@ use crate::kind::{Kind, Rules};
 use crate::look;
 use crate::place::Place;
 use crate::step::{Cell, Column, Kept, Step};
+use crate::style::Looks;
 use crate::typed::{self, Language};
 use crate::workbook::{Workbook, Wrong};
 
@@ -319,7 +320,7 @@ impl Workbook {
     }
 
     /// Rows of a window as they are shown, and which of its cells are too long
-    /// to be: `limit` characters are given of those.
+    /// to be: `limit` characters are given of those. With `looks` as those say.
     pub fn shown(
         &mut self,
         view: u64,
@@ -327,17 +328,19 @@ impl Workbook {
         count: usize,
         language: Language,
         limit: usize,
+        looks: Option<&Looks>,
     ) -> Result<Vec<(Id, Row)>, Fault> {
         let kinds: Vec<Kind> = self.columns_seen(view)?.iter().map(|c| c.kind).collect();
         let mut rows = self.rows(view, from, count)?;
-        for (_, r) in &mut rows {
-            for (v, k) in r.iter_mut().zip(&kinds) {
+        for (i, (_, r)) in rows.iter_mut().enumerate() {
+            for (j, (v, k)) in r.iter_mut().zip(&kinds).enumerate() {
                 let Some(v) = v else { continue };
                 if let Some((end, _)) = v.char_indices().nth(limit) {
                     v.truncate(end);
                     v.push('…');
                 }
-                *v = language.show(*k, v);
+                let look = looks.and_then(|l| Some(&l.each[*l.cells.get(i)?.as_ref()?.get(j)?]));
+                *v = look.map_or_else(|| language.show(*k, v), |s| language.show_as(*k, v, s));
             }
         }
         Ok(rows)

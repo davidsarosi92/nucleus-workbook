@@ -35,6 +35,9 @@ pub struct Look {
     /// So many columns stay in view.
     #[serde(skip_serializing_if = "is_zero")]
     pub frozen: usize,
+    /// The rows are so many lines high; 0 as 1.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub lines: usize,
     /// Of columns that are not as wide as they would be by themselves.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub widths: BTreeMap<Id, f64>,

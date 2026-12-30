@@ -606,4 +606,193 @@ class WordsEn extends Words {
 
   @override
   String get errRule => 'The least is more than the greatest.';
+
+  @override
+  String get bold => 'Bold';
+
+  @override
+  String get italic => 'Italic';
+
+  @override
+  String get underline => 'Underlined';
+
+  @override
+  String get strike => 'Struck through';
+
+  @override
+  String get font => 'Font';
+
+  @override
+  String get size => 'Size of the letters';
+
+  @override
+  String get textColor => 'Colour of the text';
+
+  @override
+  String get fill => 'Background';
+
+  @override
+  String get ownColor => 'Another colour';
+
+  @override
+  String get asAbove => 'Not set here';
+
+  @override
+  String lookFrom(String label, String level) {
+    return '$label: from $level';
+  }
+
+  @override
+  String get levelBook => 'the workbook';
+
+  @override
+  String get levelSheet => 'the sheet';
+
+  @override
+  String get levelColumn => 'the column';
+
+  @override
+  String get levelRow => 'the row';
+
+  @override
+  String get align => 'Across the cell';
+
+  @override
+  String get alignByKind => 'By what it holds';
+
+  @override
+  String get alignLeft => 'Left';
+
+  @override
+  String get alignCenter => 'Middle';
+
+  @override
+  String get alignRight => 'Right';
+
+  @override
+  String get valign => 'Up or down in the cell';
+
+  @override
+  String get valignTop => 'Top';
+
+  @override
+  String get valignMiddle => 'Middle';
+
+  @override
+  String get valignBottom => 'Bottom';
+
+  @override
+  String get wrap => 'In several lines';
+
+  @override
+  String get rowHeight => 'Height of the rows';
+
+  @override
+  String linesHigh(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n lines',
+      one: '1 line',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get borders => 'Borders';
+
+  @override
+  String get borderNone => 'None';
+
+  @override
+  String get borderAll => 'On every side';
+
+  @override
+  String get borderTop => 'Above';
+
+  @override
+  String get borderBottom => 'Below';
+
+  @override
+  String get borderBottomThick => 'Below, thicker';
+
+  @override
+  String get borderBottomDouble => 'Below, double';
+
+  @override
+  String get borderLeft => 'Left';
+
+  @override
+  String get borderRight => 'Right';
+
+  @override
+  String get borderDashed => 'Dashed, on every side';
+
+  @override
+  String get fewerDecimals => 'Fewer decimals';
+
+  @override
+  String get moreDecimals => 'More decimals';
+
+  @override
+  String get grouped => 'Thousands apart';
+
+  @override
+  String get unit => 'Currency or per cent';
+
+  @override
+  String get dates => 'How dates are written';
+
+  @override
+  String get locked => 'Locked';
+
+  @override
+  String get clearLooks => 'Clear the formatting';
+
+  @override
+  String get gray => 'Grey';
+
+  @override
+  String get brown => 'Brown';
+
+  @override
+  String get red => 'Red';
+
+  @override
+  String get orange => 'Orange';
+
+  @override
+  String get yellow => 'Yellow';
+
+  @override
+  String get green => 'Green';
+
+  @override
+  String get teal => 'Teal';
+
+  @override
+  String get blue => 'Blue';
+
+  @override
+  String get purple => 'Purple';
+
+  @override
+  String get pink => 'Pink';
+
+  @override
+  String errLocked(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other:
+          '$n of these cells are locked. The lock in the bar above opens them.',
+      one: 'This is locked. The lock in the bar above opens it.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String errTooManyCells(int limit) {
+    return 'That is more than $limit cells one by one. Choose whole columns or rows by their heads.';
+  }
 }

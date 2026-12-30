@@ -62,7 +62,8 @@ fn texts(s: &mut Session, sql: &str) -> Result<Vec<Vec<String>>, Fault> {
 /// Whether `t` is a name this program gives: to its own tables, a sheet's,
 /// and what belongs to a sheet's.
 fn is_ours(t: &str) -> bool {
-    matches!(t, "wb_meta" | "wb_sheet" | "wb_column" | "wb_field" | "wb_view") || is_named(t, "s_")
+    matches!(t, "wb_meta" | "wb_sheet" | "wb_column" | "wb_field" | "wb_view" | "wb_style")
+        || is_named(t, "s_")
 }
 
 fn is_named(t: &str, with: &str) -> bool {
@@ -109,9 +110,10 @@ pub fn check(kv: &Arc<dyn Kv>) -> Result<(), Fault> {
                 is_ours(name) && is_plain(name, definition)
             }
             "index" => {
-                is_named(table, "s_")
-                    && *name == format!("{table}_place")
-                    && *definition == format!("CREATE INDEX {name} ON {table} (place, id)")
+                name == "wb_style_line" && definition == "CREATE INDEX wb_style_line ON wb_style (line)"
+                    || is_named(table, "s_")
+                        && *name == format!("{table}_place")
+                        && *definition == format!("CREATE INDEX {name} ON {table} (place, id)")
             }
             _ => false,
         };
