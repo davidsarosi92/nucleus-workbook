@@ -32,9 +32,10 @@ None yet. Later, the newest release.
 
 ## Scope
 
-There is no release yet, and the program opens no file, stores nothing and speaks
+There is no release yet, and the program itself opens no file, stores nothing and speaks
 to no network. In scope today: the C interface between the window and the core
-(`crates/ffi`), the rule that merges what devices send (`crates/share/src/merge.rs`; the window does not use it yet), what is built in ([THIRD_PARTY.md](THIRD_PARTY.md)), and this
+(`crates/ffi`), the rule that merges what devices send (`crates/share/src/merge.rs`), the hub's port and certificates (`crates/hub`) and a device's
+connection to it (`crates/share/src/reach.rs`), none of which the window uses yet, what is built in ([THIRD_PARTY.md](THIRD_PARTY.md)), and this
 repository's own workflows. What is opened, stored, sent or received is added
 here with the change that brings it.
 

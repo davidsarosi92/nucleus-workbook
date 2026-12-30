@@ -167,8 +167,12 @@ Two parts of it are live:
 | **A hub of its own**, a small service on an office machine or a rented server | everyday use | has to be installed |
 
 An embedded database's folder is open to one process only and serves nobody
-over a network. `Database::kv()` with `nucleus-server`'s `serve` should let the
-app serve it itself; step 0 tries this.
+over a network. The app serves it itself, by `Database::kv()` and `nucleus-server` (0.3), **behind a door of our own** (`crates/hub`): nucleus's
+`serve` never ends, takes who does not ask for TLS, and a new database has an administrator with a known name and password.
+
+- **The door** drops who does not begin with TLS, takes devices alone, by certificates the hub signed, and never an administrator. Closed, it leaves no port and no connection.
+- **A device is a role of its own**, in its user's role, so that a lost one is shut out alone.
+- **Silence is a lost connection:** a device gives up on a hub it has not heard for some seconds longer than its wait, as a closed lid or a pulled cable tells nobody.
 
 **Joining:** the owner gives an invitation link with the address, a code that
 works once, and the certificate's fingerprint. In an office 0.5.0's
@@ -476,7 +480,9 @@ In shared workbooks only. Alone, there is no login.
 
 ### Security besides
 
-- TLS only on a network; the invitation fixes the certificate's fingerprint.
+- TLS 1.3 only on a network; the invitation fixes the certificate's fingerprint. The hub's one certificate, made by itself, signs the devices'.
+- A device makes its private key itself and never sends it: joining (4.1) sends the public one with the code. (0.3's trial carries it in a file.)
+- The change log is written by the hub's own right, not by the user's, or a device could write into it (4.3).
 - Passwords and keys only in the system's keychain.
 - Changes of membership and roles are logged.
 - A backup every day by itself, at the hub and of workbooks not shared.
@@ -850,6 +856,10 @@ The trial's code is in `trial/` and is thrown away. What 0.2 made stays, in `cra
 **0.3 Hub trial**
 - `nucleus-server`'s `serve` over `Database::kv()` inside our process, with TLS (a module of its own, not in the embedded edition), certificates on both sides, a pinned fingerprint.
 - *Done when* two machines sync over a real network.
+- *So far* (2026-12-30): `crates/hub`, tried between macOS and Linux in a container, on networks of their own, 500 changes each and the Linux side cut off twice:
+  the same sheet on all three. 600 random runs over TLS with 7,276 broken connections lost nothing. A round over TLS takes 3–4 ms, unoptimised.
+  *Still to do:* two machines on a real network, with a lid closed and a Wi-Fi changed (`crates/hub/examples/machine.rs`).
+- *Found:* what the door has to do itself (§4); a waiting session outlives the door until nucleus #86 is out.
 
 **0.4 File trial**
 - A folder to one file and back: `BACKUP` packed, against the closed folder packed. Password: how the key is made, and whether the embedded edition can encrypt its folder.

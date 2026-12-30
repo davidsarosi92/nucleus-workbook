@@ -12,3 +12,16 @@ workspace = true
 
 [dependencies]
 workbook-book.workspace = true
+nucleus-client.workspace = true
+nucleus-crypto.workspace = true
+nucleus-embedded.workspace = true
+nucleus-kv.workspace = true
+nucleus-platform.workspace = true
+nucleus-server.workspace = true
+nucleus-sql.workspace = true
+nucleus-tls.workspace = true
+pem.workspace = true
+rcgen.workspace = true
+
+[dev-dependencies]
+workbook-share.workspace = true

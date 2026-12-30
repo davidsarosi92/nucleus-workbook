@@ -7,8 +7,8 @@ What is built. What is to be built is in `PLAN.md`.
 | | |
 |---|---|
 | `crates/book` | the engine beneath (`engine`), and the registry of commands (`Registry`, `Part`) |
-| `crates/share` | working together: so far the rule by which two people's changes of one row meet (`merge`) |
-| `crates/hub` | the place of the hub; nothing in it yet |
+| `crates/share` | working together: so far the rule by which two people's changes of one row meet (`merge`), and a device's way to its hub (`reach`) |
+| `crates/hub` | the hub's port (`Door`) and certificates (`Identity`); nothing in the program opens it yet |
 | `crates/ffi` | the C interface, and `library!`, which makes a program's library |
 | `crates/library` | this program's library: the parts above. `--no-default-features` leaves working together out |
 | `app` | the window, in Flutter. `hook/build.dart` builds the library and puts it into the app |
@@ -37,6 +37,24 @@ device's `nc_sync_refused`. Nothing in the window uses this yet.
 | `wait` | an own change goes while another session waits |
 
 At the end all have the same rows, and each change is in once and over the value its author saw, or noted, or refused.
+
+## The hub's door
+
+`Door::open(&db, &identity, address)` lets devices in to a database of this process; `close` ends it: the port, and every connection.
+
+- **`Identity`** is a certificate the hub makes for itself. It signs one for each device, whose name (CN) is the device's role at the hub.
+- Only a device's certificate opens the door: not a password, not an administrator's certificate. Without TLS nothing is answered.
+- **`share::reach::Way`** is what a device needs: where the hub is, the fingerprint of its certificate, and its own certificate and key.
+- `shut_out` takes one device away: its sessions end and it cannot log in.
+- A session that waits in `SYNC` when the door closes loses its connection at once, but its thread ends with the wait
+  ([nucleus #86](https://github.com/davidsarosi92/nucleus/issues/86)).
+
+| Test in `crates/hub/tests` | What it does |
+|---|---|
+| `door` | who is let in and who is not; closing; a lost device; silence |
+| `bad_network` | devices sync over TLS through connections that break after some bytes, and a hub closed now and then. `NET_RUNS=300 cargo test --release -p workbook-hub --test bad_network`; a failure names its `NET_SEED` |
+
+Two machines: `crates/hub/examples/machine.rs` says how.
 
 ## A program built on this one
 
