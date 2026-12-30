@@ -231,10 +231,10 @@ class WordsHu extends Words {
   String get renameSheet => 'Munkalap átnevezése';
 
   @override
-  String get moveLeft => 'Balra';
+  String get moveLeft => 'Mozgatás balra';
 
   @override
-  String get moveRight => 'Jobbra';
+  String get moveRight => 'Mozgatás jobbra';
 
   @override
   String get deleteSheet => 'Munkalap törlése';
@@ -379,4 +379,224 @@ class WordsHu extends Words {
   String errTooManyColumns(int limit) {
     return 'Egy munkalapon legfeljebb $limit oszlop lehet.';
   }
+
+  @override
+  String get sortUp => 'Rendezés növekvő sorrendbe';
+
+  @override
+  String get sortDown => 'Rendezés csökkenő sorrendbe';
+
+  @override
+  String get sortThenUp => 'Azon belül eszerint, növekvő';
+
+  @override
+  String get sortThenDown => 'Azon belül eszerint, csökkenő';
+
+  @override
+  String get sortNone => 'Rendezés megszüntetése';
+
+  @override
+  String get filter => 'Szűrés…';
+
+  @override
+  String filterOf(String name) {
+    return 'Szűrés: $name';
+  }
+
+  @override
+  String get clearFilter => 'Szűrő törlése';
+
+  @override
+  String get containing => 'Ezt tartalmazza';
+
+  @override
+  String get atLeast => 'Legalább';
+
+  @override
+  String get atMost => 'Legfeljebb';
+
+  @override
+  String get allValues => 'Mind';
+
+  @override
+  String get emptyCells => '(üres)';
+
+  @override
+  String firstValues(int n) {
+    return 'Csak az első $n érték látszik.';
+  }
+
+  @override
+  String someRows(int n, int all) {
+    return '$all sorból $n';
+  }
+
+  @override
+  String get showAllRows => 'Minden sor';
+
+  @override
+  String get hideColumn => 'Oszlop elrejtése';
+
+  @override
+  String showHidden(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n rejtett oszlop megjelenítése',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get insertColumn => 'Új oszlop elé…';
+
+  @override
+  String get kind => 'Mit tartalmaz…';
+
+  @override
+  String kindOf(String name) {
+    return 'Mit tartalmaz: $name';
+  }
+
+  @override
+  String get kindText => 'Szöveg';
+
+  @override
+  String get kindNumber => 'Szám';
+
+  @override
+  String get kindDate => 'Dátum';
+
+  @override
+  String get kindMoment => 'Dátum és idő';
+
+  @override
+  String get kindTruth => 'Igen vagy nem';
+
+  @override
+  String get kindChoice => 'Egy lista eleme';
+
+  @override
+  String get kindNothing => 'Az oszlop üres.';
+
+  @override
+  String kindFine(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'Mind megfelel, $n érték:',
+      one: 'Az egyetlen érték megfelel:',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String kindWrong(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other:
+          '$n érték nem felel meg. Előbb ezeket kell javítani, semmi sem változott.',
+      one: '1 érték nem felel meg. Előbb ezt kell javítani, semmi sem változott.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String rowHas(int row, String value) {
+    return '$row. sor: „$value”';
+  }
+
+  @override
+  String get goToFirst => 'Ugrás az elsőhöz';
+
+  @override
+  String get rules => 'Szabályok…';
+
+  @override
+  String rulesOf(String name) {
+    return 'Szabályok: $name';
+  }
+
+  @override
+  String get ruleRequired => 'Nem maradhat üresen';
+
+  @override
+  String get ruleChoices => 'Ezekből lehet választani, soronként egy';
+
+  @override
+  String get rulesFromNow => 'Arra érvényes, amit ezután írnak be.';
+
+  @override
+  String get find => 'Keresés';
+
+  @override
+  String get findNext => 'Következő';
+
+  @override
+  String get findBack => 'Előző';
+
+  @override
+  String get findExact => 'Pontosan így';
+
+  @override
+  String get findWhole => 'Teljes cella';
+
+  @override
+  String get notFound => 'Nincs találat.';
+
+  @override
+  String get replaceWith => 'Csere erre';
+
+  @override
+  String get replace => 'Csere';
+
+  @override
+  String get replaceAll => 'Mind cseréje';
+
+  @override
+  String replaced(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n cellában cserélve.',
+      zero: 'Nincs találat.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get closeSearch => 'Bezárás';
+
+  @override
+  String get views => 'Nézetek';
+
+  @override
+  String get saveView => 'Nézet mentése…';
+
+  @override
+  String get viewName => 'A nézet neve';
+
+  @override
+  String get deleteView => 'Nézet törlése';
+
+  @override
+  String get plainView => 'Minden, eredeti sorrendben';
+
+  @override
+  String get namesLikely => 'Az első sor oszlopneveknek látszik.';
+
+  @override
+  String get useAsNames => 'Legyenek ezek az oszlopnevek';
+
+  @override
+  String get leaveThem => 'Maradjon így';
+
+  @override
+  String errTooManyChoices(int limit) {
+    return 'Több mint $limit különböző érték van benne: ez listának túl sok.';
+  }
+
+  @override
+  String get errRule => 'A legkisebb nagyobb a legnagyobbnál.';
 }

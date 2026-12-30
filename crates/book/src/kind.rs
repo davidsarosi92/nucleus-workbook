@@ -213,12 +213,16 @@ impl Rules {
         if let Some(m) = &self.min
             && kind.order(&v, m).is_lt()
         {
-            return Err(Fault::new("too_small", format!("{v} is less than {m}")).with("limit", m.as_str()));
+            return Err(Fault::new("too_small", format!("{v} is less than {m}"))
+                .with("limit", m.as_str())
+                .with("kind", kind.name()));
         }
         if let Some(m) = &self.max
             && kind.order(&v, m).is_gt()
         {
-            return Err(Fault::new("too_large", format!("{v} is more than {m}")).with("limit", m.as_str()));
+            return Err(Fault::new("too_large", format!("{v} is more than {m}"))
+                .with("limit", m.as_str())
+                .with("kind", kind.name()));
         }
         if kind == Kind::Choice && !self.choices.contains(&v) {
             return Err(Fault::new("not_in_list", format!("`{v}` is not in the list")));

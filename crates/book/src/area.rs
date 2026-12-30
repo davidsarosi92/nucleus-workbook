@@ -14,6 +14,7 @@ use crate::Id;
 use crate::engine::Row;
 use crate::fault::Fault;
 use crate::kind::{Kind, Rules};
+use crate::look;
 use crate::place::Place;
 use crate::step::{Cell, Column, Kept, Step};
 use crate::typed::{self, Language};
@@ -79,7 +80,7 @@ impl Workbook {
         if cells.iter().flatten().all(Option::is_none) && top >= self.count(view)? {
             return Ok(vec![]);
         }
-        let (mut steps, columns) = self.columns_to(sheet, left, wide, cells, how)?;
+        let (mut steps, columns) = self.columns_to(view, left, wide, cells, how)?;
         let mut wrong = Wrong::default();
         let mut values: Vec<Vec<Result<Option<String>, ()>>> = Vec::with_capacity(cells.len());
         for (i, r) in cells.iter().enumerate() {
@@ -94,9 +95,9 @@ impl Workbook {
         if !how.lenient {
             wrong.none()?;
         }
-        let all = self.order(sheet)?;
-        let there: Vec<Id> = all.iter().skip(top).take(cells.len()).map(|r| r.1).collect();
-        let (count, last) = (all.len(), all.last().map(|r| r.0));
+        let there = self.ids(view, top, top + cells.len())?;
+        let count = self.count(view)?;
+        let last = self.order(sheet)?.last().map(|r| r.0);
         let new = (top + cells.len()).saturating_sub(count);
         if top > count + GAP {
             return Err(Fault::new("too_far", "too far below the last row".into()));
@@ -132,16 +133,18 @@ impl Workbook {
     /// not there yet.
     fn columns_to(
         &self,
-        sheet: Id,
+        view: u64,
         left: usize,
         n: usize,
         cells: &[Vec<Option<String>>],
         how: &Entry,
     ) -> Result<(Vec<Step>, Vec<Column>), Fault> {
-        let mut all: Vec<Column> = self.columns(sheet).cloned().collect();
+        let sheet = self.seen(view)?;
+        let mut names: Vec<String> = self.columns(sheet).map(|c| c.name.to_lowercase()).collect();
+        let mut all = self.columns_seen(view)?;
         let had = all.len();
         let new = (left + n).saturating_sub(had);
-        if new > 0 && (left > had + GAP || had + new > COLUMNS) {
+        if new > 0 && (left > had + GAP || names.len() + new > COLUMNS) {
             return Err(Fault::new("too_many_columns", format!("a sheet has at most {COLUMNS} columns"))
                 .with("limit", COLUMNS));
         }
@@ -154,8 +157,9 @@ impl Workbook {
             let kind = given.map_or(Kind::Text, |v| how.language.guess(v.filter(|v| !v.trim().is_empty())));
             let name = (i + 1..)
                 .map(|n| format!("{} {n}", how.column))
-                .find(|n| !all.iter().any(|c| c.name.to_lowercase() == n.to_lowercase()))
+                .find(|n| !names.contains(&n.to_lowercase()))
                 .expect("there is always another number");
+            names.push(name.to_lowercase());
             let id = Id::new();
             let c = Column {
                 id,
@@ -174,10 +178,13 @@ impl Workbook {
         Ok((steps, all.drain(left..left + n).collect()))
     }
 
-    /// Writes copied cells at `at`; where they went. In a larger area they are
+    /// Writes copied cells at `at`; where they went, and whether the first row
+    /// looks like names for the columns of a sheet that was empty. In a larger area they are
     /// repeated, if they fit into it a whole number of times.
-    pub fn paste(&mut self, view: u64, at: Area, text: &str, how: &Entry) -> Result<Area, Fault> {
+    pub fn paste(&mut self, view: u64, at: Area, text: &str, how: &Entry) -> Result<(Area, bool), Fault> {
         let block = typed::from_clipboard(text);
+        let sheet = self.seen(view)?;
+        let names = at.top == 0 && self.order(sheet)?.is_empty() && look::names_likely(&block, how.language);
         let (high, wide) = (block.len(), block[0].len());
         let times = |room: usize, one: usize| if room.is_multiple_of(one) { (room / one).max(1) } else { 1 };
         let down = times(at.bottom.saturating_sub(at.top), high);
@@ -187,7 +194,7 @@ impl Workbook {
             .collect();
         let steps = self.entered(view, at.top, at.left, &cells, how)?;
         self.done("paste", steps)?;
-        Ok(Area { bottom: at.top + high * down, right: at.left + wide * along, ..at })
+        Ok((Area { bottom: at.top + high * down, right: at.left + wide * along, ..at }, names))
     }
 
     /// Empties cells.
@@ -209,11 +216,9 @@ impl Workbook {
     /// The rows and columns of an area, as far as they are there.
     fn those(&mut self, view: u64, at: Area) -> Result<(Id, Vec<Id>, Vec<Column>), Fault> {
         let sheet = self.seen(view)?;
-        let columns =
-            self.columns(sheet).skip(at.left).take(at.right.saturating_sub(at.left)).cloned().collect();
-        let all = self.order(sheet)?;
-        let to = at.bottom.min(all.len());
-        Ok((sheet, all.get(at.top..to).unwrap_or_default().iter().map(|r| r.1).collect(), columns))
+        let columns = self.columns_seen(view)?.into_iter();
+        let columns = columns.skip(at.left).take(at.right.saturating_sub(at.left)).collect();
+        Ok((sheet, self.ids(view, at.top, at.bottom)?, columns))
     }
 
     /// The values of an area, by row and column.
@@ -304,11 +309,13 @@ impl Workbook {
     /// `n` empty rows before the `at`th.
     pub fn insert_rows(&mut self, view: u64, at: usize, n: usize) -> Result<(), Fault> {
         let sheet = self.seen(view)?;
-        let before = self.order(sheet)?.get(at).map(|r| r.1);
+        let before = self.ids(view, at, at + 1)?.pop();
         let (mut steps, places) = self.room(sheet, before, n)?;
         let rows = places.into_iter().map(|place| Kept { id: Id::new(), place, values: vec![] }).collect();
         steps.push(Step::Insert { sheet, fields: vec![], rows });
-        self.done("add_rows", steps)
+        self.done("add_rows", steps)?;
+        self.last_to(view, n, at);
+        Ok(())
     }
 
     /// Rows of a window as they are shown, and which of its cells are too long
@@ -321,8 +328,7 @@ impl Workbook {
         language: Language,
         limit: usize,
     ) -> Result<Vec<(Id, Row)>, Fault> {
-        let sheet = self.seen(view)?;
-        let kinds: Vec<Kind> = self.columns(sheet).map(|c| c.kind).collect();
+        let kinds: Vec<Kind> = self.columns_seen(view)?.iter().map(|c| c.kind).collect();
         let mut rows = self.rows(view, from, count)?;
         for (_, r) in &mut rows {
             for (v, k) in r.iter_mut().zip(&kinds) {

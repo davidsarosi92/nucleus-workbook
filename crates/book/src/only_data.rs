@@ -62,7 +62,7 @@ fn texts(s: &mut Session, sql: &str) -> Result<Vec<Vec<String>>, Fault> {
 /// Whether `t` is a name this program gives: to its own tables, a sheet's,
 /// and what belongs to a sheet's.
 fn is_ours(t: &str) -> bool {
-    matches!(t, "wb_meta" | "wb_sheet" | "wb_column" | "wb_field") || is_named(t, "s_")
+    matches!(t, "wb_meta" | "wb_sheet" | "wb_column" | "wb_field" | "wb_view") || is_named(t, "s_")
 }
 
 fn is_named(t: &str, with: &str) -> bool {

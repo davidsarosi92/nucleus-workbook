@@ -5,6 +5,8 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
@@ -12,9 +14,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../l10n/words.dart';
 import 'book.dart';
+import 'columns.dart';
 import 'core.dart';
 import 'dialogs.dart';
 import 'grid.dart';
+import 'search.dart';
 
 class SheetsPage extends StatefulWidget {
   const SheetsPage({super.key, required this.book});
@@ -35,6 +39,57 @@ class SheetsPageState extends State<SheetsPage> {
   SheetViewState? get sheet => _seen[_now]?.currentState;
 
   Words get words => Words.of(context);
+
+  final _search = GlobalKey<SearchBarRowState>();
+  bool _searching = false;
+
+  void _find() {
+    if (sheet?.grid.finish() == false) return;
+    setState(() => _searching = true);
+    _search.currentState?.focus();
+  }
+
+  void _found() {
+    setState(() => _searching = false);
+    sheet?.grid.focus();
+  }
+
+  Future<void> _saveView(SheetViewState s) async {
+    await askName(
+      context,
+      title: words.viewName,
+      had: '',
+      take: (name) => book.change({'what': 'save_view', 'sheet': _now, 'name': name, 'look': s.look}),
+    );
+  }
+
+  Widget _views(SheetViewState s) {
+    final saved = (s.widget.sheet['views'] as List).cast<Json>();
+    return MenuAnchor(
+      menuChildren: [
+        MenuItemButton(onPressed: () => s.setLook({}), child: Text(words.plainView)),
+        for (final v in saved)
+          MenuItemButton(onPressed: () => s.setLook(v['look'] as Json), child: Text(v['name'] as String)),
+        if (!book.readOnly) ...[
+          const Divider(height: 8),
+          MenuItemButton(onPressed: () => _saveView(s), child: Text(words.saveView)),
+          if (saved.isNotEmpty)
+            SubmenuButton(
+              menuChildren: [
+                for (final v in saved)
+                  MenuItemButton(
+                    onPressed: () => _try(() => book.change({'what': 'delete_view', 'view': v['id']})),
+                    child: Text(v['name'] as String),
+                  ),
+              ],
+              child: Text(words.deleteView),
+            ),
+        ],
+      ],
+      builder: (context, c, _) =>
+          TextButton(onPressed: () => c.isOpen ? c.close() : c.open(), child: Text(words.views)),
+    );
+  }
 
   void _try(void Function() what) {
     try {
@@ -109,80 +164,107 @@ class SheetsPageState extends State<SheetsPage> {
         if (mounted) setState(() {});
       });
     }
-    return Column(
-      children: [
-        Expanded(
-          child: IndexedStack(
-            index: shown.indexWhere((s) => s['id'] == _now),
-            sizing: StackFit.expand,
-            children: [
-              for (final s in shown)
-                ExcludeFocus(
-                  key: ValueKey(s['id']),
-                  excluding: s['id'] != _now,
-                  child: SheetView(key: _seen[s['id']], book: book, sheet: s),
-                ),
-            ],
-          ),
-        ),
-        Material(
-          color: colors.surfaceContainer,
-          child: SizedBox(
-            height: 34,
-            child: Row(
+    final find = SingleActivator(LogicalKeyboardKey.keyF, meta: Platform.isMacOS, control: !Platform.isMacOS);
+    return CallbackShortcuts(
+      bindings: {find: _find},
+      child: Column(
+        children: [
+          if (_searching) SearchBarRow(key: _search, sheet: () => sheet, readOnly: book.readOnly, close: _found),
+          Expanded(
+            child: IndexedStack(
+              index: shown.indexWhere((s) => s['id'] == _now),
+              sizing: StackFit.expand,
               children: [
-                Expanded(
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        for (final (i, s) in all.indexed)
-                          GestureDetector(
-                            onSecondaryTapUp: book.readOnly ? null : (d) => _menu(d.globalPosition, i),
-                            child: InkWell(
-                              onTap: () => _to(s['id'] as String),
-                              onDoubleTap: book.readOnly || s['id'] != _now ? null : () => _rename(s),
-                              child: Container(
-                                alignment: Alignment.center,
-                                height: 34,
-                                padding: const EdgeInsets.symmetric(horizontal: 16),
-                                decoration: s['id'] == _now
-                                    ? BoxDecoration(
-                                        color: colors.surface,
-                                        border: Border(top: BorderSide(color: colors.primary, width: 2)),
-                                      )
-                                    : null,
-                                child: Text(s['name'] as String),
-                              ),
-                            ),
-                          ),
-                        if (!book.readOnly)
-                          IconButton(
-                            onPressed: _add,
-                            icon: const Icon(Icons.add, size: 18),
-                            tooltip: words.addSheet,
-                            visualDensity: VisualDensity.compact,
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-                if (sheet case final s?)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Text(words.rowCount(s.rows), style: TextStyle(color: colors.onSurfaceVariant)),
+                for (final s in shown)
+                  ExcludeFocus(
+                    key: ValueKey(s['id']),
+                    excluding: s['id'] != _now,
+                    child: SheetView(key: _seen[s['id']], book: book, sheet: s),
                   ),
               ],
             ),
           ),
-        ),
-      ],
+          Material(
+            color: colors.surfaceContainer,
+            child: SizedBox(
+              height: 34,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          for (final (i, s) in all.indexed)
+                            GestureDetector(
+                              onSecondaryTapUp: book.readOnly ? null : (d) => _menu(d.globalPosition, i),
+                              child: InkWell(
+                                onTap: () => _to(s['id'] as String),
+                                onDoubleTap: book.readOnly || s['id'] != _now ? null : () => _rename(s),
+                                child: Container(
+                                  alignment: Alignment.center,
+                                  height: 34,
+                                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                                  decoration: s['id'] == _now
+                                      ? BoxDecoration(
+                                          color: colors.surface,
+                                          border: Border(top: BorderSide(color: colors.primary, width: 2)),
+                                        )
+                                      : null,
+                                  child: Text(s['name'] as String),
+                                ),
+                              ),
+                            ),
+                          if (!book.readOnly)
+                            IconButton(
+                              onPressed: _add,
+                              icon: const Icon(Icons.add, size: 18),
+                              tooltip: words.addSheet,
+                              visualDensity: VisualDensity.compact,
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: _searching ? _found : _find,
+                    icon: const Icon(Icons.search, size: 18),
+                    tooltip: words.find,
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  if (sheet case final s?) ...[
+                    _views(s),
+                    if (s.filtered)
+                      TextButton(
+                        onPressed: () => s.setLook({...s.look, 'filters': <Json>[]}),
+                        child: Text(words.showAllRows),
+                      ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: Text(
+                        s.filtered ? words.someRows(s.rows, s.all) : words.rowCount(s.rows),
+                        style: TextStyle(color: colors.onSurfaceVariant),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
 
 /// More cells than this are done beside the window.
 const _many = 3000;
+
+/// With more rows than this, all of a column is looked at beside the window.
+const _long = 50000;
+
+/// What a menu does.
+typedef _Act = FutureOr<void> Function();
 
 /// One sheet.
 class SheetView extends StatefulWidget {
@@ -200,14 +282,36 @@ class SheetViewState extends State<SheetView> implements GridSource {
   late final int _view;
   @override
   late int rows;
-  int _revision = 0, _frozen = 0;
+
+  /// Those of the sheet, seen or not.
+  late int all;
+  int _revision = 0;
+
+  /// How it is looked at: its order, its filters, what is hidden.
+  Json look = {};
+
+  /// Something pasted has a first row that looks like names.
+  bool _named = false;
   late List<GridColumn> _columns = _read();
 
   Book get book => widget.book;
   Words get words => Words.of(context);
   DataGridState get grid => _grid.currentState!;
   String get _id => widget.sheet['id'] as String;
-  List<Map<String, dynamic>> get columns => (widget.sheet['columns'] as List).cast();
+  List<Json> get _every => (widget.sheet['columns'] as List).cast();
+  List<Object?> get _hidden => look['hidden'] as List? ?? const [];
+
+  /// Those seen.
+  List<Json> get columns => _hidden.isEmpty
+      ? _every
+      : [
+          for (final c in _every)
+            if (!_hidden.contains(c['id'])) c,
+        ];
+  List<Json> get _sort => (look['sort'] as List? ?? const []).cast();
+  List<Json> get _filters => (look['filters'] as List? ?? const []).cast();
+  int get _frozen => look['frozen'] as int? ?? 0;
+  bool get filtered => _filters.isNotEmpty;
   Map<String, Object?> get _how => {'language': book.language, 'column': words.columnName};
 
   @override
@@ -215,7 +319,12 @@ class SheetViewState extends State<SheetView> implements GridSource {
     super.initState();
     final v = book.ask('view.open', {'sheet': _id}) as Map;
     _view = v['view'] as int;
-    rows = v['count'] as int;
+    rows = all = v['count'] as int;
+    look = v['look'] as Json;
+    if (look.isNotEmpty) {
+      rows = book.ask('view.look', {'view': _view, 'look': look, 'language': book.language}) as int;
+      _wide();
+    }
     book.addListener(_changed);
     // The keyboard is the grid's from the first.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -240,13 +349,28 @@ class SheetViewState extends State<SheetView> implements GridSource {
   static bool _same(List<GridColumn> a, List<GridColumn> b) {
     if (a.length != b.length) return false;
     for (var i = 0; i < a.length; i++) {
-      if ((a[i].id, a[i].name, a[i].right) != (b[i].id, b[i].name, b[i].right)) return false;
+      if (!a[i].same(b[i])) return false;
     }
     return true;
   }
 
   List<GridColumn> _read() => [
-    for (final c in columns) GridColumn(c['id'] as String, c['name'] as String, right: c['kind'] == 'number'),
+    for (final c in columns)
+      GridColumn(
+        c['id'] as String,
+        c['name'] as String,
+        right: c['kind'] == 'number',
+        choices: switch (c['kind']) {
+          'choice' => ((c['rules'] as Json)['choices'] as List? ?? const []).cast(),
+          'truth' => [showValue(book, 'truth', 'true'), showValue(book, 'truth', 'false')],
+          _ => const [],
+        },
+        down: switch (_sort.where((s) => s['column'] == c['id']).firstOrNull) {
+          null => null,
+          final s => s['down'] == true,
+        },
+        filtered: _filters.any((f) => f['column'] == c['id']),
+      ),
     for (var i = 0; i < math.max(4, 12 - columns.length); i++) const GridColumn(null, ''),
   ];
 
@@ -254,9 +378,88 @@ class SheetViewState extends State<SheetView> implements GridSource {
   void _changed() {
     if (book.working || !book.sheets.any((s) => s['id'] == _id)) return;
     setState(() {
-      rows = (book.ask('view.rows', {'view': _view, 'from': 0, 'count': 0}) as Map)['count'] as int;
+      final now = book.ask('view.rows', {'view': _view, 'from': 0, 'count': 0}) as Map;
+      rows = now['count'] as int;
+      all = now['all'] as int;
+      if (all == 0) _named = false;
       _revision++;
     });
+  }
+
+  void _wide() => _widths
+    ..clear()
+    ..addAll({
+      for (final MapEntry(:key, :value) in (look['widths'] as Json? ?? const {}).entries)
+        key: (value as num).toDouble(),
+    });
+
+  /// Looks at it another way.
+  Future<void> setLook(Json to) async {
+    if (!grid.finish()) return;
+    final heavy =
+        all > _long &&
+        ((to['sort'] as List? ?? const []).isNotEmpty || (to['filters'] as List? ?? const []).isNotEmpty);
+    final done = await _do('view.look', {'look': to, 'language': book.language}, heavy ? _many + 1 : 0);
+    if (done == null || !mounted) return;
+    String rows(Json l) => jsonEncode([l['sort'] ?? const [], l['filters'] ?? const []]);
+    if (rows(look) != rows(to)) grid.toTop();
+    setState(() {
+      look = to;
+      _wide();
+      _columns = _read();
+      _revision++;
+    });
+    grid.focus();
+  }
+
+  @override
+  void widened() => setLook({...look, 'widths': Map.of(_widths)});
+
+  /// Goes to the next cell with it; false: there is none.
+  Future<bool> search(Map<String, Object?> sought, {required bool back}) async {
+    final r = grid.range;
+    final request = {
+      'view': _view,
+      'sought': sought,
+      'row': r.top,
+      'column': r.left,
+      'back': back,
+      'language': book.language,
+    };
+    final at = (all > _long ? await book.askLater('view.search', request) : book.ask('view.search', request)) as List?;
+    if (at != null && mounted) grid.go(at[0] as int, at[1] as int);
+    return at != null;
+  }
+
+  /// Replaces it in the cell selected, or in all; in how many it did.
+  Future<int?> replace(Map<String, Object?> sought, String with_, {required bool all}) async =>
+      await _do('view.replace', {
+        'sought': sought,
+        'with': with_,
+        'at': all ? null : [grid.range.top, grid.range.left],
+        'language': book.language,
+      }, all ? rows * columns.length : 1) as int?;
+
+  Future<void> _kind(Json column) async {
+    final to = await askKind(context, book, _view, column);
+    if (!mounted) return;
+    final at = columns.indexWhere((c) => c['id'] == column['id']);
+    if (to is int) return grid.go(math.min(to, rows - 1), at);
+    if (to is! String) return;
+    // Its filters are of values it will not have.
+    if (_filters.any((f) => f['column'] == column['id'])) await _filter(column['id'] as String, const []);
+    await _do('view.set_kind', {'column': column['id'], 'kind': to, 'language': book.language}, rows);
+  }
+
+  Future<void> _filter(String id, List<Json> tests) => setLook({
+    ...look,
+    'filters': [..._filters.where((f) => f['column'] != id), ...tests],
+  });
+
+  Future<void> _names(int row) async {
+    setState(() => _named = false);
+    await _do('view.names', {'row': row, 'language': book.language}, all);
+    if (mounted) grid.focus();
   }
 
   @override
@@ -350,6 +553,7 @@ class SheetViewState extends State<SheetView> implements GridSource {
                     ? await book.actLater('view.paste', request)
                     : book.act('view.paste', request))
                 as Map;
+        if (to['names'] == true && mounted) setState(() => _named = true);
         return CellRange((to['top'] as int, to['left'] as int), ((to['bottom'] as int) - 1, (to['right'] as int) - 1));
       } on CoreError catch (e) {
         if (!mounted) return null;
@@ -408,23 +612,91 @@ class SheetViewState extends State<SheetView> implements GridSource {
     if (mounted) grid.focus();
   }
 
+  Future<void> _insert(Json before) => askName(
+    context,
+    title: words.newColumn,
+    had: '',
+    take: (name) =>
+        book.change({'what': 'add_column', 'sheet': _id, 'name': name, 'kind': 'text', 'before': before['id']}),
+  );
+
+  /// What can be done to a column, by the menu in its head.
+  List<(String, _Act)?> _ofColumn(int at, bool can) {
+    final c = columns[at], id = c['id'] as String;
+    final had = [
+      for (final f in _filters)
+        if (f['column'] == id) f,
+    ];
+    Future<void> sort(bool down, {bool then = false}) => setLook({
+      ...look,
+      'sort': [
+        if (then) ..._sort.where((s) => s['column'] != id),
+        {'column': id, 'down': down},
+      ],
+    });
+    Future<void> move(int? before) => _do('book.change', {
+      'change': {
+        'what': 'move_column',
+        'column': id,
+        'before': before != null && before < columns.length ? columns[before]['id'] : null,
+      },
+    }, 1);
+    return [
+      (words.sortUp, () => sort(false)),
+      (words.sortDown, () => sort(true)),
+      if (_sort.any((s) => s['column'] != id)) ...[
+        (words.sortThenUp, () => sort(false, then: true)),
+        (words.sortThenDown, () => sort(true, then: true)),
+      ],
+      if (_sort.isNotEmpty) (words.sortNone, () => setLook({...look, 'sort': <Json>[]})),
+      (
+        words.filter,
+        () async {
+          final to = await askFilter(context, book, _view, c, had);
+          if (to != null) await _filter(id, to);
+        },
+      ),
+      if (had.isNotEmpty) (words.clearFilter, () => _filter(id, const [])),
+      null,
+      if (can) ...[
+        (words.renameColumn, () => rename(at)),
+        (words.kind, () => _kind(c)),
+        (words.rules, () => askRules(context, book, c)),
+        null,
+        (words.insertColumn, () => _insert(c)),
+        if (at > 0) (words.moveLeft, () => move(at - 1)),
+        if (at < columns.length - 1) (words.moveRight, () => move(at + 2)),
+        (
+          words.deleteColumn,
+          () => _do('book.change', {
+            'change': {'what': 'delete_column', 'column': id},
+          }, 1),
+        ),
+        null,
+      ],
+      if (columns.length > 1)
+        (
+          words.hideColumn,
+          () => setLook({
+            ...look,
+            'hidden': [..._hidden, id],
+          }),
+        ),
+    ];
+  }
+
   @override
   Future<void> menu(Offset at, CellRange r, GridPart part) async {
     final can = !book.readOnly && !book.working;
     final there = r.top < rows;
     final count = math.min(r.bottom, rows - 1) - r.top + 1;
-    final what = await popup<VoidCallback>(context, at, [
+    final what = await popup<_Act>(context, at, [
       if (part == GridPart.column) ...[
-        if (can) (r.left < columns.length ? words.renameColumn : words.newColumn, () => rename(r.left)),
-        if (_frozen != r.left + 1) (words.freezeTo, () => setState(() => _frozen = r.left + 1)),
-        if (_frozen > 0) (words.unfreeze, () => setState(() => _frozen = 0)),
-        if (can && r.left < columns.length)
-          (
-            words.deleteColumn,
-            () => _do('book.change', {
-              'change': {'what': 'delete_column', 'column': columns[r.left]['id']},
-            }, 1),
-          ),
+        if (r.left < columns.length) ..._ofColumn(r.left, can) else if (can) (words.newColumn, () => rename(r.left)),
+        if (_every.where((c) => _hidden.contains(c['id'])).length case final n when n > 0)
+          (words.showHidden(n), () => setLook({...look, 'hidden': <String>[]})),
+        if (_frozen != r.left + 1) (words.freezeTo, () => setLook({...look, 'frozen': r.left + 1})),
+        if (_frozen > 0) (words.unfreeze, () => setLook({...look, 'frozen': 0})),
       ] else ...[
         if (can) (words.cut, () => copy(r, cut: true)),
         (words.copy, () => copy(r, cut: false)),
@@ -433,16 +705,38 @@ class SheetViewState extends State<SheetView> implements GridSource {
         if (can && there) ...[
           (words.insertAbove(count), () => _do('view.insert_rows', {'at': r.top, 'count': count}, count)),
           (words.insertBelow(count), () => _do('view.insert_rows', {'at': r.top + count, 'count': count}, count)),
+          if (count == 1) (words.useAsNames, () => _names(r.top)),
           (words.deleteRows(count), () => _do('view.delete_rows', {'from': r.top, 'to': r.top + count}, count)),
         ],
       ],
     ]);
-    what?.call();
+    // A question asked by it comes first.
+    await what?.call();
     if (mounted) grid.focus();
   }
 
   @override
-  Widget build(BuildContext context) => DataGrid(
+  Widget build(BuildContext context) => Column(
+    children: [
+      if (_named)
+        Material(
+          color: ColorScheme.of(context).secondaryContainer,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            child: Row(
+              children: [
+                Expanded(child: Text(words.namesLikely)),
+                TextButton(onPressed: () => setState(() => _named = false), child: Text(words.leaveThem)),
+                TextButton(onPressed: () => _names(0), child: Text(words.useAsNames)),
+              ],
+            ),
+          ),
+        ),
+      Expanded(child: _body()),
+    ],
+  );
+
+  Widget _body() => DataGrid(
     key: _grid,
     columns: _columns,
     source: this,

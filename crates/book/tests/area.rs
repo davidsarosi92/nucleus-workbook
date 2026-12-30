@@ -33,7 +33,7 @@ fn kinds(b: &Workbook, sheet: Id) -> Vec<(String, Kind)> {
 fn an_empty_sheet_grows_by_what_is_put_there() {
     let (mut b, sheet, v) = begin();
     let text = "csavar\t1 200,5\t2026. 12. 30.\nanya\t\t2027. 1. 2.\n";
-    assert_eq!(b.paste(v, at(0, 0, 1, 1), text, &how()).unwrap(), at(0, 0, 2, 3));
+    assert_eq!(b.paste(v, at(0, 0, 1, 1), text, &how()).unwrap(), (at(0, 0, 2, 3), false));
     let is = "csavar\t1200,5\t2026. 12. 30.\nanya\t\t2027. 01. 02.";
     assert_eq!(all(&mut b, v), is);
     let name = |n: usize| format!("Oszlop {n}");
@@ -77,9 +77,9 @@ fn what_does_not_fit_is_told_and_can_be_left_out() {
 #[test]
 fn a_block_is_repeated_in_a_larger_place() {
     let (mut b, _, v) = begin();
-    assert_eq!(b.paste(v, at(0, 0, 4, 2), "a\nb", &how()).unwrap(), at(0, 0, 4, 2));
+    assert_eq!(b.paste(v, at(0, 0, 4, 2), "a\nb", &how()).unwrap().0, at(0, 0, 4, 2));
     assert_eq!(all(&mut b, v), "a\ta\nb\tb\na\ta\nb\tb");
-    assert_eq!(b.paste(v, at(0, 0, 3, 1), "x\ny", &how()).unwrap(), at(0, 0, 2, 1), "3 is not twice 2");
+    assert_eq!(b.paste(v, at(0, 0, 3, 1), "x\ny", &how()).unwrap().0, at(0, 0, 2, 1), "3 is not twice 2");
     assert_eq!(all(&mut b, v), "x\ta\ny\tb\na\ta\nb\tb");
 }
 

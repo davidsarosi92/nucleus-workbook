@@ -459,6 +459,138 @@ void main() {
     });
   }
 
+  /// The menu of a column, by the arrow in its head.
+  Future<void> head(WidgetTester t, SheetViewState s, int column) async {
+    s.grid.focus();
+    final at = t.getTopLeft(find.byType(DataGrid));
+    await t.tapAt(at + Offset(s.grid.headRight(column) - 10, 12));
+    await settle(t);
+  }
+
+  const list = 'Termék\tMennyiség\tÁllapot\nzár\t3\túj\nábra\t10\tkész\ncsavar\t2\túj\ncukor\t\túj\nablak\t10\tkész';
+
+  Future<SheetViewState> listed(WidgetTester t, {String language = 'hu'}) async {
+    final s = await sheet(t, language: language);
+    await Clipboard.setData(const ClipboardData(text: list));
+    await press(t, LogicalKeyboardKey.keyV, command: true);
+    await until(t, () => s.rows == 6, 'the rows');
+    return s;
+  }
+
+  testWidgets('names are offered, and columns sorted, filtered and hidden', (t) async {
+    final s = await listed(t);
+    await see(t, 'Az első sor oszlopneveknek látszik.');
+    await picture(t, 'names');
+    await tap(t, 'Legyenek ezek az oszlopnevek');
+    await until(t, () => s.rows == 5, 'the names');
+    expect([for (final c in s.columns) c['name']], ['Termék', 'Mennyiség', 'Állapot']);
+    expect(s.columns[1]['kind'], 'number');
+    await head(t, s, 0);
+    await tap(t, 'Rendezés növekvő sorrendbe');
+    await settle(t);
+    expect(all(s), 'ablak\t10\tkész\nábra\t10\tkész\ncukor\t\túj\ncsavar\t2\túj\nzár\t3\túj');
+    await head(t, s, 2);
+    await tap(t, 'Szűrés…');
+    await see(t, 'Szűrés: Állapot');
+    await tap(t, 'kész');
+    await picture(t, 'filter');
+    await tap(t, 'Rendben');
+    await until(t, () => s.rows == 3, 'the filter');
+    await see(t, '5 sorból 3');
+    await head(t, s, 1);
+    await picture(t, 'column-menu');
+    await tap(t, 'Oszlop elrejtése');
+    await settle(t);
+    expect(all(s), 'cukor\túj\ncsavar\túj\nzár\túj');
+    // Kept as a view, and come back to.
+    await tap(t, 'Nézetek');
+    await tap(t, 'Nézet mentése…');
+    await see(t, 'A nézet neve');
+    await t.enterText(find.byType(TextField).last, 'Újak');
+    await tap(t, 'Rendben');
+    await settle(t);
+    await tap(t, 'Nézetek');
+    await tap(t, 'Minden, eredeti sorrendben');
+    await until(t, () => s.rows == 5, 'all rows');
+    expect(all(s).split('\n').first, 'zár\t3\túj');
+    await tap(t, 'Nézetek');
+    await tap(t, 'Újak');
+    await until(t, () => s.rows == 3, 'the view');
+    expect(s.columns.length, 2);
+    await tap(t, 'Minden sor');
+    await until(t, () => s.rows == 5, 'all rows again');
+  });
+
+  testWidgets('a column holds something else, or what is in the way is shown', (t) async {
+    final s = await listed(t);
+    await tap(t, 'Legyenek ezek az oszlopnevek');
+    await until(t, () => s.rows == 5, 'the names');
+    await head(t, s, 2);
+    await tap(t, 'Mit tartalmaz…');
+    await tap(t, 'Szám');
+    await see(t, '5 érték nem felel meg. Előbb ezeket kell javítani, semmi sem változott.');
+    await see(t, '1. sor: „új”');
+    await picture(t, 'kind-wrong');
+    expect(t.widget<FilledButton>(find.widgetWithText(FilledButton, 'Rendben')).onPressed, isNull);
+    await tap(t, 'Egy lista eleme');
+    await see(t, 'Mind megfelel, 5 érték:');
+    await picture(t, 'kind');
+    await tap(t, 'Rendben');
+    await until(t, () => s.columns[2]['kind'] == 'choice', 'the kind');
+    // Chosen from the list in the cell.
+    s.grid.go(0, 2);
+    await press(t, LogicalKeyboardKey.f2);
+    await picture(t, 'choice');
+    await tap(t, 'kész');
+    await settle(t);
+    expect(all(s).split('\n').first, 'zár\t3\tkész');
+    // A rule, with its limit told in the user's language.
+    await head(t, s, 1);
+    await tap(t, 'Szabályok…');
+    await see(t, 'Szabályok: Mennyiség');
+    await t.enterText(find.widgetWithText(TextField, 'Legalább'), '1,5');
+    await t.enterText(find.widgetWithText(TextField, 'Legfeljebb'), '1');
+    await tap(t, 'Rendben');
+    await see(t, 'A legkisebb nagyobb a legnagyobbnál.');
+    await t.tap(find.widgetWithText(TextField, 'Legfeljebb'));
+    await settle(t);
+    await t.enterText(find.widgetWithText(TextField, 'Legfeljebb'), '100');
+    await picture(t, 'rules');
+    await tap(t, 'Rendben');
+    await settle(t);
+    s.grid.go(0, 1);
+    await type(t, '1');
+    await see(t, 'Legalább 1,5.');
+    await press(t, LogicalKeyboardKey.escape);
+  });
+
+  testWidgets('something is found and replaced', (t) async {
+    final s = await listed(t, language: 'en');
+    s.grid.go(0, 0);
+    await press(t, LogicalKeyboardKey.keyF, command: true);
+    await t.enterText(find.widgetWithText(TextField, 'Find'), 'ABL');
+    await t.tap(find.byTooltip('Next'));
+    await settle(t);
+    expect(s.grid.range, CellRange((5, 0), (5, 0)));
+    await t.tap(find.widgetWithText(TextField, 'Find'));
+    await settle(t);
+    await t.enterText(find.widgetWithText(TextField, 'Find'), 'uj');
+    await t.enterText(find.widgetWithText(TextField, 'Replace with'), 'open');
+    await tap(t, 'Replace all');
+    await settle(t);
+    await picture(t, 'find');
+    await see(t, 'Replaced in 3 cells.');
+    await picture(t, 'find');
+    expect('open'.allMatches(all(s)).length, 3);
+    await t.tap(find.widgetWithText(TextField, 'Find'));
+    await settle(t);
+    await t.enterText(find.widgetWithText(TextField, 'Find'), 'nothing');
+    await t.tap(find.byTooltip('Next'));
+    await see(t, 'Not found.');
+    await press(t, LogicalKeyboardKey.escape);
+    expect(find.text('Not found.'), findsNothing);
+  });
+
   testWidgets(
     'a million rows scroll smoothly',
     (t) async {

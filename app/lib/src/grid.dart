@@ -13,6 +13,7 @@ import 'dart:collection';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -45,7 +46,7 @@ class CellRange {
 /// A column as the grid needs it.
 @immutable
 class GridColumn {
-  const GridColumn(this.id, this.name, {this.right = false});
+  const GridColumn(this.id, this.name, {this.right = false, this.choices = const [], this.down, this.filtered = false});
 
   /// Null: there is none here yet, and writing into it makes one.
   final String? id;
@@ -53,6 +54,19 @@ class GridColumn {
 
   /// Its values stand on the right.
   final bool right;
+
+  /// What can be chosen while a cell is changed.
+  final List<String> choices;
+
+  /// The rows are in its order, the greatest first or last; null: not in its.
+  final bool? down;
+
+  /// Not all rows are seen, by its values.
+  final bool filtered;
+
+  bool same(GridColumn o) =>
+      (id, name, right, down, filtered) == (o.id, o.name, o.right, o.down, o.filtered) &&
+      listEquals(choices, o.choices);
 }
 
 /// Rows read: each its id and its cells, null where empty.
@@ -89,6 +103,9 @@ abstract class GridSource {
   /// The menu of cells, of rows or of a column is wanted there.
   void menu(Offset at, CellRange range, GridPart part);
   void rename(int column);
+
+  /// The user has made a column wider or narrower.
+  void widened();
 }
 
 enum GridPart { cells, rows, column }
@@ -240,6 +257,16 @@ class DataGridState extends State<DataGrid> {
     _row = cell.$1 < _source.rows ? _source.read(cell.$1, 1)?.firstOrNull?.$1 : null;
   }
 
+  /// Where a column's head ends, from the left of the grid.
+  @visibleForTesting
+  double headRight(int column) => _grid!.rangeRect(CellRange((0, column), (0, column))).right;
+
+  /// The rows are others, or in another order: it begins at the top.
+  void toTop() {
+    _pick((0, _selected.$2));
+    if (_vertical.hasClients) _vertical.jumpTo(0);
+  }
+
   void select(CellRange r) => setState(() => _pick((r.top, r.left), to: (r.bottom, r.right)));
   void focus() => _focus.requestFocus();
 
@@ -304,7 +331,7 @@ class DataGridState extends State<DataGrid> {
 
   double _width(int i) => _widths[widget.columns[i].id ?? ''] ?? _first(widget.columns[i]);
   static double _first(GridColumn c) =>
-      c.id == null ? 96 : (math.max(c.name.length, c.right ? 9 : 14) * 8.0 + 24).clamp(72.0, 320.0);
+      c.id == null ? 96 : (math.max(c.name.length, c.right ? 9 : 14) * 8.0 + 38).clamp(72.0, 320.0);
 
   /// [extend]: the first cell stays, and all up to there is selected.
   void _move(int rows, int columns, {bool extend = false}) {
@@ -436,7 +463,8 @@ class DataGridState extends State<DataGrid> {
     if (await _source.fill(from, to) && mounted) select(to);
   }
 
-  void _tap(Offset at) {
+  void _tap(TapUpDetails d) {
+    final at = d.localPosition;
     if (!finish()) return;
     _focus.requestFocus();
     final grid = _grid!;
@@ -447,6 +475,7 @@ class DataGridState extends State<DataGrid> {
     if (grid.headAt(at) case final column?) {
       place = (-1, column);
       setState(() => _pick((0, shift ? _selected.$2 : column), to: (last, column)));
+      if (grid.onMenu(at)) return _source.menu(d.globalPosition, range, GridPart.column);
     } else if (grid.rowAt(at) case final row?) {
       place = (row, -1);
       setState(() => _pick((shift ? _selected.$1 : row, 0), to: (row, widget.columns.length - 1)));
@@ -566,6 +595,7 @@ class DataGridState extends State<DataGrid> {
   void _dragEnd({bool keep = true}) {
     _along?.cancel();
     _along = null;
+    if (_widening != null) _source.widened();
     final (from, to, drew) = (range, _drawn, _drawing);
     setState(() {
       _drawing = _selecting = _selectingRows = false;
@@ -598,7 +628,7 @@ class DataGridState extends State<DataGrid> {
               physics: const ClampingScrollPhysics(),
               axisDirection: AxisDirection.right,
               viewportBuilder: (context, horizontal) => GestureDetector(
-                onTapUp: (d) => _tap(d.localPosition),
+                onTapUp: _tap,
                 onSecondaryTapUp: _menu,
                 child: MouseRegion(
                   cursor: _cursor,
@@ -708,6 +738,8 @@ class DataGridState extends State<DataGrid> {
                       ),
                     ),
                   ),
+                  if (_wrong == null && widget.columns[column].choices.isNotEmpty)
+                    _choices(widget.columns[column].choices, at.width, colors),
                   if (_wrong case final w?)
                     Material(
                       color: colors.errorContainer,
@@ -726,6 +758,50 @@ class DataGridState extends State<DataGrid> {
       ),
     );
   }
+
+  /// What can be chosen: all of it, or what goes with what was typed.
+  Widget _choices(List<String> all, double width, ColorScheme colors) => ListenableBuilder(
+    listenable: _field,
+    builder: (context, _) {
+      final typed = _field.text.toLowerCase();
+      final some = _field.text == _had
+          ? all
+          : [
+              for (final c in all)
+                if (c.toLowerCase().contains(typed)) c,
+            ];
+      // What is chosen is still the text's: it does not end the typing.
+      return TextFieldTapRegion(
+        child: Material(
+          elevation: 4,
+          color: colors.surfaceContainerLow,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: 208, minWidth: width, maxWidth: math.max(width, 280)),
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: .start,
+                children: [
+                  for (final c in some.take(200))
+                    InkWell(
+                      onTap: () {
+                        _field.text = c;
+                        _next(1, 0);
+                      },
+                      child: Container(
+                        constraints: BoxConstraints(minWidth: width),
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        color: c == _field.text ? colors.primaryContainer : null,
+                        child: Text(c, style: const TextStyle(fontSize: 13)),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    },
+  );
 
   void _newLine() {
     final s = _field.selection;
@@ -803,6 +879,9 @@ class _RenderGrid extends RenderBox {
   final _rows = SplayTreeMap<int, _Row>();
   List<ui.Paragraph> _heads = [];
 
+  /// Beside each name: its order, that it is filtered, and what opens its menu.
+  List<ui.Paragraph> _signs = [];
+
   /// The rows held are of an earlier state: shown until there are others.
   bool _old = false;
 
@@ -838,10 +917,11 @@ class _RenderGrid extends RenderBox {
 
   void _clear() {
     _drop();
-    for (final h in _heads) {
+    for (final h in [..._heads, ..._signs]) {
       h.dispose();
     }
     _heads = [];
+    _signs = [];
   }
 
   void _drop() {
@@ -964,6 +1044,12 @@ class _RenderGrid extends RenderBox {
     return null;
   }
 
+  /// On what opens a column's menu, in its head.
+  bool onMenu(Offset p) {
+    final i = headAt(p);
+    return i != null && _w.columns[i].id != null && p.dx >= _left(i) + _w.widths[i] - 20;
+  }
+
   int? headAt(Offset p) => p.dy < headHeight ? _columnAt(p.dx) : null;
 
   int? rowAt(Offset p) => p.dx < gutter && p.dy >= headHeight ? _row(p.dy) : null;
@@ -995,6 +1081,23 @@ class _RenderGrid extends RenderBox {
           ..pushStyle(ui.TextStyle(color: color, fontFeatures: const [ui.FontFeature.tabularFigures()]))
           ..addText(s);
     return b.build()..layout(ui.ParagraphConstraints(width: math.max(0, width - 14)));
+  }
+
+  static double _signsWidth(GridColumn c) =>
+      c.id == null ? 0 : 14.0 * (1 + (c.down == null ? 0 : 1) + (c.filtered ? 1 : 0));
+
+  ui.Paragraph _sign(GridColumn c) {
+    ui.TextStyle style(Color color) =>
+        ui.TextStyle(color: color, fontSize: 14, fontFamily: Icons.sort.fontFamily, height: 1);
+    void add(ui.ParagraphBuilder b, IconData icon, Color color) => b
+      ..pushStyle(style(color))
+      ..addText(String.fromCharCode(icon.codePoint))
+      ..pop();
+    final b = ui.ParagraphBuilder(ui.ParagraphStyle(maxLines: 1, fontSize: 14));
+    if (c.down case final down?) add(b, down ? Icons.arrow_downward : Icons.arrow_upward, _w.colors.primary);
+    if (c.filtered) add(b, Icons.filter_alt, _w.colors.primary);
+    if (c.id != null) add(b, Icons.arrow_drop_down, _w.colors.outline);
+    return b.build()..layout(const ui.ParagraphConstraints(width: 60));
   }
 
   /// A cell of one line. A number that does not fit is not cut, as it would
@@ -1116,8 +1219,9 @@ class _RenderGrid extends RenderBox {
       if (_heads.length != _w.columns.length) {
         _heads = [
           for (final (i, col) in _w.columns.indexed)
-            _text(col.name, _w.widths[i], c.onSurface, right: col.right, strong: true),
+            _text(col.name, _w.widths[i] - _signsWidth(col), c.onSurface, right: col.right, strong: true),
         ];
+        _signs = [for (final col in _w.columns) _sign(col)];
       }
       for (var i = from; i < to; i++) {
         final x = _left(i);
@@ -1126,6 +1230,8 @@ class _RenderGrid extends RenderBox {
           canvas.drawRect(Rect.fromLTWH(x, 0, _w.widths[i], headHeight), headOf);
         }
         canvas.drawParagraph(_heads[i], Offset(x + 7, (headHeight - _heads[i].height) / 2));
+        final signs = Offset(x + _w.widths[i] - _signsWidth(_w.columns[i]) - 4, (headHeight - _signs[i].height) / 2);
+        canvas.drawParagraph(_signs[i], signs);
         canvas.drawLine(Offset(x + _w.widths[i], 0), Offset(x + _w.widths[i], headHeight), line);
       }
     }

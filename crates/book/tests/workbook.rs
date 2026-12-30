@@ -222,7 +222,7 @@ fn what_does_not_fit_is_told_cell_by_cell() {
     assert_eq!((e.code, &e.with["count"]), ("too_small", &json!(3)));
     assert_eq!(
         e.with["cells"][0],
-        json!({"row": rows[1], "column": price, "code": "too_small", "with": {"limit": "0"}})
+        json!({"row": rows[1], "column": price, "code": "too_small", "with": {"kind": "number", "limit": "0"}})
     );
     assert_eq!(all(&mut b, sheet)[0].1, [Some("1.5".to_string()), Some("x".into())], "nothing of it is done");
     let e = b.change(&Change::AddSheet { name: " LAP ".into(), before: None }).unwrap_err();
@@ -280,7 +280,7 @@ fn it_is_asked_in_json() {
         json!({"what": "set_cells", "sheet": sheet, "cells": [{"row": rows[1], "column": item, "value": "anya"}]}),
     );
     let seen = || ask(json!({"do": "view.rows", "book": book, "view": view["view"], "from": 0, "count": 50}));
-    assert_eq!(seen(), json!({"count": 2, "rows": [[rows[0], "csavar"], [rows[1], "anya"]]}));
+    assert_eq!(seen(), json!({"all": 2, "count": 2, "rows": [[rows[0], "csavar"], [rows[1], "anya"]]}));
     assert_eq!(ask(json!({"do": "book.describe", "book": book}))["undo"], "set_cells");
     assert_eq!(ask(json!({"do": "book.undo", "book": book})), true);
     assert_eq!(seen()["rows"][1], json!([rows[1], null]));

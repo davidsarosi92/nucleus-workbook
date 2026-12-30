@@ -13,6 +13,7 @@ use crate::Id;
 use crate::engine::Engine;
 use crate::fault::Fault;
 use crate::kind::{Kind, Rules};
+use crate::look::Look;
 use crate::place::Place;
 
 /// The format of the tables below. A higher one was made by a newer program.
@@ -33,11 +34,16 @@ const TABLES: [&str; 5] = [
 /// Changes a workbook of version `n` into one of `n + 1`, at `[n - 1]`.
 const MIGRATIONS: [&[&str]; VERSION as usize - 1] = [];
 
+/// Came after the first files were made, before any release: a workbook without
+/// it gets it.
+const VIEWS: &str = "CREATE TABLE IF NOT EXISTS wb_view (id uuid PRIMARY KEY, sheet uuid NOT NULL, \
+     name text NOT NULL, look text NOT NULL, deleted boolean NOT NULL)";
+
 /// Makes the tables, or brings those of an older program up to date.
 pub fn prepare(e: &mut Engine) -> Result<(), Fault> {
     let there = e.rows("SELECT name FROM nc_catalog.tables WHERE name = 'wb_meta'", &[])?;
     if there.is_empty() {
-        return e.together(|e| TABLES.iter().try_for_each(|sql| e.rows(sql, &[]).map(drop)));
+        return e.together(|e| TABLES.iter().chain([&VIEWS]).try_for_each(|sql| e.rows(sql, &[]).map(drop)));
     }
     let format = e.rows("SELECT value FROM wb_meta WHERE key = 'format'", &[])?;
     let is = format.first().and_then(|r| r[0].as_ref()?.parse::<u32>().ok()).filter(|v| *v > 0);
@@ -45,6 +51,7 @@ pub fn prepare(e: &mut Engine) -> Result<(), Fault> {
     if is > VERSION {
         return Err(Fault::new("newer", format!("made by a newer program (format {is})")));
     }
+    e.rows(VIEWS, &[])?;
     for n in is..VERSION {
         e.together(|e| {
             MIGRATIONS[n as usize - 1].iter().try_for_each(|sql| e.rows(sql, &[]).map(drop))?;
@@ -100,6 +107,17 @@ pub struct Column {
     pub rules: Rules,
 }
 
+/// A way of looking at a sheet, kept.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Saved {
+    /// Lasting; the sheet's own for how it was last looked at.
+    pub id: Id,
+    pub sheet: Id,
+    pub name: String,
+    pub look: Look,
+    pub deleted: bool,
+}
+
 /// A row as it is kept.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Kept {
@@ -130,6 +148,8 @@ pub enum Step {
     Sheet(Sheet),
     /// A column is described so.
     Column(Column),
+    /// A way of looking at a sheet is kept so.
+    View(Saved),
     /// Cells of one column.
     Cells { sheet: Id, field: String, kind: Kind, cells: Vec<Cell> },
     /// New rows.
@@ -145,7 +165,7 @@ pub enum Step {
 const FEW: usize = 200;
 
 /// Rows in one statement.
-const MANY: usize = 50_000;
+const MANY: usize = 200_000;
 
 /// Ids as the database reads a list.
 pub fn list(ids: impl IntoIterator<Item = Id>) -> String {
@@ -166,6 +186,17 @@ pub fn look(
         format!("SELECT t.id::text{what} FROM unnest($1::uuid[]) AS v(id) JOIN {table} AS t ON t.id = v.id")
     };
     let mut out = HashMap::with_capacity(ids.len());
+    if ids.len() > MANY {
+        // Each part would read all of the table.
+        let wanted: std::collections::HashSet<Id> = ids.iter().copied().collect();
+        for mut r in e.rows(&format!("SELECT t.id::text{what} FROM {table} AS t"), &[])? {
+            let id = r.remove(0).ok_or("a row without an id")?.parse::<Id>()?;
+            if wanted.contains(&id) {
+                out.insert(id, r);
+            }
+        }
+        return Ok(out);
+    }
     for part in ids.chunks(MANY) {
         for mut r in e.rows(&sql, &[&list(part.iter().copied())])? {
             let id = r.remove(0).ok_or("a row without an id")?.parse::<Id>()?;
@@ -233,6 +264,24 @@ pub fn columns(e: &mut Engine) -> Result<Vec<Column>, Fault> {
         .collect()
 }
 
+/// The ways of looking at sheets, those deleted too, by name.
+pub fn saved(e: &mut Engine) -> Result<Vec<Saved>, Fault> {
+    let sql = "SELECT id::text, sheet::text, name, look, deleted FROM wb_view ORDER BY lower(name), id";
+    e.rows(sql, &[])?
+        .into_iter()
+        .map(|r| {
+            let [id, sheet, name, look, deleted] = <[_; 5]>::try_from(r).expect("five");
+            Ok(Saved {
+                id: text(id)?.parse()?,
+                sheet: text(sheet)?.parse()?,
+                name: text(name)?,
+                look: serde_json::from_str(&text(look)?).map_err(|e| e.to_string())?,
+                deleted: text(deleted)? == "true",
+            })
+        })
+        .collect()
+}
+
 /// Every field of a sheet's table.
 fn fields(e: &mut Engine, sheet: Id) -> Result<Vec<(String, Kind)>, Fault> {
     let rows = e.rows(
@@ -295,6 +344,21 @@ impl Step {
                     ],
                 )?;
                 Ok(Some(Self::Column(old.unwrap_or(Column { deleted: true, ..c }))))
+            }
+            Self::View(v) => {
+                let old = saved(e)?.into_iter().find(|o| o.id == v.id);
+                e.rows(
+                    "INSERT INTO wb_view VALUES ($1::uuid, $2::uuid, $3, $4, $5::boolean) ON CONFLICT (id) DO UPDATE \
+                     SET name = excluded.name, look = excluded.look, deleted = excluded.deleted",
+                    &[
+                        &v.id.to_string(),
+                        &v.sheet.to_string(),
+                        &v.name,
+                        &json!(v.look).to_string(),
+                        &v.deleted.to_string(),
+                    ],
+                )?;
+                Ok(Some(Self::View(old.unwrap_or(Saved { deleted: true, ..v }))))
             }
             Self::Cells { sheet, field, kind, cells } => cells_go(e, sheet, field, kind, cells),
             Self::Insert { sheet, fields, rows } => {

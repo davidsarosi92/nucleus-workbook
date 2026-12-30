@@ -249,5 +249,146 @@
         "type": "int"
       }
     }
-  }
+  },
+  "sortUp": "Sort from the least",
+  "sortDown": "Sort from the greatest",
+  "sortThenUp": "Then by this, from the least",
+  "sortThenDown": "Then by this, from the greatest",
+  "sortNone": "No sorting",
+  "filter": "Filter…",
+  "filterOf": "Filter: {name}",
+  "@filterOf": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "clearFilter": "Clear the filter",
+  "containing": "Containing",
+  "atLeast": "At least",
+  "atMost": "At most",
+  "allValues": "All",
+  "emptyCells": "(empty)",
+  "firstValues": "Only the first {n} values are listed.",
+  "@firstValues": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "someRows": "{n} of {all} rows",
+  "@someRows": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "all": {
+        "type": "int"
+      }
+    }
+  },
+  "showAllRows": "Show all rows",
+  "hideColumn": "Hide the column",
+  "showHidden": "{n, plural, =1{Show the hidden column} other{Show {n} hidden columns}}",
+  "@showHidden": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "insertColumn": "Insert a column before…",
+  "kind": "What it holds…",
+  "kindOf": "What does “{name}” hold?",
+  "@kindOf": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "kindText": "Text",
+  "kindNumber": "Number",
+  "kindDate": "Date",
+  "kindMoment": "Date and time",
+  "kindTruth": "Yes or no",
+  "kindChoice": "One of a list",
+  "kindNothing": "The column is empty.",
+  "kindFine": "{n, plural, =1{The one value fits:} other{All {n} values fit:}}",
+  "@kindFine": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "kindWrong": "{n, plural, =1{1 value is in the way. Correct it first; nothing was changed.} other{{n} values are in the way. Correct them first; nothing was changed.}}",
+  "@kindWrong": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "rowHas": "Row {row}: “{value}”",
+  "@rowHas": {
+    "placeholders": {
+      "row": {
+        "type": "int"
+      },
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "goToFirst": "Go to the first",
+  "rules": "Rules…",
+  "rulesOf": "Rules for “{name}”",
+  "@rulesOf": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "ruleRequired": "It may not be empty",
+  "ruleChoices": "What can be chosen, one in each line",
+  "rulesFromNow": "They hold for what is written from now on.",
+  "find": "Find",
+  "findNext": "Next",
+  "findBack": "Previous",
+  "findExact": "Exactly so",
+  "findWhole": "Whole cell",
+  "notFound": "Not found.",
+  "replaceWith": "Replace with",
+  "replace": "Replace",
+  "replaceAll": "Replace all",
+  "replaced": "{n, plural, =0{Not found.} =1{Replaced in 1 cell.} other{Replaced in {n} cells.}}",
+  "@replaced": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "closeSearch": "Close",
+  "views": "Views",
+  "saveView": "Save this view…",
+  "viewName": "Name of the view",
+  "deleteView": "Delete a view",
+  "plainView": "Everything, as it is",
+  "namesLikely": "The first row looks like names of columns.",
+  "useAsNames": "Use as column names",
+  "leaveThem": "Leave it",
+  "errTooManyChoices": "There are more than {limit} different values: too many for a list.",
+  "@errTooManyChoices": {
+    "placeholders": {
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
+  "errRule": "The least is more than the greatest."
 }

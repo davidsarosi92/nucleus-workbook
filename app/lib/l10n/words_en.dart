@@ -384,4 +384,226 @@ class WordsEn extends Words {
   String errTooManyColumns(int limit) {
     return 'A sheet has at most $limit columns.';
   }
+
+  @override
+  String get sortUp => 'Sort from the least';
+
+  @override
+  String get sortDown => 'Sort from the greatest';
+
+  @override
+  String get sortThenUp => 'Then by this, from the least';
+
+  @override
+  String get sortThenDown => 'Then by this, from the greatest';
+
+  @override
+  String get sortNone => 'No sorting';
+
+  @override
+  String get filter => 'Filter…';
+
+  @override
+  String filterOf(String name) {
+    return 'Filter: $name';
+  }
+
+  @override
+  String get clearFilter => 'Clear the filter';
+
+  @override
+  String get containing => 'Containing';
+
+  @override
+  String get atLeast => 'At least';
+
+  @override
+  String get atMost => 'At most';
+
+  @override
+  String get allValues => 'All';
+
+  @override
+  String get emptyCells => '(empty)';
+
+  @override
+  String firstValues(int n) {
+    return 'Only the first $n values are listed.';
+  }
+
+  @override
+  String someRows(int n, int all) {
+    return '$n of $all rows';
+  }
+
+  @override
+  String get showAllRows => 'Show all rows';
+
+  @override
+  String get hideColumn => 'Hide the column';
+
+  @override
+  String showHidden(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'Show $n hidden columns',
+      one: 'Show the hidden column',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get insertColumn => 'Insert a column before…';
+
+  @override
+  String get kind => 'What it holds…';
+
+  @override
+  String kindOf(String name) {
+    return 'What does “$name” hold?';
+  }
+
+  @override
+  String get kindText => 'Text';
+
+  @override
+  String get kindNumber => 'Number';
+
+  @override
+  String get kindDate => 'Date';
+
+  @override
+  String get kindMoment => 'Date and time';
+
+  @override
+  String get kindTruth => 'Yes or no';
+
+  @override
+  String get kindChoice => 'One of a list';
+
+  @override
+  String get kindNothing => 'The column is empty.';
+
+  @override
+  String kindFine(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'All $n values fit:',
+      one: 'The one value fits:',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String kindWrong(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other:
+          '$n values are in the way. Correct them first; nothing was changed.',
+      one: '1 value is in the way. Correct it first; nothing was changed.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String rowHas(int row, String value) {
+    return 'Row $row: “$value”';
+  }
+
+  @override
+  String get goToFirst => 'Go to the first';
+
+  @override
+  String get rules => 'Rules…';
+
+  @override
+  String rulesOf(String name) {
+    return 'Rules for “$name”';
+  }
+
+  @override
+  String get ruleRequired => 'It may not be empty';
+
+  @override
+  String get ruleChoices => 'What can be chosen, one in each line';
+
+  @override
+  String get rulesFromNow => 'They hold for what is written from now on.';
+
+  @override
+  String get find => 'Find';
+
+  @override
+  String get findNext => 'Next';
+
+  @override
+  String get findBack => 'Previous';
+
+  @override
+  String get findExact => 'Exactly so';
+
+  @override
+  String get findWhole => 'Whole cell';
+
+  @override
+  String get notFound => 'Not found.';
+
+  @override
+  String get replaceWith => 'Replace with';
+
+  @override
+  String get replace => 'Replace';
+
+  @override
+  String get replaceAll => 'Replace all';
+
+  @override
+  String replaced(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'Replaced in $n cells.',
+      one: 'Replaced in 1 cell.',
+      zero: 'Not found.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get closeSearch => 'Close';
+
+  @override
+  String get views => 'Views';
+
+  @override
+  String get saveView => 'Save this view…';
+
+  @override
+  String get viewName => 'Name of the view';
+
+  @override
+  String get deleteView => 'Delete a view';
+
+  @override
+  String get plainView => 'Everything, as it is';
+
+  @override
+  String get namesLikely => 'The first row looks like names of columns.';
+
+  @override
+  String get useAsNames => 'Use as column names';
+
+  @override
+  String get leaveThem => 'Leave it';
+
+  @override
+  String errTooManyChoices(int limit) {
+    return 'There are more than $limit different values: too many for a list.';
+  }
+
+  @override
+  String get errRule => 'The least is more than the greatest.';
 }

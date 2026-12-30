@@ -14,8 +14,9 @@ use crate::Id;
 use crate::engine::{Engine, Row};
 use crate::fault::Fault;
 use crate::kind::{Kind, Rules};
+use crate::look::Look;
 use crate::place::Place;
-use crate::step::{self, Cell, Column, Kept, Sheet, Step};
+use crate::step::{self, Cell, Column, Kept, Saved, Sheet, Step};
 
 /// What a user can change. All of it is done, or nothing.
 #[allow(missing_docs)] // The names say it.
@@ -84,6 +85,15 @@ pub enum Change {
         sheet: Id,
         cells: Vec<Set>,
     },
+    /// Keeps a way of looking at a sheet; over one of the same name.
+    SaveView {
+        sheet: Id,
+        name: String,
+        look: Look,
+    },
+    DeleteView {
+        view: Id,
+    },
 }
 
 /// A cell and what is to be in it.
@@ -115,6 +125,8 @@ impl Change {
             Self::AddRows { .. } => "add_rows",
             Self::DeleteRows { .. } => "delete_rows",
             Self::SetCells { .. } => "set_cells",
+            Self::SaveView { .. } => "save_view",
+            Self::DeleteView { .. } => "delete_view",
         }
     }
 }
@@ -153,6 +165,57 @@ enum Moved {
     To(Id, HashMap<Id, Place>),
 }
 
+/// A window over a sheet.
+struct Window {
+    sheet: Id,
+    look: Look,
+    /// Its rows, if they are not all of the sheet's in the sheet's order.
+    /// Writing into a cell moves no row and hides none: that would take it
+    /// from under the user's hands.
+    rows: Option<Vec<Id>>,
+    /// Where those deleted since were, so that they come back there.
+    gone: HashMap<Id, usize>,
+}
+
+impl Window {
+    fn follow(&mut self, m: &Moved) {
+        let Some(rows) = &mut self.rows else { return };
+        match m {
+            Moved::In(_, new) => {
+                let (mut back, mut last) = (vec![], vec![]);
+                for (_, id) in new {
+                    match self.gone.remove(id) {
+                        Some(at) => back.push((at, *id)),
+                        None => last.push(*id),
+                    }
+                }
+                if !back.is_empty() {
+                    back.sort_unstable();
+                    let mut old = std::mem::take(rows).into_iter();
+                    for (at, id) in back {
+                        rows.extend(old.by_ref().take(at.saturating_sub(rows.len())));
+                        rows.push(id);
+                    }
+                    rows.extend(old);
+                }
+                rows.extend(last);
+            }
+            Moved::Out(_, out) => {
+                let mut at = 0;
+                rows.retain(|id| {
+                    let goes = out.contains(id);
+                    if goes {
+                        self.gone.insert(*id, at);
+                    }
+                    at += 1;
+                    !goes
+                });
+            }
+            Moved::To(..) => {}
+        }
+    }
+}
+
 /// The most cells wrong that are named.
 const NAMED: usize = 100;
 
@@ -165,8 +228,10 @@ pub struct Workbook {
     redo: Vec<Done>,
     /// Of the sheets looked at so far.
     orders: HashMap<Id, Order>,
-    /// The windows, and the sheet each is over.
-    views: HashMap<u64, Id>,
+    /// Ways of looking at sheets, kept; one with its sheet's own id is how
+    /// that was last looked at.
+    saved: Vec<Saved>,
+    views: HashMap<u64, Window>,
     next_view: u64,
 }
 
@@ -184,6 +249,7 @@ impl Workbook {
     fn over(mut engine: Engine) -> Result<Self, Fault> {
         step::prepare(&mut engine)?;
         let (sheets, columns) = (step::sheets(&mut engine)?, step::columns(&mut engine)?);
+        let saved = step::saved(&mut engine)?;
         Ok(Self {
             engine,
             sheets,
@@ -191,6 +257,7 @@ impl Workbook {
             undo: vec![],
             redo: vec![],
             orders: HashMap::new(),
+            saved,
             views: HashMap::new(),
             next_view: 1,
         })
@@ -199,6 +266,10 @@ impl Workbook {
     /// Its database.
     pub fn engine(&self) -> &Engine {
         &self.engine
+    }
+
+    pub(crate) fn engine_mut(&mut self) -> &mut Engine {
+        &mut self.engine
     }
 
     /// The sheets, in order.
@@ -229,9 +300,13 @@ impl Workbook {
                 .map(|c| json!({"id": c.id, "name": c.name, "kind": c.kind, "rules": c.rules}))
                 .collect()
         };
+        let views = |s: &Sheet| -> Vec<Value> {
+            let of = self.saved.iter().filter(|v| v.sheet == s.id && v.id != s.id && !v.deleted);
+            of.map(|v| json!({"id": v.id, "name": v.name, "look": v.look})).collect()
+        };
         json!({
             "sheets": self.sheets()
-                .map(|s| json!({"id": s.id, "name": s.name, "columns": columns(s)}))
+                .map(|s| json!({"id": s.id, "name": s.name, "columns": columns(s), "views": views(s)}))
                 .collect::<Vec<_>>(),
             "undo": self.undo.last().map(|d| d.what),
             "redo": self.redo.last().map(|d| d.what),
@@ -302,7 +377,7 @@ impl Workbook {
 
     /// Does all the steps or none; what undoes them.
     fn go(&mut self, steps: Vec<Step>) -> Result<Vec<Step>, Fault> {
-        let described = steps.iter().any(|s| matches!(s, Step::Sheet(_) | Step::Column(_)));
+        let described = steps.iter().any(|s| matches!(s, Step::Sheet(_) | Step::Column(_) | Step::View(_)));
         let moved: Vec<Moved> = steps
             .iter()
             .filter_map(|s| match s {
@@ -335,6 +410,7 @@ impl Workbook {
         if described {
             self.sheets = step::sheets(&mut self.engine)?;
             self.columns = step::columns(&mut self.engine)?;
+            self.saved = step::saved(&mut self.engine)?;
         }
         self.follow(moved);
         Ok(back)
@@ -474,6 +550,24 @@ impl Workbook {
                 self.sheet(*sheet)?;
                 (self.plan_cells(*sheet, cells)?, vec![])
             }
+            Change::SaveView { sheet, name, look } => {
+                self.sheet(*sheet)?;
+                let name = named(name, std::iter::empty())?;
+                let same = |v: &&Saved| {
+                    v.sheet == *sheet
+                        && v.id != *sheet
+                        && !v.deleted
+                        && v.name.to_lowercase() == name.to_lowercase()
+                };
+                let id = self.saved.iter().find(same).map_or_else(Id::new, |v| v.id);
+                let v = Saved { id, sheet: *sheet, name, look: look.clone(), deleted: false };
+                (vec![Step::View(v)], vec![id])
+            }
+            Change::DeleteView { view } => {
+                let v = self.saved.iter().find(|v| v.id == *view && v.id != v.sheet && !v.deleted);
+                let v = v.ok_or_else(|| Fault::new("no_saved_view", format!("no view {view}")))?;
+                (vec![Step::View(Saved { deleted: true, ..v.clone() })], vec![])
+            }
         })
     }
 
@@ -599,7 +693,7 @@ impl Workbook {
     pub fn view(&mut self, sheet: Id) -> Result<(u64, usize), Fault> {
         self.sheet(sheet)?;
         let (n, count) = (self.next_view, self.order(sheet)?.len());
-        self.views.insert(n, sheet);
+        self.views.insert(n, Window { sheet, look: Look::default(), rows: None, gone: HashMap::new() });
         self.next_view += 1;
         Ok((n, count))
     }
@@ -611,29 +705,98 @@ impl Workbook {
 
     /// The sheet a window is over.
     pub(crate) fn seen(&self, view: u64) -> Result<Id, Fault> {
-        self.views.get(&view).copied().ok_or_else(|| Fault::new("no_view", format!("no window {view}")))
+        self.window(view).map(|w| w.sheet)
+    }
+
+    fn window(&self, view: u64) -> Result<&Window, Fault> {
+        self.views.get(&view).ok_or_else(|| Fault::new("no_view", format!("no window {view}")))
+    }
+
+    /// How the sheet is looked at in a window.
+    pub fn how_seen(&self, view: u64) -> Result<&Look, Fault> {
+        self.window(view).map(|w| &w.look)
+    }
+
+    /// The columns seen in a window, in order.
+    pub fn columns_seen(&self, view: u64) -> Result<Vec<Column>, Fault> {
+        let w = self.window(view)?;
+        Ok(self.columns(w.sheet).filter(|c| !w.look.hidden.contains(&c.id)).cloned().collect())
+    }
+
+    pub(crate) fn set_look(&mut self, view: u64, look: Look, rows: Option<Vec<Id>>) {
+        if let Some(w) = self.views.get_mut(&view) {
+            (w.look, w.rows) = (look, rows);
+            w.gone.clear();
+        }
+    }
+
+    /// How a sheet was last looked at.
+    pub fn last_look(&self, sheet: Id) -> Look {
+        self.saved.iter().find(|v| v.id == sheet).map(|v| v.look.clone()).unwrap_or_default()
+    }
+
+    /// Keeps how a window's sheet is looked at for the next time. Undoing
+    /// passes over it.
+    pub fn keep_look(&mut self, view: u64) -> Result<(), Fault> {
+        let w = self.window(view)?;
+        let (sheet, look) = (w.sheet, w.look.clone());
+        if look != self.last_look(sheet) {
+            self.go(vec![Step::View(Saved { id: sheet, sheet, name: String::new(), look, deleted: false })])?;
+        }
+        Ok(())
+    }
+
+    /// The rows of a window from the `from`th to the `to`th, that not in it.
+    pub(crate) fn ids(&mut self, view: u64, from: usize, to: usize) -> Result<Vec<Id>, Fault> {
+        let w = self.window(view)?;
+        if let Some(rows) = &w.rows {
+            return Ok(rows.get(from..to.min(rows.len())).unwrap_or_default().to_vec());
+        }
+        let all = self.order(w.sheet)?;
+        Ok(all.get(from..to.min(all.len())).unwrap_or_default().iter().map(|r| r.1).collect())
+    }
+
+    /// The last `n` rows of a window are put to the `at`th place in it, if
+    /// it is not in the sheet's own order.
+    pub(crate) fn last_to(&mut self, view: u64, n: usize, at: usize) {
+        if let Some(rows) = self.views.get_mut(&view).and_then(|w| w.rows.as_mut())
+            && at + n <= rows.len()
+        {
+            rows[at..].rotate_right(n);
+        }
     }
 
     /// How many rows are in a window.
     pub fn count(&mut self, view: u64) -> Result<usize, Fault> {
+        let w = self.window(view)?;
+        match &w.rows {
+            Some(rows) => Ok(rows.len()),
+            None => Ok(self.order(w.sheet)?.len()),
+        }
+    }
+
+    /// How many rows its sheet has, seen or not.
+    pub fn count_all(&mut self, view: u64) -> Result<usize, Fault> {
         let sheet = self.seen(view)?;
         Ok(self.order(sheet)?.len())
     }
 
     /// Where in a window a row is, so that the selection stays on it.
     pub fn find(&mut self, view: u64, row: Id) -> Result<Option<usize>, Fault> {
-        let sheet = self.seen(view)?;
-        Ok(self.order(sheet)?.iter().position(|r| r.1 == row))
+        let w = self.window(view)?;
+        match &w.rows {
+            Some(rows) => Ok(rows.iter().position(|r| *r == row)),
+            None => Ok(self.order(w.sheet)?.iter().position(|r| r.1 == row)),
+        }
     }
 
     /// `count` rows of a window from the `from`th: each its id, and its
-    /// values in the order of [`Workbook::columns`].
+    /// values in the order of [`Workbook::columns_seen`].
     pub fn rows(&mut self, view: u64, from: usize, count: usize) -> Result<Vec<(Id, Row)>, Fault> {
         let sheet = self.seen(view)?;
-        let all = self.order(sheet)?;
-        let to = from.saturating_add(count).min(all.len());
-        let ids: Vec<Id> = all.get(from..to).unwrap_or_default().iter().map(|r| r.1).collect();
-        let what: String = self.columns(sheet).map(|c| format!(", t.{}::text", c.field)).collect();
+        let ids = self.ids(view, from, from.saturating_add(count))?;
+        let what: String =
+            self.columns_seen(view)?.iter().map(|c| format!(", t.{}::text", c.field)).collect();
         let mut all = step::look(&mut self.engine, &step::table(sheet), &what, &ids)?;
         Ok(ids.into_iter().filter_map(|id| Some((id, all.remove(&id)?))).collect())
     }
@@ -642,9 +805,10 @@ impl Workbook {
     fn follow(&mut self, moved: Vec<Moved>) {
         // A sheet that is gone is seen no more.
         let there: HashSet<Id> = self.sheets().map(|s| s.id).collect();
-        self.views.retain(|_, sheet| there.contains(sheet));
+        self.views.retain(|_, w| there.contains(&w.sheet));
         for m in moved {
             let (Moved::In(sheet, _) | Moved::Out(sheet, _) | Moved::To(sheet, _)) = &m;
+            self.views.values_mut().filter(|w| w.sheet == *sheet).for_each(|w| w.follow(&m));
             // One not looked at yet is read when it is.
             let Some(all) = self.orders.get_mut(sheet) else { continue };
             match m {

@@ -936,6 +936,14 @@ The trial's code is in `trial/` and is thrown away. What 0.2 made stays, in `cra
 **1.4 Columns, rules, order**
 - Adding, renaming, moving, hiding, changing type with a preview of what does not fit; input rules; sorting, filtering, finding and replacing; saved views.
 - *Done when* each change of type on real data either succeeds, or shows the cells in its way and changes nothing.
+- **Done** (2026-12-30): every kind into every other, with values of all sorts: it succeeds and nothing is lost, or the cells in the way are told and
+  nothing changes. On 1,000,000 rows sorting takes 2 s, filtering 0.7 s, a search in vain 1.3 s, a change of kind 7 s.
+- *Decided:* sorting and filtering belong to how a sheet is looked at, not to its rows: the sheet's own order is always there to go back to. How a sheet
+  was last looked at is kept in the file, and so are views by name.
+- *Decided:* a cell written while sorted or filtered stays where it is until it is sorted again; new rows stand where they were asked for. A paste into a
+  filtered sheet writes only the rows seen.
+- *Decided:* texts are ordered by our own small alphabet (`alphabet.rs`) in the window's language, not by a library: two-sign letters, accents last.
+- *Decided:* after a paste into an empty sheet the first row is offered as names, and never taken without asking.
 
 **1.5 Looks and locks**
 - Properties by level (§8), inheritance, "clear formatting", borders, number formats; the *Locked* switch.

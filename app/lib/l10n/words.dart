@@ -672,6 +672,354 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'A sheet has at most {limit} columns.'**
   String errTooManyColumns(int limit);
+
+  /// No description provided for @sortUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort from the least'**
+  String get sortUp;
+
+  /// No description provided for @sortDown.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort from the greatest'**
+  String get sortDown;
+
+  /// No description provided for @sortThenUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Then by this, from the least'**
+  String get sortThenUp;
+
+  /// No description provided for @sortThenDown.
+  ///
+  /// In en, this message translates to:
+  /// **'Then by this, from the greatest'**
+  String get sortThenDown;
+
+  /// No description provided for @sortNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No sorting'**
+  String get sortNone;
+
+  /// No description provided for @filter.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter…'**
+  String get filter;
+
+  /// No description provided for @filterOf.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter: {name}'**
+  String filterOf(String name);
+
+  /// No description provided for @clearFilter.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear the filter'**
+  String get clearFilter;
+
+  /// No description provided for @containing.
+  ///
+  /// In en, this message translates to:
+  /// **'Containing'**
+  String get containing;
+
+  /// No description provided for @atLeast.
+  ///
+  /// In en, this message translates to:
+  /// **'At least'**
+  String get atLeast;
+
+  /// No description provided for @atMost.
+  ///
+  /// In en, this message translates to:
+  /// **'At most'**
+  String get atMost;
+
+  /// No description provided for @allValues.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get allValues;
+
+  /// No description provided for @emptyCells.
+  ///
+  /// In en, this message translates to:
+  /// **'(empty)'**
+  String get emptyCells;
+
+  /// No description provided for @firstValues.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the first {n} values are listed.'**
+  String firstValues(int n);
+
+  /// No description provided for @someRows.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} of {all} rows'**
+  String someRows(int n, int all);
+
+  /// No description provided for @showAllRows.
+  ///
+  /// In en, this message translates to:
+  /// **'Show all rows'**
+  String get showAllRows;
+
+  /// No description provided for @hideColumn.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide the column'**
+  String get hideColumn;
+
+  /// No description provided for @showHidden.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{Show the hidden column} other{Show {n} hidden columns}}'**
+  String showHidden(int n);
+
+  /// No description provided for @insertColumn.
+  ///
+  /// In en, this message translates to:
+  /// **'Insert a column before…'**
+  String get insertColumn;
+
+  /// No description provided for @kind.
+  ///
+  /// In en, this message translates to:
+  /// **'What it holds…'**
+  String get kind;
+
+  /// No description provided for @kindOf.
+  ///
+  /// In en, this message translates to:
+  /// **'What does “{name}” hold?'**
+  String kindOf(String name);
+
+  /// No description provided for @kindText.
+  ///
+  /// In en, this message translates to:
+  /// **'Text'**
+  String get kindText;
+
+  /// No description provided for @kindNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Number'**
+  String get kindNumber;
+
+  /// No description provided for @kindDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Date'**
+  String get kindDate;
+
+  /// No description provided for @kindMoment.
+  ///
+  /// In en, this message translates to:
+  /// **'Date and time'**
+  String get kindMoment;
+
+  /// No description provided for @kindTruth.
+  ///
+  /// In en, this message translates to:
+  /// **'Yes or no'**
+  String get kindTruth;
+
+  /// No description provided for @kindChoice.
+  ///
+  /// In en, this message translates to:
+  /// **'One of a list'**
+  String get kindChoice;
+
+  /// No description provided for @kindNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'The column is empty.'**
+  String get kindNothing;
+
+  /// No description provided for @kindFine.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{The one value fits:} other{All {n} values fit:}}'**
+  String kindFine(int n);
+
+  /// No description provided for @kindWrong.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 value is in the way. Correct it first; nothing was changed.} other{{n} values are in the way. Correct them first; nothing was changed.}}'**
+  String kindWrong(int n);
+
+  /// No description provided for @rowHas.
+  ///
+  /// In en, this message translates to:
+  /// **'Row {row}: “{value}”'**
+  String rowHas(int row, String value);
+
+  /// No description provided for @goToFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to the first'**
+  String get goToFirst;
+
+  /// No description provided for @rules.
+  ///
+  /// In en, this message translates to:
+  /// **'Rules…'**
+  String get rules;
+
+  /// No description provided for @rulesOf.
+  ///
+  /// In en, this message translates to:
+  /// **'Rules for “{name}”'**
+  String rulesOf(String name);
+
+  /// No description provided for @ruleRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'It may not be empty'**
+  String get ruleRequired;
+
+  /// No description provided for @ruleChoices.
+  ///
+  /// In en, this message translates to:
+  /// **'What can be chosen, one in each line'**
+  String get ruleChoices;
+
+  /// No description provided for @rulesFromNow.
+  ///
+  /// In en, this message translates to:
+  /// **'They hold for what is written from now on.'**
+  String get rulesFromNow;
+
+  /// No description provided for @find.
+  ///
+  /// In en, this message translates to:
+  /// **'Find'**
+  String get find;
+
+  /// No description provided for @findNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next'**
+  String get findNext;
+
+  /// No description provided for @findBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous'**
+  String get findBack;
+
+  /// No description provided for @findExact.
+  ///
+  /// In en, this message translates to:
+  /// **'Exactly so'**
+  String get findExact;
+
+  /// No description provided for @findWhole.
+  ///
+  /// In en, this message translates to:
+  /// **'Whole cell'**
+  String get findWhole;
+
+  /// No description provided for @notFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Not found.'**
+  String get notFound;
+
+  /// No description provided for @replaceWith.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace with'**
+  String get replaceWith;
+
+  /// No description provided for @replace.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace'**
+  String get replace;
+
+  /// No description provided for @replaceAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace all'**
+  String get replaceAll;
+
+  /// No description provided for @replaced.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =0{Not found.} =1{Replaced in 1 cell.} other{Replaced in {n} cells.}}'**
+  String replaced(int n);
+
+  /// No description provided for @closeSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get closeSearch;
+
+  /// No description provided for @views.
+  ///
+  /// In en, this message translates to:
+  /// **'Views'**
+  String get views;
+
+  /// No description provided for @saveView.
+  ///
+  /// In en, this message translates to:
+  /// **'Save this view…'**
+  String get saveView;
+
+  /// No description provided for @viewName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name of the view'**
+  String get viewName;
+
+  /// No description provided for @deleteView.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete a view'**
+  String get deleteView;
+
+  /// No description provided for @plainView.
+  ///
+  /// In en, this message translates to:
+  /// **'Everything, as it is'**
+  String get plainView;
+
+  /// No description provided for @namesLikely.
+  ///
+  /// In en, this message translates to:
+  /// **'The first row looks like names of columns.'**
+  String get namesLikely;
+
+  /// No description provided for @useAsNames.
+  ///
+  /// In en, this message translates to:
+  /// **'Use as column names'**
+  String get useAsNames;
+
+  /// No description provided for @leaveThem.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave it'**
+  String get leaveThem;
+
+  /// No description provided for @errTooManyChoices.
+  ///
+  /// In en, this message translates to:
+  /// **'There are more than {limit} different values: too many for a list.'**
+  String errTooManyChoices(int limit);
+
+  /// No description provided for @errRule.
+  ///
+  /// In en, this message translates to:
+  /// **'The least is more than the greatest.'**
+  String get errRule;
 }
 
 class _WordsDelegate extends LocalizationsDelegate<Words> {

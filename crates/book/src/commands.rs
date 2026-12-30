@@ -13,6 +13,7 @@ use serde_json::{Value, json};
 
 use crate::desk::{Desk, Paper, data_folder};
 use crate::fault::Fault;
+use crate::kind::Kind;
 use crate::registry::{Registry, Taken};
 use crate::typed::Language;
 use crate::workbook::{Change, Workbook};
@@ -124,12 +125,47 @@ pub fn register(r: &mut Registry) -> Result<(), Taken> {
     })?;
     r.command("desk.recent", |_| Ok(json!(desk()?.recent())))?;
 
+    r.command("value.read", |q| {
+        let (l, kind, text): (Language, Kind, String) =
+            (arg(q, "language")?, arg(q, "kind")?, arg(q, "text")?);
+        Ok(json!(l.read(kind, &text)?))
+    })?;
+    r.command("value.show", |q| {
+        let (l, kind, value): (Language, Kind, String) =
+            (arg(q, "language")?, arg(q, "kind")?, arg(q, "value")?);
+        Ok(json!(l.show(kind, &value)))
+    })?;
+    // One that is read only can be looked at in any way, but that is not kept.
+    let o = Arc::clone(&open);
+    r.command("view.look", move |q| {
+        let paper = o.get(q)?;
+        let keep = paper.writable().is_ok();
+        paper.with(|b| {
+            let view = arg(q, "view")?;
+            let count = b.look(view, arg(q, "look")?, arg(q, "language")?)?;
+            if keep {
+                b.keep_look(view)?;
+            }
+            Ok(json!(count))
+        })
+    })?;
+
     // Each of an open workbook; those that change it are for one that is not read only.
     let mut on = |name: &'static str, f: fn(&mut Workbook, &Value) -> Result<Value, Fault>| {
         let o = Arc::clone(&open);
         r.command(name, move |q| {
             let paper = o.get(q)?;
-            let changes = ["enter", "paste", "fill", "empty", "delete_rows", "insert_rows"];
+            let changes = [
+                "enter",
+                "paste",
+                "fill",
+                "empty",
+                "delete_rows",
+                "insert_rows",
+                "replace",
+                "set_kind",
+                "names",
+            ];
             if name.starts_with("book.") || changes.iter().any(|c| name.strip_prefix("view.") == Some(c)) {
                 paper.writable()?;
             }
@@ -140,8 +176,9 @@ pub fn register(r: &mut Registry) -> Result<(), Taken> {
     on("book.undo", |b, _| Ok(json!(b.undo()?)))?;
     on("book.redo", |b, _| Ok(json!(b.redo()?)))?;
     on("view.open", |b, q| {
-        let (view, count) = b.view(arg(q, "sheet")?)?;
-        Ok(json!({"view": view, "count": count}))
+        let sheet = arg(q, "sheet")?;
+        let (view, count) = b.view(sheet)?;
+        Ok(json!({"view": view, "count": count, "look": b.last_look(sheet)}))
     })?;
     on("view.close", |b, q| {
         b.close_view(arg(q, "view")?);
@@ -155,7 +192,10 @@ pub fn register(r: &mut Registry) -> Result<(), Taken> {
     })?;
     on("view.paste", |b, q| {
         let text: String = arg(q, "text")?;
-        Ok(json!(b.paste(arg(q, "view")?, arg(q, "at")?, &text, &arg(q, "how")?)?))
+        let (to, names) = b.paste(arg(q, "view")?, arg(q, "at")?, &text, &arg(q, "how")?)?;
+        let mut to = json!(to);
+        to["names"] = names.into();
+        Ok(to)
     })?;
     on("view.fill", |b, q| {
         b.fill(arg(q, "view")?, arg(q, "from")?, arg(q, "to")?, &arg(q, "how")?).map(|()| Value::Null)
@@ -166,6 +206,34 @@ pub fn register(r: &mut Registry) -> Result<(), Taken> {
     })?;
     on("view.insert_rows", |b, q| {
         b.insert_rows(arg(q, "view")?, arg(q, "at")?, arg(q, "count")?).map(|()| Value::Null)
+    })?;
+    on("view.different", |b, q| {
+        let limit: Option<usize> = arg(q, "limit")?;
+        b.different(arg(q, "view")?, arg(q, "column")?, arg(q, "language")?, limit.unwrap_or(usize::MAX))
+    })?;
+    on("view.search", |b, q| {
+        let from = (arg(q, "row")?, arg(q, "column")?);
+        Ok(json!(b.search(
+            arg(q, "view")?,
+            &arg(q, "sought")?,
+            from,
+            q["back"] == true,
+            arg(q, "language")?
+        )?))
+    })?;
+    on("view.replace", |b, q| {
+        let (with, at): (String, _) = (arg(q, "with")?, arg(q, "at")?);
+        Ok(json!(b.replace(arg(q, "view")?, &arg(q, "sought")?, &with, at, arg(q, "language")?)?))
+    })?;
+    on("view.preview_kind", |b, q| {
+        b.preview_kind(arg(q, "view")?, arg(q, "column")?, arg(q, "kind")?, arg(q, "language")?)
+    })?;
+    on("view.set_kind", |b, q| {
+        b.set_kind(arg(q, "view")?, arg(q, "column")?, arg(q, "kind")?, arg(q, "language")?)
+            .map(|()| Value::Null)
+    })?;
+    on("view.names", |b, q| {
+        b.names_from(arg(q, "view")?, arg(q, "row")?, arg(q, "language")?).map(|()| Value::Null)
     })?;
     on("view.copy", |b, q| Ok(json!(b.copy(arg(q, "view")?, arg(q, "at")?, arg(q, "language")?)?)))?;
     on("view.rows", |b, q| {
@@ -184,6 +252,6 @@ pub fn register(r: &mut Registry) -> Result<(), Taken> {
                 std::iter::once(json!(id)).chain(values.into_iter().map(|v| json!(v))).collect()
             })
             .collect();
-        Ok(json!({"count": b.count(view)?, "rows": rows}))
+        Ok(json!({"count": b.count(view)?, "all": b.count_all(view)?, "rows": rows}))
     })
 }

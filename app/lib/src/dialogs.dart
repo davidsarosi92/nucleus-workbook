@@ -30,16 +30,22 @@ String toldBy(Words words, String code, Map<String, dynamic> values, String mess
   'not_a_moment' => words.errNotAMoment,
   'not_a_truth' => words.errNotATruth,
   'required' => words.errRequired,
-  'too_small' => words.errTooSmall('${values['limit']}'),
-  'too_large' => words.errTooLarge('${values['limit']}'),
+  'too_small' => words.errTooSmall(limit(words, values)),
+  'too_large' => words.errTooLarge(limit(words, values)),
   'not_in_list' => words.errNotInList,
   'no_name' => words.errNoName,
   'long_name' => words.errLongName(values['limit'] as int),
   'name_taken' => words.errNameTaken('${values['name']}'),
   'too_far' => words.errTooFar,
   'too_many_columns' => words.errTooManyColumns(values['limit'] as int),
+  'too_many_choices' => words.errTooManyChoices(values['limit'] as int),
+  'rule_does_not_fit' => words.errRule,
   _ => words.errOther(message),
 };
+
+/// A limit in the user's language.
+String limit(Words words, Map<String, dynamic> v) =>
+    Core.ask('value.show', {'language': words.localeName, 'kind': v['kind'], 'value': v['limit']}) as String;
 
 Future<void> tell(BuildContext context, CoreError e) => showDialog<void>(
   context: context,
@@ -212,13 +218,20 @@ class _NameState extends State<_Name> {
   );
 }
 
-/// A menu at a place on the screen; what was chosen.
-Future<T?> popup<T>(BuildContext context, Offset at, List<(String, T)> items) {
+/// A menu at a place on the screen, with a line where null stands; what was
+/// chosen.
+Future<T?> popup<T>(BuildContext context, Offset at, List<(String, T)?> items) {
   final all = Overlay.of(context).context.findRenderObject()! as RenderBox;
   final here = all.globalToLocal(at);
   return showMenu<T>(
     context: context,
     position: RelativeRect.fromRect(here & Size.zero, Offset.zero & all.size),
-    items: [for (final (label, value) in items) PopupMenuItem<T>(height: 36, value: value, child: Text(label))],
+    items: [
+      for (final i in items)
+        if (i case (final label, final value))
+          PopupMenuItem<T>(height: 32, value: value, child: Text(label))
+        else
+          const PopupMenuDivider(height: 8),
+    ],
   );
 }

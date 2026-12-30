@@ -45,6 +45,17 @@ in `with`, what the window needs besides to say it in the user's language.
 | `view.empty`, `view.copy` of an area `at` | nothing; the text for the clipboard |
 | `view.insert_rows` `at` a row, `count`; `view.delete_rows` `from`, `to` | |
 
+| `view.look` of a `look` | how many rows are seen; kept in the file as how the sheet was last looked at |
+| `view.different` of a `column` | its different `values`, each with its `count`, and whether that is `all` within the `limit` |
+| `view.search` for `sought` from a `row`, `column`, `back` or on | the next cell's row and column, round the end; or null |
+| `view.replace` of `sought` by `with`, `at` one cell or in all | in how many cells |
+| `view.preview_kind`, `view.set_kind` of a `column` to a `kind` | how many values, and the first `some` as they were and would be; or the error with the cells in the way |
+| `view.names` from a `row` | the row is gone, and is the columns' names |
+| `value.read` of a `text`, `value.show` of a `value`, by `kind` and `language` | the one in the form of the other |
+
+A `look` has, each of them if wanted, `sort` (`column`, `down`), `filters` (`column` and what its cells have to be, `is`: `one_of`, `containing`, `not_containing`,
+`between`, `empty`, `not_empty`), `hidden` columns, how many are `frozen`, and `widths`. `book.change` keeps one by name with `save_view`, and `delete_view` drops it.
+
 An area is `top`, `left`, `bottom`, `right`, by numbers as seen, the last two not in it. `how` says how values are typed: the `language`, the name of a new `column`,
 and with `lenient` that what does not fit is left out. Without that the error has `count` and the first `cells`, each with its row, column and code.
 
