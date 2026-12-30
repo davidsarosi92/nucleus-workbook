@@ -827,7 +827,7 @@ steps 3 and 4 may change places.
 
 The trial's code is in `trial/` and is thrown away; the random sync test and the merge function's cases stay.
 
-**0.1 Repository and skeleton**
+**0.1 Repository and skeleton** — done on 2026-12-30
 - Workspace with `book`, `share`, `hub`, `ffi` (`ai` when its turn comes); nucleus 0.5.4 pinned; the toolchain as nucleus's.
 - The registry through which parts are added from outside.
 - An empty Flutter window that calls the core, with the workbench's build hook as the pattern. One command that runs formatting, lints and tests.

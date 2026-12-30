@@ -66,6 +66,9 @@ def row(steps):
 
 def main():
     flutter = FLUTTER + ([] if "--quick" in sys.argv[1:] else WINDOW)
+    # Alone: on a new machine it installs the toolchain, which two cannot do at once.
+    if not row([("cargo --version", ROOT)]):
+        sys.exit(1)
     with ThreadPoolExecutor() as pool:
         good = list(pool.map(row, [RUST, flutter, OTHER]))
     sys.exit(0 if all(good) else 1)
