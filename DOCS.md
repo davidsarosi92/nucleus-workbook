@@ -6,7 +6,7 @@ What is built. What is to be built is in `PLAN.md`.
 
 | | |
 |---|---|
-| `crates/book` | the engine beneath (`engine`), a workbook as one file (`file`; nothing in the window uses it yet), and the registry of commands (`Registry`, `Part`) |
+| `crates/book` | an open workbook (`Workbook`), what can be changed in it (`Change`), the engine beneath (`engine`), a workbook as one file (`file`), and the registry of commands (`Registry`, `Part`) |
 | `crates/share` | working together: so far the rule by which two people's changes of one row meet (`merge`), and a device's way to its hub (`reach`) |
 | `crates/hub` | the hub's port (`Door`) and certificates (`Identity`); nothing in the program opens it yet |
 | `crates/ffi` | the C interface, and `library!`, which makes a program's library |
@@ -15,12 +15,38 @@ What is built. What is to be built is in `PLAN.md`.
 
 ## Asking the core
 
-A request and its answer are JSON. The command is in `do`; an answer is `ok` or `error`.
+A request and its answer are JSON. The command is in `do`; an answer is `ok`, or `error` with a text for programmers, a lasting `code` and,
+in `with`, what the window needs besides to say it in the user's language.
 
 | Command | Answer |
 |---|---|
 | `parts` | the parts the core was put together from |
 | `engine.version` | the version of the nucleus built in |
+| `book.new` | a new workbook's number, `book` in all below |
+| `book.describe` | its sheets and columns, and what `undo` and `redo` would take back or do again |
+| `book.change` with a `change` | the ids of what is `new`. A change is done whole or not at all |
+| `book.undo`, `book.redo` | whether there was anything |
+| `book.close` | |
+| `view.open` on a `sheet` | a `view`, and the `count` of its rows |
+| `view.rows` of a `view`, `from`, `count` | the `count` of all rows, and the `rows` asked: each its id, then its values as texts in the order of the columns, `null` where empty |
+| `view.find` a `row` | which one it is in the view |
+| `view.close` | |
+
+A change names itself in `what`: `add_sheet`, `rename_sheet`, `move_sheet`, `delete_sheet`, `add_column`, `rename_column`, `move_column`, `delete_column`, `set_rules`,
+`add_rows`, `delete_rows`, `set_cells`; what each takes is in `Change` (`crates/book/src/workbook.rs`). Values are texts in one form for every language: `-1234.5`, `2026-12-30`,
+`2026-12-30 14:05:00`, `true`.
+
+## In the database
+
+| Table | |
+|---|---|
+| `wb_meta` | the format's number, and how many changes were made |
+| `wb_sheet`, `wb_column` | names, places, kinds and rules; what is deleted stays, marked |
+| `wb_field` | every column of the sheets' tables |
+| `s_…` | a sheet: `id` (UUID, version 7), `place` (a number with room before and after it), and a `c_…` for each column |
+
+A change becomes steps (`step.rs`), and each step gives the one that undoes it. `BOOK_RUNS=150 cargo test --release -p workbook-book --test workbook` makes random changes and
+undoes them; a failure names its `BOOK_SEED`. How quick it is: `cargo run --release -p workbook-book --example book -- 1000000`.
 
 ## A workbook as one file
 

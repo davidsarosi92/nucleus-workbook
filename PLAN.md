@@ -906,6 +906,11 @@ The trial's code is in `trial/` and is thrown away. What 0.2 made stays, in `cra
 - The command layer, with undo and redo; checking rules when written.
 - A window over a sheet: a range of rows in an order, with changes told row by row (`SUBSCRIBE`), able to replace one row (§11).
 - *Done when* a test makes, changes, undoes and reopens a workbook without an interface, and random commands undone give back the first state.
+- **Done** (2026-12-30): `crates/book`. 150 random workbooks, 11,274 changes, each undone and done again step by step. With 1,000,000 rows of ten columns a cell or a row
+  is written in 1 to 2 ms, wherever it is, and 50 rows are read in 1 ms.
+- *Decided:* the order of a sheet's rows is kept in memory (32 bytes a row), so the row at a place is known without the database. `SUBSCRIBE` is not used by a workbook for one: every change goes through the core, which knows what it changed. It comes with sharing (4).
+- *Decided:* a new row may lack what is required; only making such a cell empty is refused. Otherwise no row could be begun.
+- *Decided:* undoing is for as long as the workbook is open, up to 10 million cells.
 
 **1.2 The file**
 - §15 "The file": working copy, saving beside and swapping, saving by itself, recovery, second opening, changed outside, password, versions.

@@ -11,8 +11,10 @@ use std::fmt;
 
 use serde_json::{Value, json};
 
+use crate::fault::Fault;
+
 /// What a command does: takes its request, gives its answer or says why not.
-pub type Command = Box<dyn Fn(&Value) -> Result<Value, String> + Send + Sync>;
+pub type Command = Box<dyn Fn(&Value) -> Result<Value, Fault> + Send + Sync>;
 
 /// Something the core can do, added as one.
 pub trait Part {
@@ -64,7 +66,7 @@ impl Registry {
     pub fn command(
         &mut self,
         name: &'static str,
-        f: impl Fn(&Value) -> Result<Value, String> + Send + Sync + 'static,
+        f: impl Fn(&Value) -> Result<Value, Fault> + Send + Sync + 'static,
     ) -> Result<(), Taken> {
         if self.commands.contains_key(name) {
             return Err(Taken(name.into()));
@@ -80,7 +82,7 @@ impl Registry {
 
     /// Carries out the command that `request` names in `do`. `parts` is
     /// answered here: which parts there are.
-    pub fn answer(&self, request: &Value) -> Result<Value, String> {
+    pub fn answer(&self, request: &Value) -> Result<Value, Fault> {
         let name = request["do"].as_str().ok_or("a request names its command in `do`")?;
         if name == "parts" {
             return Ok(json!(self.parts));
@@ -112,7 +114,7 @@ mod tests {
         assert_eq!(r.parts(), ["book", "greeter"]);
         assert_eq!(r.answer(&json!({"do": "parts"})).unwrap(), json!(["book", "greeter"]));
         assert_eq!(r.answer(&json!({"do": "greeter.hello", "to": "Anna"})).unwrap(), "hello, Anna");
-        assert_eq!(r.answer(&json!({"do": "greeter.hello"})).unwrap_err(), "to whom?");
+        assert_eq!(r.answer(&json!({"do": "greeter.hello"})).unwrap_err().text, "to whom?");
     }
 
     #[test]
@@ -125,7 +127,7 @@ mod tests {
     #[test]
     fn what_is_not_there_is_said() {
         let r = Registry::new().unwrap();
-        assert_eq!(r.answer(&json!({"do": "no.such"})).unwrap_err(), "no command `no.such`");
+        assert_eq!(r.answer(&json!({"do": "no.such"})).unwrap_err().text, "no command `no.such`");
         assert!(r.answer(&json!({})).is_err());
     }
 }

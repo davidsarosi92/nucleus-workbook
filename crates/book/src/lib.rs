@@ -3,14 +3,28 @@
 
 //! What a workbook is, without a window.
 //!
-//! So far: the engine beneath it, and the [`Registry`] through which
-//! everything that can be asked of the core is added.
+//! [`Workbook`] is an open one, with every [`Change`] a user can make and take
+//! back. The window asks through the [`Registry`], where everything that can
+//! be asked of the core is added.
 
+pub mod commands;
 pub mod engine;
+mod fault;
 pub mod file;
+mod id;
+mod kind;
+mod place;
 mod registry;
+mod step;
+mod workbook;
 
+pub use fault::Fault;
+pub use id::Id;
+pub use kind::{Kind, Rules};
+pub use place::Place;
 pub use registry::{Command, Part, Registry, Taken};
+pub use step::{Column, Sheet};
+pub use workbook::{Change, Set, Workbook};
 
 /// The core's own part.
 pub struct Book;
@@ -21,6 +35,7 @@ impl Part for Book {
     }
 
     fn register(&self, r: &mut Registry) -> Result<(), Taken> {
-        r.command("engine.version", |_| engine::version().map(Into::into))
+        r.command("engine.version", |_| Ok(engine::version()?.into()))?;
+        commands::register(r)
     }
 }

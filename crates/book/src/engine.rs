@@ -3,29 +3,100 @@
 
 //! The nucleus inside the program.
 
-use nucleus_client::{Client, Config};
+use std::path::Path;
+
+use nucleus_client::{Client, Config, Value};
 use nucleus_embedded::{Database, MEMORY};
+
+use crate::Id;
+use crate::fault::Fault;
+use crate::place::Place;
+
+/// How a workbook's database is opened. A million rows opened from a file take
+/// a third of the memory they take without (`PLAN.md`, 0.4).
+const OPTIONS: &str = "cache=256MB; checkpoint=64MB";
 
 /// A database in this process and one session of it.
 pub struct Engine {
     client: Client,
     // Closed after its session.
-    _db: Database,
+    db: Database,
 }
+
+/// A row as texts; an empty one is `None`.
+pub type Row = Vec<Option<String>>;
 
 impl Engine {
     /// A database that is gone with this value.
     pub fn in_memory() -> Result<Self, String> {
-        let db = Database::open(MEMORY, "")?;
+        Self::over(Database::open(MEMORY, "")?)
+    }
+
+    /// The database in `folder`, made if there is none.
+    pub fn open(folder: &Path) -> Result<Self, String> {
+        let folder = folder.to_str().ok_or("the folder's name is no text")?;
+        Self::over(Database::open(folder, OPTIONS)?)
+    }
+
+    fn over(db: Database) -> Result<Self, String> {
         let config = Config { client_name: "nucleus workbook".into(), ..Config::default() };
         let client = Client::over(Box::new(db.connect()?), config).map_err(|e| e.to_string())?;
-        Ok(Self { client, _db: db })
+        Ok(Self { client, db })
     }
 
     /// Its version, as it says it itself.
     pub fn version(&self) -> &str {
         let v = self.client.server_version();
         v.strip_prefix("nucleus ").unwrap_or(v)
+    }
+
+    /// The database.
+    pub fn database(&self) -> &Database {
+        &self.db
+    }
+
+    /// What `sql` answers. Its columns are texts, or cast to one there.
+    pub fn rows(&mut self, sql: &str, with: &[&str]) -> Result<Vec<Row>, Fault> {
+        let with: Vec<Value> = with.iter().map(|w| Value::Text((*w).into())).collect();
+        let rows = self.client.rows(sql, &with)?;
+        Ok(rows
+            .into_iter()
+            .map(|r| {
+                r.into_iter()
+                    .map(|v| match v {
+                        Value::Null => None,
+                        Value::Text(s) | Value::Json(s) => Some(s),
+                        Value::Bool(b) => Some(b.to_string()),
+                        Value::Int(n) => Some(n.to_string()),
+                        other => unreachable!("`{sql}` casts {other:?} to text"),
+                    })
+                    .collect()
+            })
+            .collect())
+    }
+
+    /// The places and ids `sql` answers.
+    pub fn order(&mut self, sql: &str) -> Result<Vec<(Place, Id)>, Fault> {
+        let rows = self.client.rows(sql, &[])?;
+        rows.into_iter()
+            .map(|r| match r[..] {
+                [Value::Numeric { mantissa, scale }, Value::Uuid(id)] => Place::of(mantissa, scale.into())
+                    .map(|p| (p, Id(id)))
+                    .ok_or_else(|| Fault::new("damaged", "a row's place".into())),
+                _ => unreachable!("`{sql}` answers places and ids"),
+            })
+            .collect()
+    }
+
+    /// Runs `f` as one: all of it, or after an error none.
+    pub fn together<T>(&mut self, f: impl FnOnce(&mut Self) -> Result<T, Fault>) -> Result<T, Fault> {
+        self.rows("BEGIN", &[])?;
+        let done = f(self).and_then(|t| self.rows("COMMIT", &[]).map(|_| t));
+        if done.is_err() {
+            // Already undone where the commit failed.
+            let _ = self.rows("ROLLBACK", &[]);
+        }
+        done
     }
 }
 

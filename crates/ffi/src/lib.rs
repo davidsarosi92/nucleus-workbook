@@ -4,26 +4,28 @@
 //! The C interface between a program's window and the core.
 //!
 //! A request and its answer are JSON: `{"do": "engine.version"}` gives
-//! `{"ok": "…"}` or `{"error": "…"}`. A program makes its library of this
+//! `{"ok": "…"}`, or `{"error": "…", "code": "…", "with": {…}}`: a text for
+//! whoever builds the program, and what the window makes its words of. A program makes its library of this
 //! with [`library!`], which names the parts it is put together from.
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use serde_json::{Value, json};
+use workbook_book::Fault;
 pub use workbook_book::{Registry, Taken};
 
 /// Answers a request's bytes. `registry` is `Err` where the parts did not go
 /// together, which then is the answer to everything.
 pub fn answer(registry: &Result<Registry, Taken>, request: &[u8]) -> Vec<u8> {
     let r = catch_unwind(AssertUnwindSafe(|| {
-        let r = registry.as_ref().map_err(ToString::to_string)?;
-        let q: Value = serde_json::from_slice(request).map_err(|e| e.to_string())?;
+        let r = registry.as_ref().map_err(|e| Fault::from(e.to_string()))?;
+        let q: Value = serde_json::from_slice(request).map_err(|e| Fault::from(e.to_string()))?;
         r.answer(&q)
     }))
     .unwrap_or_else(|_| Err("the core failed (a bug)".into()));
     match r {
         Ok(v) => json!({ "ok": v }),
-        Err(e) => json!({ "error": e }),
+        Err(f) => json!({ "error": f.text, "code": f.code, "with": f.with }),
     }
     .to_string()
     .into_bytes()

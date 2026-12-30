@@ -836,6 +836,7 @@ dependencies = [
  "nucleus-embedded",
  "nucleus-sql",
  "nucleus-storage",
+ "serde",
  "serde_json",
 ]
 
