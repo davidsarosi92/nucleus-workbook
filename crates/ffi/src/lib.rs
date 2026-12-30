@@ -22,7 +22,7 @@ pub fn answer(registry: &Result<Registry, Taken>, request: &[u8]) -> Vec<u8> {
         let q: Value = serde_json::from_slice(request).map_err(|e| Fault::from(e.to_string()))?;
         r.answer(&q)
     }))
-    .unwrap_or_else(|_| Err("the core failed (a bug)".into()));
+    .unwrap_or_else(|_| Err(Fault::new("bug", "the core failed (a bug)".into())));
     match r {
         Ok(v) => json!({ "ok": v }),
         Err(f) => json!({ "error": f.text, "code": f.code, "with": f.with }),

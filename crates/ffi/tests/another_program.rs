@@ -50,7 +50,10 @@ fn a_part_from_outside_answers_through_c() {
 
 #[test]
 fn what_goes_wrong_is_an_answer_too() {
-    assert_eq!(call(r#"{"do":"trial.twice"}"#), json!({"error": "no `n`"}));
-    assert_eq!(call(r#"{"do":"trial.fail"}"#), json!({"error": "the core failed (a bug)"}));
+    assert_eq!(call(r#"{"do":"trial.twice"}"#), json!({"error": "no `n`", "code": "failed", "with": {}}));
+    assert_eq!(
+        call(r#"{"do":"trial.fail"}"#),
+        json!({"error": "the core failed (a bug)", "code": "bug", "with": {}})
+    );
     assert!(call("not json")["error"].is_string());
 }
