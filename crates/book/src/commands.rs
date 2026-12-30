@@ -14,6 +14,7 @@ use serde_json::{Value, json};
 use crate::desk::{Desk, Paper, data_folder};
 use crate::fault::Fault;
 use crate::registry::{Registry, Taken};
+use crate::typed::Language;
 use crate::workbook::{Change, Workbook};
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -123,12 +124,13 @@ pub fn register(r: &mut Registry) -> Result<(), Taken> {
     })?;
     r.command("desk.recent", |_| Ok(json!(desk()?.recent())))?;
 
-    // Each of an open workbook; those of `book` change it.
+    // Each of an open workbook; those that change it are for one that is not read only.
     let mut on = |name: &'static str, f: fn(&mut Workbook, &Value) -> Result<Value, Fault>| {
         let o = Arc::clone(&open);
         r.command(name, move |q| {
             let paper = o.get(q)?;
-            if name.starts_with("book.") {
+            let changes = ["enter", "paste", "fill", "empty", "delete_rows", "insert_rows"];
+            if name.starts_with("book.") || changes.iter().any(|c| name.strip_prefix("view.") == Some(c)) {
                 paper.writable()?;
             }
             paper.with(|b| f(b, q))
@@ -146,9 +148,36 @@ pub fn register(r: &mut Registry) -> Result<(), Taken> {
         Ok(Value::Null)
     })?;
     on("view.find", |b, q| Ok(json!(b.find(arg(q, "view")?, arg(q, "row")?)?)))?;
+    on("view.enter", |b, q| {
+        let cells: Vec<Vec<Option<String>>> = arg(q, "cells")?;
+        b.enter(arg(q, "view")?, arg(q, "top")?, arg(q, "left")?, &cells, &arg(q, "how")?)
+            .map(|()| Value::Null)
+    })?;
+    on("view.paste", |b, q| {
+        let text: String = arg(q, "text")?;
+        Ok(json!(b.paste(arg(q, "view")?, arg(q, "at")?, &text, &arg(q, "how")?)?))
+    })?;
+    on("view.fill", |b, q| {
+        b.fill(arg(q, "view")?, arg(q, "from")?, arg(q, "to")?, &arg(q, "how")?).map(|()| Value::Null)
+    })?;
+    on("view.empty", |b, q| b.empty(arg(q, "view")?, arg(q, "at")?).map(|()| Value::Null))?;
+    on("view.delete_rows", |b, q| {
+        b.delete_rows(arg(q, "view")?, arg(q, "from")?, arg(q, "to")?).map(|()| Value::Null)
+    })?;
+    on("view.insert_rows", |b, q| {
+        b.insert_rows(arg(q, "view")?, arg(q, "at")?, arg(q, "count")?).map(|()| Value::Null)
+    })?;
+    on("view.copy", |b, q| Ok(json!(b.copy(arg(q, "view")?, arg(q, "at")?, arg(q, "language")?)?)))?;
     on("view.rows", |b, q| {
         let view = arg(q, "view")?;
-        let rows = b.rows(view, arg(q, "from")?, arg(q, "count")?)?;
+        let (from, count) = (arg(q, "from")?, arg(q, "count")?);
+        let rows = match arg::<Option<Language>>(q, "language")? {
+            Some(l) => {
+                let limit: Option<usize> = arg(q, "limit")?;
+                b.shown(view, from, count, l, limit.unwrap_or(usize::MAX))?
+            }
+            None => b.rows(view, from, count)?,
+        };
         let rows: Vec<Value> = rows
             .into_iter()
             .map(|(id, values)| {

@@ -13,9 +13,6 @@ class WordsHu extends Words {
   String get appName => 'Nucleus Workbook';
 
   @override
-  String get notYet => 'A munkalapok még nem láthatók: a program készül.';
-
-  @override
   String engine(String version) {
     return 'Beépített nucleus: $version';
   }
@@ -219,5 +216,167 @@ class WordsHu extends Words {
   @override
   String errOther(String reason) {
     return 'Nem sikerült: $reason';
+  }
+
+  @override
+  String get undo => 'Visszavonás';
+
+  @override
+  String get redo => 'Mégis';
+
+  @override
+  String get rename => 'Átnevezés…';
+
+  @override
+  String get renameSheet => 'Munkalap átnevezése';
+
+  @override
+  String get moveLeft => 'Balra';
+
+  @override
+  String get moveRight => 'Jobbra';
+
+  @override
+  String get deleteSheet => 'Munkalap törlése';
+
+  @override
+  String get addSheet => 'Új munkalap';
+
+  @override
+  String rowCount(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n sor',
+      zero: 'Üres',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get columnName => 'Oszlop';
+
+  @override
+  String get newColumn => 'Oszlop elnevezése…';
+
+  @override
+  String get renameColumn => 'Oszlop átnevezése…';
+
+  @override
+  String get deleteColumn => 'Oszlop törlése';
+
+  @override
+  String get freezeTo => 'Rögzítés eddig';
+
+  @override
+  String get unfreeze => 'Rögzítés megszüntetése';
+
+  @override
+  String get cut => 'Kivágás';
+
+  @override
+  String get copy => 'Másolás';
+
+  @override
+  String get paste => 'Beillesztés';
+
+  @override
+  String get empty => 'Cellák kiürítése';
+
+  @override
+  String insertAbove(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n sor beszúrása fölé',
+      one: 'Sor beszúrása fölé',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String insertBelow(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n sor beszúrása alá',
+      one: 'Sor beszúrása alá',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String deleteRows(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n sor törlése',
+      one: 'Sor törlése',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String pasteWrong(int n) {
+    return '$n érték nem illik az oszlopába';
+  }
+
+  @override
+  String get pasteRest => 'A többi beillesztése';
+
+  @override
+  String wrongAt(int row, String column, String reason) {
+    return '$row. sor, $column: $reason';
+  }
+
+  @override
+  String get errNotANumber => 'Ebben az oszlopban számok vannak.';
+
+  @override
+  String get errNotADate =>
+      'Ebben az oszlopban dátumok vannak, például 2026. 12. 30.';
+
+  @override
+  String get errNotAMoment =>
+      'Ebben az oszlopban időpontok vannak, például 2026. 12. 30. 14:05';
+
+  @override
+  String get errNotATruth => 'Ebben az oszlopban igen vagy nem állhat.';
+
+  @override
+  String get errRequired => 'Ez nem maradhat üresen.';
+
+  @override
+  String errTooSmall(String limit) {
+    return 'Legalább $limit.';
+  }
+
+  @override
+  String errTooLarge(String limit) {
+    return 'Legfeljebb $limit.';
+  }
+
+  @override
+  String get errNotInList => 'Ez nincs a választhatók között.';
+
+  @override
+  String get errNoName => 'Nevet kell adni.';
+
+  @override
+  String errLongName(int limit) {
+    return 'Egy név legfeljebb $limit karakter.';
+  }
+
+  @override
+  String errNameTaken(String name) {
+    return 'Már van ilyen: „$name”.';
+  }
+
+  @override
+  String get errTooFar => 'Ez túl messze van az utolsó sor alatt.';
+
+  @override
+  String errTooManyColumns(int limit) {
+    return 'Egy munkalapon legfeljebb $limit oszlop lehet.';
   }
 }

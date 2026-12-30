@@ -13,10 +13,6 @@ class WordsEn extends Words {
   String get appName => 'Nucleus Workbook';
 
   @override
-  String get notYet =>
-      'The sheets cannot be seen yet: the program is being built.';
-
-  @override
   String engine(String version) {
     return 'Built-in nucleus: $version';
   }
@@ -219,5 +215,173 @@ class WordsEn extends Words {
   @override
   String errOther(String reason) {
     return 'It could not be done: $reason';
+  }
+
+  @override
+  String get undo => 'Undo';
+
+  @override
+  String get redo => 'Redo';
+
+  @override
+  String get rename => 'Rename…';
+
+  @override
+  String get renameSheet => 'Rename the sheet';
+
+  @override
+  String get moveLeft => 'Move left';
+
+  @override
+  String get moveRight => 'Move right';
+
+  @override
+  String get deleteSheet => 'Delete the sheet';
+
+  @override
+  String get addSheet => 'New sheet';
+
+  @override
+  String rowCount(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n rows',
+      one: '1 row',
+      zero: 'Empty',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get columnName => 'Column';
+
+  @override
+  String get newColumn => 'Name this column…';
+
+  @override
+  String get renameColumn => 'Rename the column…';
+
+  @override
+  String get deleteColumn => 'Delete the column';
+
+  @override
+  String get freezeTo => 'Keep in view up to here';
+
+  @override
+  String get unfreeze => 'Let all columns scroll';
+
+  @override
+  String get cut => 'Cut';
+
+  @override
+  String get copy => 'Copy';
+
+  @override
+  String get paste => 'Paste';
+
+  @override
+  String get empty => 'Empty the cells';
+
+  @override
+  String insertAbove(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'Insert $n rows above',
+      one: 'Insert a row above',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String insertBelow(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'Insert $n rows below',
+      one: 'Insert a row below',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String deleteRows(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'Delete $n rows',
+      one: 'Delete the row',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String pasteWrong(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n values do not fit',
+      one: '1 value does not fit',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get pasteRest => 'Paste the rest';
+
+  @override
+  String wrongAt(int row, String column, String reason) {
+    return 'Row $row, $column: $reason';
+  }
+
+  @override
+  String get errNotANumber => 'This column holds numbers.';
+
+  @override
+  String get errNotADate => 'This column holds dates, such as 2026-12-30.';
+
+  @override
+  String get errNotAMoment =>
+      'This column holds dates with a time, such as 2026-12-30 14:05.';
+
+  @override
+  String get errNotATruth => 'This column holds yes or no.';
+
+  @override
+  String get errRequired => 'This may not be empty.';
+
+  @override
+  String errTooSmall(String limit) {
+    return 'At least $limit.';
+  }
+
+  @override
+  String errTooLarge(String limit) {
+    return 'At most $limit.';
+  }
+
+  @override
+  String get errNotInList => 'This is not one of the choices.';
+
+  @override
+  String get errNoName => 'A name has to be given.';
+
+  @override
+  String errLongName(int limit) {
+    return 'A name has at most $limit characters.';
+  }
+
+  @override
+  String errNameTaken(String name) {
+    return 'There is a “$name” already.';
+  }
+
+  @override
+  String get errTooFar => 'That is too far below the last row.';
+
+  @override
+  String errTooManyColumns(int limit) {
+    return 'A sheet has at most $limit columns.';
   }
 }

@@ -10,7 +10,9 @@ import '../l10n/words.dart';
 import 'core.dart';
 
 /// What the user is told of an error.
-String told(Words words, CoreError e) => switch (e.code) {
+String told(Words words, CoreError e) => toldBy(words, e.code, e.values, e.message);
+
+String toldBy(Words words, String code, Map<String, dynamic> values, String message) => switch (code) {
   'not_a_workbook' => words.errNotAWorkbook,
   'newer' => words.errNewer,
   'wrong_password' => words.errWrongPassword,
@@ -18,12 +20,25 @@ String told(Words words, CoreError e) => switch (e.code) {
   'not_found' => words.errNotFound,
   'not_allowed' => words.errNotAllowed,
   'disk_full' => words.errDiskFull,
-  'disk' => words.errDisk(e.message),
+  'disk' => words.errDisk(message),
   'not_only_data' => words.errNotOnlyData,
   'changed_outside' => words.errChangedOutside,
   'open_elsewhere' => words.errOpenElsewhere,
   'read_only' => words.errReadOnly,
-  _ => words.errOther(e.message),
+  'not_a_number' => words.errNotANumber,
+  'not_a_date' => words.errNotADate,
+  'not_a_moment' => words.errNotAMoment,
+  'not_a_truth' => words.errNotATruth,
+  'required' => words.errRequired,
+  'too_small' => words.errTooSmall('${values['limit']}'),
+  'too_large' => words.errTooLarge('${values['limit']}'),
+  'not_in_list' => words.errNotInList,
+  'no_name' => words.errNoName,
+  'long_name' => words.errLongName(values['limit'] as int),
+  'name_taken' => words.errNameTaken('${values['name']}'),
+  'too_far' => words.errTooFar,
+  'too_many_columns' => words.errTooManyColumns(values['limit'] as int),
+  _ => words.errOther(message),
 };
 
 Future<void> tell(BuildContext context, CoreError e) => showDialog<void>(
@@ -128,4 +143,82 @@ class _PasswordState extends State<_Password> {
       ],
     );
   }
+}
+
+/// Asks for a name until [take] takes it.
+Future<void> askName(
+  BuildContext context, {
+  required String title,
+  required String had,
+  required void Function(String) take,
+}) => showDialog<void>(
+  context: context,
+  builder: (context) => _Name(title: title, had: had, take: take),
+);
+
+class _Name extends StatefulWidget {
+  const _Name({required this.title, required this.had, required this.take});
+  final String title, had;
+  final void Function(String) take;
+
+  @override
+  State<_Name> createState() => _NameState();
+}
+
+class _NameState extends State<_Name> {
+  late final name = TextEditingController.fromValue(
+    TextEditingValue(
+      text: widget.had,
+      selection: TextSelection(baseOffset: 0, extentOffset: widget.had.length),
+    ),
+  );
+  final focus = FocusNode();
+  String? wrong;
+
+  @override
+  void dispose() {
+    focus.dispose();
+    name.dispose();
+    super.dispose();
+  }
+
+  void done() {
+    try {
+      widget.take(name.text);
+      Navigator.pop(context);
+    } on CoreError catch (e) {
+      setState(() => wrong = told(Words.of(context), e));
+      focus.requestFocus();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(widget.title),
+    content: SizedBox(
+      width: 380,
+      child: TextField(
+        controller: name,
+        focusNode: focus,
+        autofocus: true,
+        onSubmitted: (_) => done(),
+        decoration: InputDecoration(errorText: wrong, errorMaxLines: 3),
+      ),
+    ),
+    actions: [
+      TextButton(onPressed: () => Navigator.pop(context), child: Text(Words.of(context).cancel)),
+      FilledButton(onPressed: done, child: Text(Words.of(context).ok)),
+    ],
+  );
+}
+
+/// A menu at a place on the screen; what was chosen.
+Future<T?> popup<T>(BuildContext context, Offset at, List<(String, T)> items) {
+  final all = Overlay.of(context).context.findRenderObject()! as RenderBox;
+  final here = all.globalToLocal(at);
+  return showMenu<T>(
+    context: context,
+    position: RelativeRect.fromRect(here & Size.zero, Offset.zero & all.size),
+    items: [for (final (label, value) in items) PopupMenuItem<T>(height: 36, value: value, child: Text(label))],
+  );
 }

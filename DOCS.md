@@ -38,6 +38,15 @@ in `with`, what the window needs besides to say it in the user's language.
 | `view.rows` of a `view`, `from`, `count` | the `count` of all rows, and the `rows` asked: each its id, then its values as texts in the order of the columns, `null` where empty |
 | `view.find` a `row` | which one it is in the view |
 | `view.close` | |
+| `view.rows` with a `language` (`hu`, `en`) and a `limit` | the same as they are shown, cut after so many characters |
+| `view.enter` of `cells` at a `top`, `left` | writes a block; rows and columns beyond the last are made |
+| `view.paste` of a `text` at an area `at` | the area it went to |
+| `view.fill` of an area `to` from one in it, `from` | numbers and days go on by their steps, the rest is repeated |
+| `view.empty`, `view.copy` of an area `at` | nothing; the text for the clipboard |
+| `view.insert_rows` `at` a row, `count`; `view.delete_rows` `from`, `to` | |
+
+An area is `top`, `left`, `bottom`, `right`, by numbers as seen, the last two not in it. `how` says how values are typed: the `language`, the name of a new `column`,
+and with `lenient` that what does not fit is left out. Without that the error has `count` and the first `cells`, each with its row, column and code.
 
 A change names itself in `what`: `add_sheet`, `rename_sheet`, `move_sheet`, `delete_sheet`, `add_column`, `rename_column`, `move_column`, `delete_column`, `set_rules`,
 `add_rows`, `delete_rows`, `set_cells`; what each takes is in `Change` (`crates/book/src/workbook.rs`). Values are texts in one form for every language: `-1234.5`, `2026-12-30`,
@@ -141,6 +150,12 @@ built on this one takes the app as a package, and there nothing makes them. The 
 ## Checking
 
 `python3 tools/check.py` runs what CI runs: what can run beside each other does.
+
+## The grid
+
+`app/lib/src/grid.dart` paints the rows in view and holds two screens around them. It asks a `GridSource` for rows and does everything through it; `sheets.dart` is
+that over the core. More than 3,000 cells are changed beside the window, which shows what it has until then. How it scrolls:
+`flutter test integration_test/app_test.dart -d macos --plain-name 'a million rows' --dart-define=MILLION=true`.
 
 ## Pictures
 

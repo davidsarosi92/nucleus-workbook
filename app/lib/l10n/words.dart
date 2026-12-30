@@ -103,12 +103,6 @@ abstract class Words {
   /// **'Nucleus Workbook'**
   String get appName;
 
-  /// No description provided for @notYet.
-  ///
-  /// In en, this message translates to:
-  /// **'The sheets cannot be seen yet: the program is being built.'**
-  String get notYet;
-
   /// No description provided for @engine.
   ///
   /// In en, this message translates to:
@@ -450,6 +444,234 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'It could not be done: {reason}'**
   String errOther(String reason);
+
+  /// No description provided for @undo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get undo;
+
+  /// No description provided for @redo.
+  ///
+  /// In en, this message translates to:
+  /// **'Redo'**
+  String get redo;
+
+  /// No description provided for @rename.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename…'**
+  String get rename;
+
+  /// No description provided for @renameSheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename the sheet'**
+  String get renameSheet;
+
+  /// No description provided for @moveLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Move left'**
+  String get moveLeft;
+
+  /// No description provided for @moveRight.
+  ///
+  /// In en, this message translates to:
+  /// **'Move right'**
+  String get moveRight;
+
+  /// No description provided for @deleteSheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the sheet'**
+  String get deleteSheet;
+
+  /// No description provided for @addSheet.
+  ///
+  /// In en, this message translates to:
+  /// **'New sheet'**
+  String get addSheet;
+
+  /// No description provided for @rowCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =0{Empty} =1{1 row} other{{n} rows}}'**
+  String rowCount(int n);
+
+  /// No description provided for @columnName.
+  ///
+  /// In en, this message translates to:
+  /// **'Column'**
+  String get columnName;
+
+  /// No description provided for @newColumn.
+  ///
+  /// In en, this message translates to:
+  /// **'Name this column…'**
+  String get newColumn;
+
+  /// No description provided for @renameColumn.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename the column…'**
+  String get renameColumn;
+
+  /// No description provided for @deleteColumn.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the column'**
+  String get deleteColumn;
+
+  /// No description provided for @freezeTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep in view up to here'**
+  String get freezeTo;
+
+  /// No description provided for @unfreeze.
+  ///
+  /// In en, this message translates to:
+  /// **'Let all columns scroll'**
+  String get unfreeze;
+
+  /// No description provided for @cut.
+  ///
+  /// In en, this message translates to:
+  /// **'Cut'**
+  String get cut;
+
+  /// No description provided for @copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get copy;
+
+  /// No description provided for @paste.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste'**
+  String get paste;
+
+  /// No description provided for @empty.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty the cells'**
+  String get empty;
+
+  /// No description provided for @insertAbove.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{Insert a row above} other{Insert {n} rows above}}'**
+  String insertAbove(int n);
+
+  /// No description provided for @insertBelow.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{Insert a row below} other{Insert {n} rows below}}'**
+  String insertBelow(int n);
+
+  /// No description provided for @deleteRows.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{Delete the row} other{Delete {n} rows}}'**
+  String deleteRows(int n);
+
+  /// No description provided for @pasteWrong.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 value does not fit} other{{n} values do not fit}}'**
+  String pasteWrong(int n);
+
+  /// No description provided for @pasteRest.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste the rest'**
+  String get pasteRest;
+
+  /// No description provided for @wrongAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Row {row}, {column}: {reason}'**
+  String wrongAt(int row, String column, String reason);
+
+  /// No description provided for @errNotANumber.
+  ///
+  /// In en, this message translates to:
+  /// **'This column holds numbers.'**
+  String get errNotANumber;
+
+  /// No description provided for @errNotADate.
+  ///
+  /// In en, this message translates to:
+  /// **'This column holds dates, such as 2026-12-30.'**
+  String get errNotADate;
+
+  /// No description provided for @errNotAMoment.
+  ///
+  /// In en, this message translates to:
+  /// **'This column holds dates with a time, such as 2026-12-30 14:05.'**
+  String get errNotAMoment;
+
+  /// No description provided for @errNotATruth.
+  ///
+  /// In en, this message translates to:
+  /// **'This column holds yes or no.'**
+  String get errNotATruth;
+
+  /// No description provided for @errRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'This may not be empty.'**
+  String get errRequired;
+
+  /// No description provided for @errTooSmall.
+  ///
+  /// In en, this message translates to:
+  /// **'At least {limit}.'**
+  String errTooSmall(String limit);
+
+  /// No description provided for @errTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'At most {limit}.'**
+  String errTooLarge(String limit);
+
+  /// No description provided for @errNotInList.
+  ///
+  /// In en, this message translates to:
+  /// **'This is not one of the choices.'**
+  String get errNotInList;
+
+  /// No description provided for @errNoName.
+  ///
+  /// In en, this message translates to:
+  /// **'A name has to be given.'**
+  String get errNoName;
+
+  /// No description provided for @errLongName.
+  ///
+  /// In en, this message translates to:
+  /// **'A name has at most {limit} characters.'**
+  String errLongName(int limit);
+
+  /// No description provided for @errNameTaken.
+  ///
+  /// In en, this message translates to:
+  /// **'There is a “{name}” already.'**
+  String errNameTaken(String name);
+
+  /// No description provided for @errTooFar.
+  ///
+  /// In en, this message translates to:
+  /// **'That is too far below the last row.'**
+  String get errTooFar;
+
+  /// No description provided for @errTooManyColumns.
+  ///
+  /// In en, this message translates to:
+  /// **'A sheet has at most {limit} columns.'**
+  String errTooManyColumns(int limit);
 }
 
 class _WordsDelegate extends LocalizationsDelegate<Words> {

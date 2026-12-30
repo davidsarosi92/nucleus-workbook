@@ -7,6 +7,7 @@
 //! back. The window asks through the [`Registry`], where everything that can
 //! be asked of the core is added.
 
+mod area;
 pub mod commands;
 pub mod desk;
 pub mod engine;
@@ -18,8 +19,10 @@ mod only_data;
 mod place;
 mod registry;
 mod step;
+mod typed;
 mod workbook;
 
+pub use area::{Area, Entry};
 pub use desk::{Desk, Paper};
 pub use fault::Fault;
 pub use id::Id;
@@ -27,6 +30,7 @@ pub use kind::{Kind, Rules};
 pub use place::Place;
 pub use registry::{Command, Part, Registry, Taken};
 pub use step::{Column, Sheet};
+pub use typed::Language;
 pub use workbook::{Change, Set, Workbook};
 
 /// The core's own part.

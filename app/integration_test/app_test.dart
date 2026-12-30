@@ -3,15 +3,20 @@
 
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/gestures.dart' show kSecondaryButton;
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:workbook/src/book.dart';
 import 'package:workbook/src/desk.dart';
 import 'package:workbook/src/files.dart';
+import 'package:workbook/src/grid.dart';
+import 'package:workbook/src/sheets.dart';
 import 'package:workbook/workbook.dart';
 
 /// The folder the pictures go to; empty: none are made (`DOCS.md`, Pictures).
@@ -39,6 +44,15 @@ void main() {
     Core.ask('desk.at', {'folder': '${dir.path}/data'});
     Files.of = answers = Answers();
     pause = const Duration(milliseconds: 100);
+    // A clipboard of the test's own: the user's is left alone.
+    Object? clipboard;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') clipboard = (call.arguments as Map)['text'];
+        return call.method == 'Clipboard.getData' ? {'text': clipboard} : null;
+      },
+    );
   });
   tearDown(() => dir.deleteSync(recursive: true));
 
@@ -248,6 +262,251 @@ void main() {
       }
     });
   }
+
+  // ------------------------------------------------------------- the grid
+
+  Future<SheetViewState> sheet(
+    WidgetTester t, {
+    String language = 'en',
+    Brightness brightness = Brightness.light,
+  }) async {
+    await show(t, language: language, brightness: brightness);
+    await tap(t, language == 'hu' ? 'Új munkafüzet' : 'New workbook');
+    await until(t, () => find.byType(DataGrid).evaluate().isNotEmpty, 'the grid');
+    return t.state(find.byType(SheetView).first);
+  }
+
+  /// All of a sheet, as it would be copied.
+  String all(SheetViewState s) => s.book.ask('view.copy', {
+    'view': 1,
+    'at': {'top': 0, 'left': 0, 'bottom': 1000, 'right': 100},
+    'language': s.book.language,
+  }) as String;
+
+  Future<void> press(WidgetTester t, LogicalKeyboardKey k, {bool command = false, bool shift = false}) async {
+    final c = Platform.isMacOS ? LogicalKeyboardKey.metaLeft : LogicalKeyboardKey.controlLeft;
+    if (command) await t.sendKeyDownEvent(c);
+    if (shift) await t.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await t.sendKeyEvent(k);
+    if (shift) await t.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    if (command) await t.sendKeyUpEvent(c);
+    await settle(t);
+  }
+
+  Future<void> type(WidgetTester t, String text, [LogicalKeyboardKey then = LogicalKeyboardKey.enter]) async {
+    if (find.descendant(of: find.byType(DataGrid), matching: find.byType(TextField)).evaluate().isEmpty) {
+      await press(t, LogicalKeyboardKey.f2);
+    }
+    await t.enterText(find.descendant(of: find.byType(DataGrid), matching: find.byType(TextField)), text);
+    await press(t, then);
+  }
+
+  testWidgets('cells are typed into, and what is wrong is told at the cell', (t) async {
+    final s = await sheet(t, language: 'hu');
+    await type(t, 'csavar', LogicalKeyboardKey.tab);
+    await type(t, '1 200,5');
+    expect(all(s), 'csavar\t1200,5');
+    expect(s.grid.range, CellRange((1, 1), (1, 1)));
+    // A letter begins to type over.
+    await t.sendKeyEvent(LogicalKeyboardKey.keyA, character: 'a');
+    await settle(t);
+    await press(t, LogicalKeyboardKey.enter);
+    expect(find.text('Ebben az oszlopban számok vannak.'), findsOneWidget);
+    expect(s.grid.editing, isTrue, reason: 'it can be corrected');
+    await picture(t, 'wrong-value');
+    await type(t, '7');
+    expect(all(s), 'csavar\t1200,5\n\t7');
+    await press(t, LogicalKeyboardKey.keyZ, command: true);
+    expect(all(s), 'csavar\t1200,5');
+    await press(t, LogicalKeyboardKey.keyZ, command: true, shift: true);
+    expect(all(s), 'csavar\t1200,5\n\t7');
+    // Escape leaves it as it was.
+    s.grid.go(0, 0);
+    await press(t, LogicalKeyboardKey.f2);
+    await t.enterText(find.descendant(of: find.byType(DataGrid), matching: find.byType(TextField)), 'x');
+    await press(t, LogicalKeyboardKey.escape);
+    await press(t, LogicalKeyboardKey.delete);
+    expect(all(s), '\t1200,5\n\t7');
+    // The keys go on by themselves.
+    await press(t, LogicalKeyboardKey.arrowDown, shift: true);
+    await press(t, LogicalKeyboardKey.arrowRight, shift: true);
+    expect(s.grid.range, CellRange((0, 0), (1, 1)));
+  });
+
+  testWidgets('cells go through the clipboard, and are filled down', (t) async {
+    final s = await sheet(t);
+    await Clipboard.setData(const ClipboardData(text: 'bolt\t1\t2026-12-30\nnut\t3\t2027-01-06\n'));
+    await press(t, LogicalKeyboardKey.keyV, command: true);
+    await until(t, () => s.rows == 2, 'two rows');
+    expect(s.grid.range, CellRange((0, 0), (1, 2)));
+    expect(await s.fill(CellRange((0, 1), (1, 2)), CellRange((0, 1), (3, 2))), isTrue);
+    await settle(t);
+    expect(all(s), 'bolt\t1\t2026-12-30\nnut\t3\t2027-01-06\n\t5\t2027-01-13\n\t7\t2027-01-20');
+    s.grid.select(CellRange((1, 0), (2, 1)));
+    await press(t, LogicalKeyboardKey.keyC, command: true);
+    expect((await Clipboard.getData('text/plain'))!.text, 'nut\t3\n\t5');
+    // What does not fit is named, and the rest can be pasted.
+    await Clipboard.setData(const ClipboardData(text: '10\nmany\n30'));
+    s.grid.select(CellRange((0, 1), (0, 1)));
+    await press(t, LogicalKeyboardKey.keyV, command: true);
+    await see(t, '1 value does not fit');
+    await picture(t, 'paste');
+    await tap(t, 'Paste the rest');
+    await until(t, () => all(s).startsWith('bolt\t10'), 'the rest');
+    expect(all(s), contains('nut\t3\t'));
+    expect(all(s), contains('\t30\t'));
+  });
+
+  testWidgets('a row from elsewhere moves neither the selection nor what is being typed', (t) async {
+    final s = await sheet(t);
+    await Clipboard.setData(ClipboardData(text: [for (var i = 1; i <= 60; i++) 'row $i'].join('\n')));
+    await press(t, LogicalKeyboardKey.keyV, command: true);
+    await until(t, () => s.rows == 60, 'the rows');
+    s.grid.go(40, 0);
+    await settle(t);
+    await press(t, LogicalKeyboardKey.f2);
+    final field = find.descendant(of: find.byType(DataGrid), matching: find.byType(TextField));
+    await t.enterText(field, 'half done');
+    await settle(t);
+    final at = t.getTopLeft(field);
+    s.book.act('view.insert_rows', {'view': 1, 'at': 3, 'count': 5});
+    await settle(t);
+    expect(s.rows, 65);
+    expect(s.grid.range, CellRange((45, 0), (45, 0)));
+    expect(t.getTopLeft(field), at, reason: 'it stays where it is on the screen');
+    expect(t.widget<TextField>(field).controller!.text, 'half done');
+    await press(t, LogicalKeyboardKey.enter);
+    expect(all(s).split('\n')[45], 'half done');
+    // Its row is deleted: what was typed is still not lost.
+    s.grid.go(10, 0);
+    await press(t, LogicalKeyboardKey.f2);
+    await t.enterText(field, 'kept');
+    s.book.act('view.delete_rows', {'view': 1, 'from': 10, 'to': 11});
+    await settle(t);
+    await press(t, LogicalKeyboardKey.enter);
+    expect(all(s).split('\n').last, 'kept');
+    expect(all(s).split('\n')[10], isNot('kept'));
+  });
+
+  testWidgets('sheets and columns are made, named and deleted', (t) async {
+    final s = await sheet(t);
+    await t.tap(find.byTooltip('New sheet'));
+    await see(t, 'Sheet 2');
+    expect(s.book.sheets.length, 2);
+    await t.tap(find.text('Sheet 1'), buttons: kSecondaryButton);
+    await tap(t, 'Rename…');
+    await see(t, 'Rename the sheet');
+    await t.enterText(find.byType(TextField).last, 'Sheet 2');
+    await tap(t, 'OK');
+    await see(t, 'There is a “Sheet 2” already.');
+    await t.enterText(find.byType(TextField).last, 'Orders');
+    await tap(t, 'OK');
+    await see(t, 'Orders');
+    await t.tap(find.text('Sheet 2'), buttons: kSecondaryButton);
+    await tap(t, 'Delete the sheet');
+    await until(t, () => find.text('Sheet 2').evaluate().isEmpty, 'the sheet to go');
+    // A column by its head, which is not there yet.
+    final grid = t.getTopLeft(find.byType(DataGrid));
+    await t.tapAt(grid + const Offset(80, 12), buttons: kSecondaryButton);
+    await tap(t, 'Name this column…');
+    await t.enterText(find.byType(TextField).last, 'Price');
+    await tap(t, 'OK');
+    await until(t, () => s.columns.isNotEmpty, 'the column');
+    expect(s.columns.single['name'], 'Price');
+    await t.tapAt(grid + const Offset(80, 12), buttons: kSecondaryButton);
+    await tap(t, 'Delete the column');
+    await until(t, () => s.columns.isEmpty, 'the column to go');
+    s.book.undo();
+    expect(s.columns, isEmpty, reason: 'until it is built again');
+    await settle(t);
+    expect(s.columns.single['name'], 'Price');
+  });
+
+  for (final (name, language, brightness) in [
+    ('sheet', 'en', Brightness.light),
+    ('sheet-dark', 'en', Brightness.dark),
+    ('sheet-hungarian', 'hu', Brightness.light),
+  ]) {
+    testWidgets('how it looks: $name', (t) async {
+      final s = await sheet(t, language: language, brightness: brightness);
+      final hu = language == 'hu';
+      final names = hu
+          ? ['Termék', 'Mennyiség', 'Ár', 'Szállítás', 'Kész']
+          : ['Product', 'Quantity', 'Price', 'Delivery', 'Done'];
+      final goods = hu
+          ? ['Csavar M8', 'Anya M8', 'Alátét', 'Szegecs', 'Zsanér', 'Kilincs', 'Zár', 'Lakat']
+          : ['Bolt M8', 'Nut M8', 'Washer', 'Rivet', 'Hinge', 'Handle', 'Lock', 'Padlock'];
+      final text = [
+        for (var i = 0; i < 24; i++)
+          [
+            '${goods[i % 8]}${i < 8 ? '' : ' ${'ABC'[i ~/ 8 - 1]}'}',
+            '${(i * 37) % 90 + 10}',
+            hu ? '${(i * 731) % 4000 + 90},5' : '${(i * 731) % 4000 + 90}.5',
+            hu ? '2027. 01. ${'${i % 28 + 1}'.padLeft(2, '0')}.' : '2027-01-${'${i % 28 + 1}'.padLeft(2, '0')}',
+            i % 3 == 0 ? (hu ? 'igen' : 'yes') : (hu ? 'nem' : 'no'),
+          ].join('\t'),
+      ].join('\n');
+      await Clipboard.setData(ClipboardData(text: text));
+      await press(t, LogicalKeyboardKey.keyV, command: true);
+      await until(t, () => s.rows == 24, 'the rows');
+      for (final (i, n) in names.indexed) {
+        s.book.change({'what': 'rename_column', 'column': s.columns[i]['id'], 'name': n});
+      }
+      s.book.change({'what': 'add_sheet', 'name': hu ? 'Vevők' : 'Customers'});
+      await settle(t);
+      s.grid.select(CellRange((3, 1), (7, 2)));
+      await picture(t, name);
+    });
+  }
+
+  testWidgets(
+    'a million rows scroll smoothly',
+    (t) async {
+      final s = await sheet(t);
+      await Clipboard.setData(const ClipboardData(text: 'bolt\t1\t2,000\nnut\t2\t4,000'));
+      await press(t, LogicalKeyboardKey.keyV, command: true);
+      await until(t, () => s.rows == 2, 'two rows');
+      for (var n = 2; n < 1000000; n *= 10) {
+        final to = math.min(n * 10, 1000000);
+        await s.book.actLater('view.fill', {
+          'view': 1,
+          'from': {'top': 0, 'left': 0, 'bottom': 2, 'right': 3},
+          'to': {'top': 0, 'left': 0, 'bottom': to, 'right': 3},
+          'how': {'language': 'en', 'column': 'Column'},
+        });
+      }
+      await settle(t);
+      expect(s.rows, 1000000);
+      final grid = t.renderObject(find.byType(DataGrid).first);
+      expect(grid.attached, isTrue);
+      final vertical = t.state<ScrollableState>(
+        find.descendant(of: find.byType(DataGrid), matching: find.byType(Scrollable)).first,
+      );
+      final times = <int>[];
+      void note(List<ui.FrameTiming> f) => times.addAll(f.map((f) => f.buildDuration.inMicroseconds));
+      t.binding.addTimingsCallback(note);
+      final p = vertical.position;
+      for (var i = 0; i < 240; i++) {
+        // By a line, by a page, and anywhere.
+        p.jumpTo(
+          i < 80
+              ? i * 60.0
+              : i < 160
+              ? 5e6 + i * 700.0
+              : p.maxScrollExtent * ((i * 7919) % 1000) / 1000,
+        );
+        await t.pump(const Duration(milliseconds: 8));
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      t.binding.removeTimingsCallback(note);
+      times.sort();
+      // ignore: avoid_print
+      print('frames ${times.length}: median ${times[times.length ~/ 2]} µs, 99% ${times[times.length * 99 ~/ 100]} µs');
+      expect(times[times.length ~/ 2], lessThan(16000));
+    },
+    skip: !const bool.fromEnvironment('MILLION'),
+    timeout: const Timeout(Duration(minutes: 3)),
+  );
 
   testWidgets('what the core refuses is an error with its reason', (t) async {
     expect(

@@ -1,0 +1,1199 @@
+// SPDX-FileCopyrightText: 2026 Dávid Sárosi
+// SPDX-License-Identifier: AGPL-3.0-only
+
+/// A grid that paints what is visible and holds little more, however many
+/// rows there are.
+///
+/// Begun as a copy of nucleus workbench's `app/lib/grid.dart` (0.7.0, the
+/// same holder), and changed for sheets that are written into.
+library;
+
+import 'dart:async';
+import 'dart:collection';
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// Cells from one corner to the other, both in it.
+@immutable
+class CellRange {
+  CellRange((int, int) a, (int, int) b)
+    : top = math.min(a.$1, b.$1),
+      bottom = math.max(a.$1, b.$1),
+      left = math.min(a.$2, b.$2),
+      right = math.max(a.$2, b.$2);
+
+  final int top, bottom, left, right;
+  bool get single => top == bottom && left == right;
+  int get cells => (bottom - top + 1) * (right - left + 1);
+  bool has(int row, int column) => row >= top && row <= bottom && column >= left && column <= right;
+
+  /// As the core takes it: the ends not in it.
+  Map<String, int> get area => {'top': top, 'left': left, 'bottom': bottom + 1, 'right': right + 1};
+
+  @override
+  bool operator ==(Object other) =>
+      other is CellRange && (top, bottom, left, right) == (other.top, other.bottom, other.left, other.right);
+  @override
+  int get hashCode => Object.hash(top, bottom, left, right);
+}
+
+/// A column as the grid needs it.
+@immutable
+class GridColumn {
+  const GridColumn(this.id, this.name, {this.right = false});
+
+  /// Null: there is none here yet, and writing into it makes one.
+  final String? id;
+  final String name;
+
+  /// Its values stand on the right.
+  final bool right;
+}
+
+/// Rows read: each its id and its cells, null where empty.
+typedef Rows = List<(String, List<String?>)>;
+
+/// What the grid asks of the sheet it is over.
+abstract class GridSource {
+  /// The rows there are; below them empty ones are shown.
+  int get rows;
+
+  /// Those there are of [count] from [first]; null: not now.
+  Rows? read(int first, int count);
+
+  /// Where a row is now; null: it is gone.
+  int? find(String row);
+
+  /// A cell's whole value as it is typed, however long.
+  String? whole(int row, int column);
+
+  /// Writes a cell; what is wrong with it, or null.
+  String? write(int row, int column, String text);
+
+  void empty(CellRange at);
+  void copy(CellRange at, {required bool cut});
+
+  /// Pastes; where it went.
+  Future<CellRange?> paste(CellRange at);
+
+  /// Fills [to] from [from] in it.
+  Future<bool> fill(CellRange from, CellRange to);
+  void undo();
+  void redo();
+
+  /// The menu of cells, of rows or of a column is wanted there.
+  void menu(Offset at, CellRange range, GridPart part);
+  void rename(int column);
+}
+
+enum GridPart { cells, rows, column }
+
+/// Empty rows below the last.
+const blankRows = 100;
+
+class DataGrid extends StatefulWidget {
+  const DataGrid({
+    super.key,
+    required this.columns,
+    required this.source,
+    required this.revision,
+    this.frozen = 0,
+    this.readOnly = false,
+    this.widths,
+    this.autofocus = true,
+  });
+
+  /// Those not there yet too, at the end.
+  final List<GridColumn> columns;
+  final GridSource source;
+
+  /// Another number: something is not as it was.
+  final int revision;
+
+  /// So many columns stay in view.
+  final int frozen;
+  final bool readOnly;
+
+  /// Kept from one time to the next, by the column's id.
+  final Map<String, double>? widths;
+  final bool autofocus;
+
+  @override
+  State<DataGrid> createState() => DataGridState();
+}
+
+class DataGridState extends State<DataGrid> {
+  final _vertical = ScrollController();
+  final _horizontal = ScrollController();
+  final _focus = FocusNode();
+  late final Map<String, double> _widths = widget.widths ?? {};
+
+  /// Until when a change of ours has not been painted: then the rows in view
+  /// are asked again.
+  (int, int) _selected = (0, 0);
+
+  /// The other corner of what is selected; null: only the one cell is.
+  (int, int)? _corner;
+
+  /// The id of the selected row, by which it is found again.
+  String? _row;
+
+  /// While the mouse draws: where to, or what is selected.
+  bool _drawing = false, _selecting = false, _selectingRows = false;
+  int? _widening;
+  CellRange? _drawn;
+  Offset _mouse = Offset.zero;
+  Timer? _along;
+  MouseCursor _cursor = MouseCursor.defer;
+
+  (int, int)? _tapped;
+  DateTime _tappedAt = DateTime(0);
+
+  static const _rowHeight = 26.0;
+
+  /// The cell being changed in its place, what it had, and what is wrong with
+  /// what was typed.
+  (int, int)? _editing;
+  String _had = '';
+  String? _wrong;
+  bool _typedOver = false;
+  final _field = TextEditingController();
+  final _fieldFocus = FocusNode();
+  final _body = GlobalKey();
+  _RenderGrid? get _grid => _body.currentContext?.findRenderObject() as _RenderGrid?;
+
+  GridSource get _source => widget.source;
+  int get _rows => _source.rows + blankRows;
+
+  /// What is selected.
+  CellRange get range => CellRange(_selected, _corner ?? _selected);
+  bool get editing => _editing != null;
+
+  @override
+  void initState() {
+    super.initState();
+    _fieldFocus.addListener(() {
+      if (!_fieldFocus.hasFocus && _editing != null) finish();
+    });
+    for (final c in [_vertical, _horizontal]) {
+      c.addListener(() {
+        if (_editing != null) setState(() {});
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _along?.cancel();
+    _field.dispose();
+    _fieldFocus.dispose();
+    _vertical.dispose();
+    _horizontal.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didUpdateWidget(DataGrid oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.revision != widget.revision) _follow();
+  }
+
+  /// The rows may be others: stays on the same one, and stays in view where
+  /// it was. So does what is being typed.
+  void _follow() {
+    if (_row case final id?) {
+      final now = _source.find(id);
+      if (now != null && now != _selected.$1) {
+        final by = now - _selected.$1;
+        _selected = (now, _selected.$2);
+        if (_corner case (final r, final c)?) _corner = (math.max(0, r + by), c);
+        if (_editing case (_, final c)?) _editing = (now, c);
+        if (_vertical.hasClients) {
+          // After the build, when the grid knows its new length.
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted || !_vertical.hasClients) return;
+            final p = _vertical.position;
+            _vertical.jumpTo((p.pixels + by * _rowHeight).clamp(0, p.maxScrollExtent));
+          });
+        }
+      } else if (now == null && _editing != null) {
+        // Its row is gone, but not what was typed: it would be a new row's.
+        _row = null;
+      }
+    }
+    final (r, c) = _selected;
+    _selected = (math.min(r, _rows - 1), math.min(c, math.max(0, widget.columns.length - 1)));
+    if (_corner case (final r, final c)?) {
+      _corner = (math.min(r, _rows - 1), math.min(c, math.max(0, widget.columns.length - 1)));
+    }
+  }
+
+  void _pick((int, int) cell, {(int, int)? to}) {
+    _selected = cell;
+    _corner = to == cell ? null : to;
+    _row = cell.$1 < _source.rows ? _source.read(cell.$1, 1)?.firstOrNull?.$1 : null;
+  }
+
+  void select(CellRange r) => setState(() => _pick((r.top, r.left), to: (r.bottom, r.right)));
+  void focus() => _focus.requestFocus();
+
+  /// Selects a cell and brings it into view.
+  void go(int row, int column) {
+    _pick((row, column));
+    _move(0, 0);
+  }
+
+  /// Changes a cell where it is, starting with [typed].
+  void edit({String? typed}) {
+    if (widget.readOnly || widget.columns.isEmpty) return;
+    final (row, column) = _selected;
+    _corner = null;
+    _move(0, 0);
+    _had = _source.whole(row, column) ?? '';
+    final text = typed ?? _had;
+    _field.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
+    setState(() {
+      _wrong = null;
+      _typedOver = typed != null;
+      _editing = (row, column);
+    });
+    _fieldFocus.requestFocus();
+  }
+
+  /// Takes over what was typed, or leaves the cell as it was. False: it
+  /// cannot be taken over, and is still there to be corrected.
+  bool finish({bool keep = true}) {
+    final at = _editing;
+    if (at == null) return true;
+    if (keep && _field.text != _had) {
+      // While it is written the rows change; that is not to end it again.
+      _editing = null;
+      final row = _row == null && at.$1 < _source.rows ? _source.rows : at.$1;
+      final wrong = _source.write(row, at.$2, _field.text);
+      if (wrong != null) {
+        setState(() {
+          _editing = at;
+          _wrong = wrong;
+        });
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _editing != null) _fieldFocus.requestFocus();
+        });
+        return false;
+      }
+    }
+    _editing = null;
+    if (mounted) setState(() {});
+    return true;
+  }
+
+  /// Keeps what was typed and goes on to the cell beside it.
+  void _next(int rows, int columns) {
+    if (!finish()) return;
+    _focus.requestFocus();
+    _move(rows, columns);
+  }
+
+  double _width(int i) => _widths[widget.columns[i].id ?? ''] ?? _first(widget.columns[i]);
+  static double _first(GridColumn c) =>
+      c.id == null ? 96 : (math.max(c.name.length, c.right ? 9 : 14) * 8.0 + 24).clamp(72.0, 320.0);
+
+  /// [extend]: the first cell stays, and all up to there is selected.
+  void _move(int rows, int columns, {bool extend = false}) {
+    if (widget.columns.isEmpty) return;
+    final (r, c) = (extend ? _corner : null) ?? _selected;
+    final to = ((r + rows).clamp(0, _rows - 1), (c + columns).clamp(0, widget.columns.length - 1));
+    setState(() => extend ? _corner = to : _pick(to));
+    _show(to);
+  }
+
+  void _show((int, int) cell) {
+    if (!_vertical.hasClients) return;
+    final p = _vertical.position;
+    final top = cell.$1 * _rowHeight;
+    if (top < p.pixels) {
+      _vertical.jumpTo(top);
+    } else if (top + _rowHeight > p.pixels + p.viewportDimension) {
+      _vertical.jumpTo(math.min(top + _rowHeight - p.viewportDimension, p.maxScrollExtent));
+    }
+    final at = cell.$2, h = _horizontal.position;
+    if (at < widget.frozen) return;
+    var left = 0.0, stays = 0.0;
+    for (var i = 0; i < at; i++) {
+      left += _width(i);
+      if (i < widget.frozen) stays += _width(i);
+    }
+    if (left - stays < h.pixels) {
+      _horizontal.jumpTo(math.max(0, left - stays));
+    } else if (left + _width(at) > h.pixels + h.viewportDimension) {
+      _horizontal.jumpTo(math.min(left - stays, left + _width(at) - h.viewportDimension).clamp(0, h.maxScrollExtent));
+    }
+  }
+
+  KeyEventResult _key(FocusNode _, KeyEvent e) {
+    if (e is KeyUpEvent || _editing != null || widget.columns.isEmpty) return KeyEventResult.ignored;
+    final page = _vertical.hasClients ? _vertical.position.viewportDimension ~/ _rowHeight - 1 : 20;
+    final k = e.logicalKey;
+    final keys = HardwareKeyboard.instance;
+    final command = keys.isMetaPressed || keys.isControlPressed;
+    final shift = keys.isShiftPressed;
+    final can = !widget.readOnly;
+    if (command) {
+      switch (k) {
+        case LogicalKeyboardKey.keyC:
+          _source.copy(range, cut: false);
+        case LogicalKeyboardKey.keyX when can:
+          _source.copy(range, cut: true);
+        case LogicalKeyboardKey.keyV when can:
+          if (e is KeyDownEvent) paste();
+        case LogicalKeyboardKey.keyZ when can:
+          shift ? _source.redo() : _source.undo();
+        case LogicalKeyboardKey.keyY when can:
+          _source.redo();
+        case LogicalKeyboardKey.keyD when can && range.bottom > range.top:
+          final r = range;
+          _fill(CellRange((r.top, r.left), (r.top, r.right)), r);
+        case LogicalKeyboardKey.keyA:
+          select(CellRange((0, 0), (math.max(0, _source.rows - 1), widget.columns.length - 1)));
+        case LogicalKeyboardKey.arrowDown:
+          // To the last row, and from there to the end of the empty ones.
+          final last = _source.rows - 1, now = (shift ? _corner : null)?.$1 ?? _selected.$1;
+          _move((now < last ? last : _rows - 1) - now, 0, extend: shift);
+        case LogicalKeyboardKey.arrowUp:
+          _move(-_rows, 0, extend: shift);
+        case LogicalKeyboardKey.arrowLeft:
+          _move(0, -widget.columns.length, extend: shift);
+        case LogicalKeyboardKey.arrowRight:
+          final last = widget.columns.lastIndexWhere((c) => c.id != null);
+          final now = (shift ? _corner : null)?.$2 ?? _selected.$2;
+          _move(0, (now < last ? last : widget.columns.length - 1) - now, extend: shift);
+        case LogicalKeyboardKey.home:
+          _move(-_rows, -widget.columns.length, extend: shift);
+        case LogicalKeyboardKey.end:
+          final last = widget.columns.lastIndexWhere((c) => c.id != null);
+          final (r, c) = (shift ? _corner : null) ?? _selected;
+          _move(_source.rows - 1 - r, last - c, extend: shift);
+        default:
+          return KeyEventResult.ignored;
+      }
+      return KeyEventResult.handled;
+    }
+    final (int, int)? step = switch (k) {
+      LogicalKeyboardKey.arrowDown => (1, 0),
+      LogicalKeyboardKey.arrowUp => (-1, 0),
+      LogicalKeyboardKey.arrowLeft => (0, -1),
+      LogicalKeyboardKey.arrowRight => (0, 1),
+      LogicalKeyboardKey.pageDown => (page, 0),
+      LogicalKeyboardKey.pageUp => (-page, 0),
+      LogicalKeyboardKey.home => (0, -widget.columns.length),
+      LogicalKeyboardKey.end => (0, widget.columns.length),
+      _ => null,
+    };
+    if (step != null) {
+      _move(step.$1, step.$2, extend: shift);
+      return KeyEventResult.handled;
+    }
+    switch (k) {
+      case LogicalKeyboardKey.tab:
+        _move(0, shift ? -1 : 1);
+        return KeyEventResult.handled;
+      case LogicalKeyboardKey.enter || LogicalKeyboardKey.numpadEnter:
+        _move(shift ? -1 : 1, 0);
+        return KeyEventResult.handled;
+      case LogicalKeyboardKey.f2:
+        edit();
+        return KeyEventResult.handled;
+      case LogicalKeyboardKey.delete || LogicalKeyboardKey.backspace:
+        if (can) _source.empty(range);
+        return KeyEventResult.handled;
+      case LogicalKeyboardKey.escape:
+        setState(() => _corner = null);
+        return KeyEventResult.handled;
+    }
+    final typed = e.character;
+    if (can && typed != null && typed.isNotEmpty && typed.codeUnitAt(0) >= 32 && !keys.isAltPressed ||
+        can && typed != null && keys.isAltPressed && typed.length == 1 && typed.codeUnitAt(0) > 32) {
+      edit(typed: typed);
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  Future<void> paste() async {
+    final to = await _source.paste(range);
+    if (mounted && to != null) select(to);
+  }
+
+  Future<void> _fill(CellRange from, CellRange to) async {
+    if (await _source.fill(from, to) && mounted) select(to);
+  }
+
+  void _tap(Offset at) {
+    if (!finish()) return;
+    _focus.requestFocus();
+    final grid = _grid!;
+    final shift = HardwareKeyboard.instance.isShiftPressed;
+    final now = DateTime.now();
+    final last = math.max(0, _source.rows - 1);
+    final (int, int) place;
+    if (grid.headAt(at) case final column?) {
+      place = (-1, column);
+      setState(() => _pick((0, shift ? _selected.$2 : column), to: (last, column)));
+    } else if (grid.rowAt(at) case final row?) {
+      place = (row, -1);
+      setState(() => _pick((shift ? _selected.$1 : row, 0), to: (row, widget.columns.length - 1)));
+    } else if (grid.cellAt(at) case final cell?) {
+      place = cell;
+      setState(() => shift ? _corner = cell : _pick(cell));
+    } else {
+      return;
+    }
+    if (place == _tapped && now.difference(_tappedAt) < kDoubleTapTimeout) {
+      _tapped = null;
+      if (place.$1 < 0) {
+        if (!widget.readOnly) _source.rename(place.$2);
+      } else if (place.$2 >= 0) {
+        edit();
+      }
+      return;
+    }
+    _tapped = place;
+    _tappedAt = now;
+  }
+
+  void _menu(TapUpDetails d) {
+    if (!finish()) return;
+    final grid = _grid!, at = d.localPosition;
+    _focus.requestFocus();
+    final last = math.max(0, _source.rows - 1), wide = widget.columns.length - 1;
+    GridPart part;
+    if (grid.headAt(at) case final column?) {
+      part = GridPart.column;
+      setState(() => _pick((0, column), to: (last, column)));
+    } else if (grid.rowAt(at) case final row?) {
+      part = GridPart.rows;
+      final r = range;
+      if (!(r.has(row, 0) && r.has(row, wide))) setState(() => _pick((row, 0), to: (row, wide)));
+    } else if (grid.cellAt(at) case (final row, final column)?) {
+      part = GridPart.cells;
+      // On one of those selected: it is about all of them.
+      if (!range.has(row, column)) setState(() => _pick((row, column)));
+    } else {
+      return;
+    }
+    _source.menu(d.globalPosition, range, part);
+  }
+
+  void _hover(Offset at) {
+    final grid = _grid;
+    if (grid == null) return;
+    final now = grid.edgeAt(at) != null
+        ? SystemMouseCursors.resizeColumn
+        : !widget.readOnly && grid.onCorner(at)
+        ? SystemMouseCursors.precise
+        : MouseCursor.defer;
+    if (now != _cursor) setState(() => _cursor = now);
+  }
+
+  void _dragFrom(DragStartDetails d) {
+    final grid = _grid!;
+    _mouse = d.localPosition;
+    if (grid.edgeAt(_mouse) case final column? when widget.columns[column].id != null) {
+      _widening = column;
+      return;
+    }
+    if (!finish()) return;
+    _focus.requestFocus();
+    if (!widget.readOnly && grid.onCorner(_mouse)) {
+      _drawing = true;
+    } else if (grid.rowAt(_mouse) case final row?) {
+      _selectingRows = true;
+      setState(() => _pick((row, 0), to: (row, widget.columns.length - 1)));
+    } else if (grid.cellAt(_mouse) case final cell?) {
+      _selecting = true;
+      setState(() => _pick(cell));
+    }
+  }
+
+  void _dragTo(DragUpdateDetails d) {
+    if (_widening case final column?) {
+      final id = widget.columns[column].id!;
+      setState(() => _widths[id] = math.max(32, _width(column) + d.delta.dx));
+      return;
+    }
+    if (!_drawing && !_selecting && !_selectingRows) return;
+    _mouse = d.localPosition;
+    _reach();
+    // Past the edge it goes on by itself.
+    _along ??= Timer.periodic(const Duration(milliseconds: 50), (_) {
+      final grid = _grid;
+      if (grid == null) return;
+      final (x, y) = grid.beyond(_mouse);
+      if (x == 0 && y == 0) return;
+      final (h, v) = (_horizontal.position, _vertical.position);
+      if (y != 0) _vertical.jumpTo((v.pixels + y).clamp(0, v.maxScrollExtent));
+      if (x != 0) _horizontal.jumpTo((h.pixels + x).clamp(0, h.maxScrollExtent));
+      _reach();
+    });
+  }
+
+  void _reach() {
+    final cell = _grid?.nearest(_mouse);
+    if (cell == null) return;
+    if (_selecting || _selectingRows) {
+      final to = _selectingRows ? (cell.$1, widget.columns.length - 1) : cell;
+      if (to != (_corner ?? _selected)) setState(() => _corner = to);
+      return;
+    }
+    // In one direction: the one it was drawn further in.
+    final r = range;
+    final down = cell.$1 > r.bottom ? cell.$1 - r.bottom : math.min(0, cell.$1 - r.top);
+    final right = cell.$2 > r.right ? cell.$2 - r.right : math.min(0, cell.$2 - r.left);
+    final to = down.abs() >= right.abs()
+        ? CellRange((math.min(r.top, cell.$1), r.left), (math.max(r.bottom, cell.$1), r.right))
+        : CellRange((r.top, math.min(r.left, cell.$2)), (r.bottom, math.max(r.right, cell.$2)));
+    if (to != _drawn) setState(() => _drawn = to);
+  }
+
+  void _dragEnd({bool keep = true}) {
+    _along?.cancel();
+    _along = null;
+    final (from, to, drew) = (range, _drawn, _drawing);
+    setState(() {
+      _drawing = _selecting = _selectingRows = false;
+      _widening = null;
+      _drawn = null;
+    });
+    if (keep && drew && to != null && to != from) _fill(from, to);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = ColorScheme.of(context);
+    final grid = Focus(
+      focusNode: _focus,
+      autofocus: widget.autofocus,
+      onKeyEvent: _key,
+      child: Scrollbar(
+        controller: _vertical,
+        thumbVisibility: true,
+        interactive: true,
+        child: Scrollbar(
+          controller: _horizontal,
+          thumbVisibility: true,
+          notificationPredicate: (n) => n.metrics.axis == Axis.horizontal,
+          child: Scrollable(
+            controller: _vertical,
+            physics: const ClampingScrollPhysics(),
+            viewportBuilder: (context, vertical) => Scrollable(
+              controller: _horizontal,
+              physics: const ClampingScrollPhysics(),
+              axisDirection: AxisDirection.right,
+              viewportBuilder: (context, horizontal) => GestureDetector(
+                onTapUp: (d) => _tap(d.localPosition),
+                onSecondaryTapUp: _menu,
+                child: MouseRegion(
+                  cursor: _cursor,
+                  onHover: (e) => _hover(e.localPosition),
+                  child: GestureDetector(
+                    supportedDevices: const {PointerDeviceKind.mouse},
+                    dragStartBehavior: DragStartBehavior.down,
+                    onPanStart: _dragFrom,
+                    onPanUpdate: _dragTo,
+                    onPanEnd: (_) => _dragEnd(),
+                    onPanCancel: () => _dragEnd(keep: false),
+                    child: _GridBody(
+                      key: _body,
+                      vertical: vertical,
+                      horizontal: horizontal,
+                      columns: widget.columns,
+                      widths: [for (var i = 0; i < widget.columns.length; i++) _width(i)],
+                      filled: _source.rows,
+                      rows: _rows,
+                      rowHeight: _rowHeight,
+                      frozen: math.min(widget.frozen, widget.columns.length),
+                      source: _source,
+                      selected: _selected,
+                      range: range,
+                      drawn: _drawn,
+                      corner: !widget.readOnly && _editing == null,
+                      revision: widget.revision,
+                      colors: colors,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    return LayoutBuilder(
+      builder: (context, _) => Stack(
+        children: [
+          Positioned.fill(child: grid),
+          if (_editing case (final row, final column)) _editor(row, column, colors),
+        ],
+      ),
+    );
+  }
+
+  Widget _editor(int row, int column, ColorScheme colors) {
+    final grid = _grid!;
+    final at = grid.cellRect(row, column);
+    final edge = _wrong == null ? colors.primary : colors.error;
+    // It scrolls with its cell, under the heads.
+    return Positioned.fill(
+      left: grid.gutter,
+      top: grid.headHeight,
+      child: Stack(
+        children: [
+          Positioned(
+            left: at.left - grid.gutter,
+            top: at.top - grid.headHeight,
+            child: CallbackShortcuts(
+              bindings: {
+                const SingleActivator(LogicalKeyboardKey.escape): () {
+                  finish(keep: false);
+                  _focus.requestFocus();
+                },
+                const SingleActivator(LogicalKeyboardKey.tab): () => _next(0, 1),
+                const SingleActivator(LogicalKeyboardKey.tab, shift: true): () => _next(0, -1),
+                const SingleActivator(LogicalKeyboardKey.enter): () => _next(1, 0),
+                const SingleActivator(LogicalKeyboardKey.numpadEnter): () => _next(1, 0),
+                const SingleActivator(LogicalKeyboardKey.enter, shift: true): () => _next(-1, 0),
+                const SingleActivator(LogicalKeyboardKey.enter, alt: true): _newLine,
+                // Typed over, the arrows go on; else they go in the text.
+                if (_typedOver) ...{
+                  const SingleActivator(LogicalKeyboardKey.arrowDown): () => _next(1, 0),
+                  const SingleActivator(LogicalKeyboardKey.arrowUp): () => _next(-1, 0),
+                  const SingleActivator(LogicalKeyboardKey.arrowLeft): () => _next(0, -1),
+                  const SingleActivator(LogicalKeyboardKey.arrowRight): () => _next(0, 1),
+                },
+              },
+              child: Column(
+                crossAxisAlignment: .start,
+                children: [
+                  Material(
+                    color: colors.surface,
+                    elevation: 2,
+                    shape: Border.all(color: edge, width: 2),
+                    child: SizedBox(
+                      width: at.width,
+                      child: TextField(
+                        controller: _field,
+                        focusNode: _fieldFocus,
+                        autocorrect: false,
+                        enableSuggestions: false,
+                        minLines: 1,
+                        maxLines: 8,
+                        textAlign: widget.columns[column].right ? TextAlign.right : TextAlign.left,
+                        style: const TextStyle(fontSize: 13),
+                        onChanged: (_) {
+                          if (_wrong != null) setState(() => _wrong = null);
+                        },
+                        decoration: const InputDecoration(
+                          isCollapsed: true,
+                          border: InputBorder.none,
+                          contentPadding: EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (_wrong case final w?)
+                    Material(
+                      color: colors.errorContainer,
+                      elevation: 2,
+                      child: Container(
+                        constraints: const BoxConstraints(maxWidth: 360),
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        child: Text(w, style: TextStyle(color: colors.onErrorContainer, fontSize: 12.5)),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _newLine() {
+    final s = _field.selection;
+    if (!s.isValid) return;
+    _field.value = TextEditingValue(
+      text: _field.text.replaceRange(s.start, s.end, '\n'),
+      selection: TextSelection.collapsed(offset: s.start + 1),
+    );
+  }
+}
+
+class _GridBody extends LeafRenderObjectWidget {
+  const _GridBody({
+    super.key,
+    required this.vertical,
+    required this.horizontal,
+    required this.columns,
+    required this.widths,
+    required this.filled,
+    required this.rows,
+    required this.rowHeight,
+    required this.frozen,
+    required this.source,
+    required this.selected,
+    required this.range,
+    required this.drawn,
+    required this.corner,
+    required this.revision,
+    required this.colors,
+  });
+
+  final ViewportOffset vertical;
+  final ViewportOffset horizontal;
+  final List<GridColumn> columns;
+  final List<double> widths;
+
+  /// The rows there are, and with the empty ones below.
+  final int filled, rows;
+  final double rowHeight;
+  final int frozen;
+  final GridSource source;
+  final (int, int) selected;
+  final CellRange range;
+
+  /// Up to where it is being drawn.
+  final CellRange? drawn;
+
+  /// Whether it has a corner to draw it by.
+  final bool corner;
+  final int revision;
+  final ColorScheme colors;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderGrid(this);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderGrid renderObject) => renderObject.update(this);
+}
+
+/// A row ready to paint: a paragraph a cell, null for an empty one.
+class _Row {
+  _Row(this.cells);
+  final List<ui.Paragraph?> cells;
+  void dispose() {
+    for (final c in cells) {
+      c?.dispose();
+    }
+  }
+}
+
+class _RenderGrid extends RenderBox {
+  _RenderGrid(this._w);
+
+  _GridBody _w;
+  final _rows = SplayTreeMap<int, _Row>();
+  List<ui.Paragraph> _heads = [];
+
+  /// The rows held are of an earlier state: shown until there are others.
+  bool _old = false;
+
+  double get headHeight => _w.rowHeight + 4;
+  double get gutter => math.max(44, '${_w.rows}'.length * 8.0 + 16);
+
+  void update(_GridBody w) {
+    final old = _w;
+    _w = w;
+    if (attached && (old.vertical != w.vertical || old.horizontal != w.horizontal)) {
+      old.vertical.removeListener(markNeedsPaint);
+      old.horizontal.removeListener(markNeedsPaint);
+      w.vertical.addListener(markNeedsPaint);
+      w.horizontal.addListener(markNeedsPaint);
+    }
+    final widths = !_same(old.widths, w.widths);
+    if (!identical(old.columns, w.columns) || widths || old.colors != w.colors) {
+      _clear();
+    } else if (old.revision != w.revision) {
+      _old = true;
+    }
+    if (old.rows != w.rows || widths || old.frozen != w.frozen) markNeedsLayout();
+    markNeedsPaint();
+  }
+
+  static bool _same(List<double> a, List<double> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
+  void _clear() {
+    _drop();
+    for (final h in _heads) {
+      h.dispose();
+    }
+    _heads = [];
+  }
+
+  void _drop() {
+    for (final r in _rows.values) {
+      r.dispose();
+    }
+    _rows.clear();
+    _old = false;
+  }
+
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    _w.vertical.addListener(markNeedsPaint);
+    _w.horizontal.addListener(markNeedsPaint);
+  }
+
+  @override
+  void detach() {
+    _w.vertical.removeListener(markNeedsPaint);
+    _w.horizontal.removeListener(markNeedsPaint);
+    super.detach();
+  }
+
+  @override
+  void dispose() {
+    _clear();
+    super.dispose();
+  }
+
+  @override
+  bool hitTestSelf(Offset position) => true;
+
+  @override
+  bool get isRepaintBoundary => true;
+
+  @override
+  void performLayout() {
+    size = constraints.biggest;
+    final height = math.max(0.0, size.height - headHeight);
+    _w.vertical.applyViewportDimension(height);
+    _w.vertical.applyContentDimensions(0, math.max(0, _w.rows * _w.rowHeight - height));
+    final width = math.max(0.0, size.width - gutter);
+    _w.horizontal.applyViewportDimension(width);
+    _w.horizontal.applyContentDimensions(0, math.max(0, _w.widths.fold(0.0, (a, b) => a + b) - width));
+  }
+
+  double _left(int column) {
+    var x = gutter;
+    for (var i = 0; i < column; i++) {
+      x += _w.widths[i];
+    }
+    return column < _w.frozen ? x : x - _w.horizontal.pixels;
+  }
+
+  /// Up to where the columns that stay reach.
+  double get _stay => _w.frozen == 0 ? gutter : _left(_w.frozen - 1) + _w.widths[_w.frozen - 1];
+
+  /// Where a cell is, wide enough to type in and never outside the grid.
+  Rect cellRect(int row, int column) {
+    final width = math.min(math.max(_w.widths[column] + 1, 120.0), math.max(0.0, size.width - gutter));
+    final x = _left(column).clamp(gutter, math.max(gutter, size.width - width)).toDouble();
+    return Rect.fromLTWH(x, headHeight + row * _w.rowHeight - _w.vertical.pixels, width, _w.rowHeight + 1);
+  }
+
+  /// Where cells are, as far as they are in view.
+  Rect rangeRect(CellRange r) {
+    final y = headHeight - _w.vertical.pixels;
+    return Rect.fromLTRB(
+      _left(r.left),
+      y + r.top * _w.rowHeight,
+      _left(r.right) + _w.widths[r.right],
+      y + (r.bottom + 1) * _w.rowHeight,
+    );
+  }
+
+  bool onCorner(Offset p) {
+    if (!_w.corner || _w.range.right >= _w.widths.length) return false;
+    final at = rangeRect(_w.range).bottomRight;
+    return p.dx >= gutter && p.dy >= headHeight && (p.dx - at.dx).abs() <= 5 && (p.dy - at.dy).abs() <= 5;
+  }
+
+  /// How far to go on when the mouse is past the edge.
+  (double, double) beyond(Offset p) {
+    double past(double v, double from, double to) => v < from
+        ? math.max(-60, v - from)
+        : v > to
+        ? math.min(60, v - to)
+        : 0;
+    return (past(p.dx, gutter, size.width - 2), past(p.dy, headHeight, size.height - 2));
+  }
+
+  int? _columnAt(double x) {
+    if (x < gutter) return null;
+    for (var i = 0; i < _w.columns.length; i++) {
+      final from = _left(i);
+      // One that scrolls is not seen under those that stay.
+      if (i >= _w.frozen && x < _stay) return null;
+      if (x >= from && x < from + _w.widths[i]) return i;
+    }
+    return null;
+  }
+
+  /// The cell there, or the last one in that direction.
+  (int, int)? nearest(Offset p) {
+    if (_w.columns.isEmpty) return null;
+    final y = p.dy.clamp(headHeight, size.height - 1);
+    final row = ((y - headHeight + _w.vertical.pixels) ~/ _w.rowHeight).clamp(0, _w.rows - 1);
+    final x = p.dx.clamp(gutter, math.max(gutter, size.width - 1)).toDouble();
+    return (row, _columnAt(x) ?? _w.columns.length - 1);
+  }
+
+  /// The column whose right edge is there, in the heads.
+  int? edgeAt(Offset p) {
+    if (p.dy >= headHeight) return null;
+    for (var i = 0; i < _w.columns.length; i++) {
+      final x = _left(i) + _w.widths[i];
+      if (x > gutter && (i < _w.frozen || x > _stay) && (p.dx - x).abs() <= 4) return i;
+    }
+    return null;
+  }
+
+  int? headAt(Offset p) => p.dy < headHeight ? _columnAt(p.dx) : null;
+
+  int? rowAt(Offset p) => p.dx < gutter && p.dy >= headHeight ? _row(p.dy) : null;
+
+  int? _row(double y) {
+    final row = (y - headHeight + _w.vertical.pixels) ~/ _w.rowHeight;
+    return row < _w.rows ? row : null;
+  }
+
+  (int, int)? cellAt(Offset p) {
+    if (p.dy < headHeight) return null;
+    return switch ((_row(p.dy), _columnAt(p.dx))) {
+      (final row?, final column?) => (row, column),
+      _ => null,
+    };
+  }
+
+  ui.Paragraph _text(String s, double width, Color color, {bool right = false, bool strong = false}) {
+    final b =
+        ui.ParagraphBuilder(
+            ui.ParagraphStyle(
+              maxLines: 1,
+              ellipsis: '…',
+              fontSize: 13,
+              fontWeight: strong ? FontWeight.w600 : FontWeight.w400,
+              textAlign: right ? TextAlign.right : TextAlign.left,
+            ),
+          )
+          ..pushStyle(ui.TextStyle(color: color, fontFeatures: const [ui.FontFeature.tabularFigures()]))
+          ..addText(s);
+    return b.build()..layout(ui.ParagraphConstraints(width: math.max(0, width - 14)));
+  }
+
+  /// A cell of one line. A number that does not fit is not cut, as it would
+  /// read as another.
+  ui.Paragraph _cell(String v, int c) {
+    final right = _w.columns[c].right;
+    final p = _text(v.replaceAll('\n', '↵'), _w.widths[c], _w.colors.onSurface, right: right);
+    if (!right || !p.didExceedMaxLines) return p;
+    p.dispose();
+    return _text('#' * math.max(1, (_w.widths[c] - 14) ~/ 9), _w.widths[c], _w.colors.onSurface, right: true);
+  }
+
+  /// Reads the rows of [from, to) not held yet.
+  void _fetch(int from, int to) {
+    to = math.min(to, _w.filled);
+    if (_old) {
+      // Another state: all in view are read again, or stay for now.
+      final w = from < to ? _w.source.read(from, to - from) : const <(String, List<String?>)>[];
+      if (w == null) return;
+      _drop();
+      return _keep(from, w);
+    }
+    while (from < to && _rows.containsKey(from)) {
+      from++;
+    }
+    while (to > from && _rows.containsKey(to - 1)) {
+      to--;
+    }
+    if (from >= to) return;
+    final w = _w.source.read(from, to - from);
+    if (w == null) return;
+    _keep(from, w);
+    // Two screens around stay.
+    final keep = (to - from) * 2 + 100;
+    while (_rows.isNotEmpty && _rows.firstKey()! < from - keep) {
+      _rows.remove(_rows.firstKey())!.dispose();
+    }
+    while (_rows.isNotEmpty && _rows.lastKey()! > to + keep) {
+      _rows.remove(_rows.lastKey())!.dispose();
+    }
+  }
+
+  void _keep(int from, Rows rows) {
+    for (final (i, (_, cells)) in rows.indexed) {
+      if (_rows.containsKey(from + i)) continue;
+      _rows[from + i] = _Row([
+        for (var c = 0; c < math.min(cells.length, _w.columns.length); c++)
+          if (cells[c] case final v?) _cell(v, c) else null,
+      ]);
+    }
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    final canvas = context.canvas;
+    final c = _w.colors;
+    final h = _w.rowHeight;
+    canvas.save();
+    canvas.clipRect(offset & size);
+    canvas.translate(offset.dx, offset.dy);
+    canvas.drawRect(Offset.zero & size, Paint()..color = c.surface);
+    final top = _w.vertical.pixels;
+    final first = math.max(0, top ~/ h);
+    final last = math.min(_w.rows, ((top + size.height - headHeight) / h).ceil());
+    if (first < last && _w.columns.isNotEmpty) _fetch(first, last);
+    final line = Paint()
+      ..color = c.outlineVariant.withValues(alpha: 0.6)
+      ..strokeWidth = 1;
+    final wait = Paint()..color = c.onSurface.withValues(alpha: 0.08);
+    final chosen = Paint()..color = c.primary.withValues(alpha: 0.12);
+    final frozen = _w.frozen;
+    final range = _w.range;
+
+    void columns(int from, int to) {
+      for (var i = from; i < to; i++) {
+        final x = _left(i);
+        final width = _w.widths[i];
+        if (x + width < gutter || x > size.width) continue;
+        for (var r = first; r < last; r++) {
+          final y = headHeight + r * h - top;
+          if (_w.selected != (r, i) && range.has(r, i)) canvas.drawRect(Rect.fromLTWH(x, y, width, h), chosen);
+          final row = _rows[r];
+          if (row == null) {
+            if (r < _w.filled && _w.columns[i].id != null) {
+              canvas.drawRRect(
+                RRect.fromLTRBR(x + 8, y + h * 0.3, x + width * 0.7, y + h * 0.7, const Radius.circular(3)),
+                wait,
+              );
+            }
+            continue;
+          }
+          final p = i < row.cells.length ? row.cells[i] : null;
+          if (p != null) canvas.drawParagraph(p, Offset(x + 7, y + (h - p.height) / 2));
+        }
+        canvas.drawLine(Offset(x + width, headHeight), Offset(x + width, size.height), line);
+      }
+    }
+
+    void marks() {
+      if (range.right >= _w.widths.length) return;
+      Paint edge(double w) => Paint()
+        ..color = c.primary
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = w;
+      final (r, i) = _w.selected;
+      canvas.drawRect(rangeRect(CellRange((r, i), (r, i))), edge(2));
+      if (!range.single) canvas.drawRect(rangeRect(range), edge(1));
+      if (_w.drawn case final d?) canvas.drawRect(rangeRect(d), edge(1.5));
+      if (_w.corner) {
+        final at = Rect.fromCenter(center: rangeRect(range).bottomRight, width: 7, height: 7);
+        canvas.drawRect(at.inflate(1), Paint()..color = c.surface);
+        canvas.drawRect(at, Paint()..color = c.primary);
+      }
+    }
+
+    final head = Paint()..color = c.surfaceContainerHigh;
+    final headOf = Paint()..color = c.primaryContainer;
+    void heads(int from, int to) {
+      if (_heads.length != _w.columns.length) {
+        _heads = [
+          for (final (i, col) in _w.columns.indexed)
+            _text(col.name, _w.widths[i], c.onSurface, right: col.right, strong: true),
+        ];
+      }
+      for (var i = from; i < to; i++) {
+        final x = _left(i);
+        if (x + _w.widths[i] < gutter || x > size.width) continue;
+        if (i >= range.left && i <= range.right) {
+          canvas.drawRect(Rect.fromLTWH(x, 0, _w.widths[i], headHeight), headOf);
+        }
+        canvas.drawParagraph(_heads[i], Offset(x + 7, (headHeight - _heads[i].height) / 2));
+        canvas.drawLine(Offset(x + _w.widths[i], 0), Offset(x + _w.widths[i], headHeight), line);
+      }
+    }
+
+    void lines(double from, double to) {
+      for (var r = first; r < last; r++) {
+        final y = headHeight + (r + 1) * h - top;
+        canvas.drawLine(Offset(from, y), Offset(to, y), line);
+      }
+    }
+
+    // The empty part beyond is a shade darker.
+    final end = headHeight + _w.filled * h - top;
+    void ground(double from, double to) {
+      canvas.drawRect(Rect.fromLTRB(from, headHeight, to, size.height), Paint()..color = c.surface);
+      if (end < size.height) {
+        canvas.drawRect(
+          Rect.fromLTRB(from, math.max(headHeight, end), to, size.height),
+          Paint()..color = c.surfaceContainerLow,
+        );
+      }
+    }
+
+    ground(gutter, size.width);
+    lines(gutter, size.width);
+    columns(frozen, _w.columns.length);
+    marks();
+    canvas.drawRect(Rect.fromLTWH(0, 0, size.width, headHeight), head);
+    heads(frozen, _w.columns.length);
+    if (frozen > 0) {
+      final right = _stay;
+      ground(gutter, right);
+      canvas.drawRect(Rect.fromLTRB(gutter, 0, right, headHeight), head);
+      lines(gutter, right);
+      columns(0, frozen);
+      canvas.save();
+      canvas.clipRect(Rect.fromLTRB(gutter, headHeight, range.left < frozen ? size.width : gutter, size.height));
+      if (range.left < frozen) marks();
+      canvas.restore();
+      canvas.drawRect(Rect.fromLTRB(gutter, 0, right, headHeight), head);
+      heads(0, frozen);
+      canvas.drawLine(
+        Offset(right, 0),
+        Offset(right, size.height),
+        Paint()
+          ..color = c.outline
+          ..strokeWidth = 1.5,
+      );
+    }
+    canvas.drawRect(Rect.fromLTWH(0, 0, gutter, size.height), Paint()..color = c.surfaceContainer);
+    canvas.save();
+    canvas.clipRect(Rect.fromLTRB(0, headHeight, gutter, size.height));
+    for (var r = first; r < last; r++) {
+      final y = headHeight + r * h - top;
+      if (r >= range.top && r <= range.bottom) canvas.drawRect(Rect.fromLTWH(0, y, gutter, h), headOf);
+      final p = _text(
+        '${r + 1}',
+        gutter,
+        r < _w.filled ? c.onSurfaceVariant : c.outline.withValues(alpha: 0.6),
+        right: true,
+      );
+      canvas.drawParagraph(p, Offset(7, y + (h - p.height) / 2));
+      p.dispose();
+    }
+    lines(0, gutter);
+    canvas.restore();
+    canvas.drawRect(Rect.fromLTWH(0, 0, gutter, headHeight), head);
+    canvas.drawLine(Offset(0, headHeight), Offset(size.width, headHeight), line);
+    canvas.restore();
+  }
+}

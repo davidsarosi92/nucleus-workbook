@@ -3,10 +3,10 @@
 A spreadsheet with a real database beneath it, for people whose work lives in
 Excel files.
 
-> **Nothing here can be used yet.** What is to be built, and in which order, is
-> in [PLAN.md](PLAN.md); how what is there works, in [DOCS.md](DOCS.md).
+> **It is being built, and there is no release yet.** What is still to come, and in
+> which order, is in [PLAN.md](PLAN.md); how what is there works, in [DOCS.md](DOCS.md).
 
-![The window as it is now](docs/screenshots/start.png)
+![The window as it is now](docs/screenshots/sheet.png)
 
 - **A plain program with files.** A workbook is opened, edited and saved. No
   account, no network, no database to install.

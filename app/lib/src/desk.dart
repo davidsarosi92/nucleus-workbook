@@ -17,6 +17,7 @@ import 'book.dart';
 import 'core.dart';
 import 'dialogs.dart';
 import 'files.dart';
+import 'sheets.dart';
 
 class DeskPage extends StatefulWidget {
   const DeskPage({super.key, required this.parts, required this.args});
@@ -165,7 +166,7 @@ class _DeskPageState extends State<DeskPage> {
   Future<bool> leave() async {
     final b = book;
     if (b == null) return true;
-    if (busy) return false;
+    if (busy || b.working) return false;
     var lose = false;
     if (b.unsaved) {
       if (b.path != null && Book.savesItself && b.trouble == null) {
@@ -208,6 +209,7 @@ class _DeskPageState extends State<DeskPage> {
   @override
   Widget build(BuildContext context) {
     final b = book;
+    b?.language = Localizations.localeOf(context).languageCode == 'hu' ? 'hu' : 'en';
     final command = Platform.isMacOS;
     SingleActivator key(LogicalKeyboardKey k, {bool shift = false}) =>
         SingleActivator(k, meta: command, control: !command, shift: shift);
@@ -229,6 +231,9 @@ class _DeskPageState extends State<DeskPage> {
             children: [
               _Bar(
                 title: b == null ? words.appName : (b.path == null ? words.untitled : nameOf(b.path!)),
+                undo: b == null || b.readOnly || b.working
+                    ? null
+                    : (b.undoes == null ? null : b.undo, b.redoes == null ? null : b.redo),
                 state: b == null
                     ? null
                     : b.readOnly
@@ -267,12 +272,14 @@ class _DeskPageState extends State<DeskPage> {
                   ],
                 ],
               ),
-              if (busy) const LinearProgressIndicator(minHeight: 2),
+              if (busy || (b?.working ?? false)) const LinearProgressIndicator(minHeight: 2),
               if (b?.trouble case final e?)
                 _Notice(text: words.notSavedItself(told(words, e)), action: words.saveNow, onAction: save),
               if (b != null && b.readOnly)
                 _Notice(text: words.errReadOnly, action: words.saveAs, onAction: () => save(under: true)),
-              Expanded(child: b == null ? _first() : _Open(book: b)),
+              Expanded(
+                child: b == null ? _first() : SheetsPage(key: ValueKey(b), book: b),
+              ),
             ],
           ),
         ),
@@ -350,10 +357,13 @@ class _DeskPageState extends State<DeskPage> {
 /// The top of the window: the menu, the workbook's name, and whether it is
 /// saved.
 class _Bar extends StatelessWidget {
-  const _Bar({required this.title, required this.state, required this.menu});
+  const _Bar({required this.title, required this.state, required this.menu, this.undo});
   final String title;
   final String? state;
   final List<Widget> menu;
+
+  /// Taking back, and doing again; each null if there is nothing.
+  final (VoidCallback?, VoidCallback?)? undo;
 
   @override
   Widget build(BuildContext context) => Material(
@@ -368,6 +378,20 @@ class _Bar extends StatelessWidget {
             builder: (context, c, _) =>
                 TextButton(onPressed: () => c.isOpen ? c.close() : c.open(), child: Text(Words.of(context).file)),
           ),
+          if (undo case (final undo, final redo)) ...[
+            IconButton(
+              onPressed: undo,
+              icon: const Icon(Icons.undo, size: 18),
+              tooltip: Words.of(context).undo,
+              visualDensity: VisualDensity.compact,
+            ),
+            IconButton(
+              onPressed: redo,
+              icon: const Icon(Icons.redo, size: 18),
+              tooltip: Words.of(context).redo,
+              visualDensity: VisualDensity.compact,
+            ),
+          ],
           const SizedBox(width: 12),
           Flexible(
             child: Text(title, overflow: .ellipsis, style: TextTheme.of(context).titleSmall),
@@ -402,23 +426,5 @@ class _Notice extends StatelessWidget {
         ],
       ),
     ),
-  );
-}
-
-/// The workbook: for now the names of its sheets.
-class _Open extends StatelessWidget {
-  const _Open({required this.book});
-  final Book book;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      Expanded(child: Center(child: Text(Words.of(context).notYet))),
-      Row(
-        children: [
-          for (final s in book.sheets) Padding(padding: const EdgeInsets.all(12), child: Text(s['name'] as String)),
-        ],
-      ),
-    ],
   );
 }

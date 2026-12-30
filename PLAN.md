@@ -926,6 +926,12 @@ The trial's code is in `trial/` and is thrown away. What 0.2 made stays, in `cra
 - A marked copy of the workbench's `grid`, `cells`, `edits`, `core` (about 1,600 lines), rebuilt on 1.1's window.
 - Selection, typing, copy and paste with Excel both ways, filling down, sheet tabs, headers, row numbers, freezing.
 - *Done when* 1,000,000 rows scroll smoothly, and a row arriving from elsewhere moves neither the selection nor an unfinished edit.
+- **Done** (2026-12-30): a frame over 1,000,000 rows takes 2.5 ms, 3.5 ms for the slowest hundredth. A row put in above leaves the selection and what is
+  being typed on their row and in their place on the screen; if that row is deleted, what was typed becomes a new row.
+- *Decided:* beyond the last row and column the sheet goes on empty; writing there makes the row or column. What a new column holds is guessed from the first values put into it.
+- *Decided:* values are read and written in the window's language by the core (`typed.rs`), so that the clipboard, the cells and later the exports agree.
+- *Decided:* what does not fit in a paste is named, and only the rest is pasted if the user wants so.
+- *Left for later:* frozen rows, as the names of the columns are always seen; frozen columns and widths are kept in the file with the looks (1.5).
 
 **1.4 Columns, rules, order**
 - Adding, renaming, moving, hiding, changing type with a preview of what does not fit; input rules; sorting, filtering, finding and replacing; saved views.

@@ -211,6 +211,11 @@ impl Workbook {
         self.columns.iter().filter(move |c| c.sheet == sheet && !c.deleted)
     }
 
+    /// Those of a sheet that are deleted too.
+    pub(crate) fn every_column(&self, sheet: Id) -> impl Iterator<Item = &Column> {
+        self.columns.iter().filter(move |c| c.sheet == sheet)
+    }
+
     /// How many changes were ever made to it, those undone counted twice.
     pub fn changes(&mut self) -> Result<u64, Fault> {
         let r = self.engine.rows("SELECT value FROM wb_meta WHERE key = 'changes'", &[])?;
@@ -236,11 +241,17 @@ impl Workbook {
     /// Makes a change; the ids of what is new, in order.
     pub fn change(&mut self, change: &Change) -> Result<Vec<Id>, Fault> {
         let (steps, new) = self.plan(change)?;
+        self.done(change.name(), steps)?;
+        Ok(new)
+    }
+
+    /// Does steps as one change, which can be taken back.
+    pub(crate) fn done(&mut self, what: &'static str, steps: Vec<Step>) -> Result<(), Fault> {
         let back = self.go(steps)?;
         // What changed nothing is nothing to undo.
         if !back.is_empty() {
             self.redo.clear();
-            self.undo.push(Done { what: change.name(), back });
+            self.undo.push(Done { what, back });
             let mut size = 0;
             let keep = self.undo.iter().rev().take_while(|d| {
                 size += d.size();
@@ -249,7 +260,7 @@ impl Workbook {
             let old = self.undo.len() - keep.count();
             self.undo.drain(..old);
         }
-        Ok(new)
+        Ok(())
     }
 
     /// From here on nothing before can be taken back.
@@ -536,7 +547,12 @@ impl Workbook {
 
     /// Places for `n` rows before one, or last; and what has to be moved for
     /// them first.
-    fn room(&mut self, sheet: Id, before: Option<Id>, n: usize) -> Result<(Vec<Step>, Vec<Place>), Fault> {
+    pub(crate) fn room(
+        &mut self,
+        sheet: Id,
+        before: Option<Id>,
+        n: usize,
+    ) -> Result<(Vec<Step>, Vec<Place>), Fault> {
         let all = self.order(sheet)?;
         let at = match before {
             None => all.len(),
@@ -567,7 +583,7 @@ impl Workbook {
     }
 
     /// A sheet's rows in order.
-    fn order(&mut self, sheet: Id) -> Result<&Order, Fault> {
+    pub(crate) fn order(&mut self, sheet: Id) -> Result<&Order, Fault> {
         if !self.orders.contains_key(&sheet) {
             let all = self
                 .engine
@@ -594,7 +610,7 @@ impl Workbook {
     }
 
     /// The sheet a window is over.
-    fn seen(&self, view: u64) -> Result<Id, Fault> {
+    pub(crate) fn seen(&self, view: u64) -> Result<Id, Fault> {
         self.views.get(&view).copied().ok_or_else(|| Fault::new("no_view", format!("no window {view}")))
     }
 
@@ -675,14 +691,14 @@ fn named<'a>(name: &str, mut others: impl Iterator<Item = &'a str>) -> Result<St
 
 /// The cells that cannot be written, and why.
 #[derive(Default)]
-struct Wrong {
+pub(crate) struct Wrong {
     count: usize,
     cells: Vec<Value>,
     first: Option<Fault>,
 }
 
 impl Wrong {
-    fn add(&mut self, row: Value, column: Id, f: Fault) {
+    pub fn add(&mut self, row: Value, column: Id, f: Fault) {
         self.count += 1;
         if self.cells.len() < NAMED {
             self.cells.push(json!({"row": row, "column": column, "code": f.code, "with": f.with}));
@@ -691,7 +707,7 @@ impl Wrong {
     }
 
     /// The first one's reason, with all of them.
-    fn none(self) -> Result<(), Fault> {
+    pub fn none(self) -> Result<(), Fault> {
         match self.first {
             None => Ok(()),
             Some(f) => Err(f.with("count", self.count).with("cells", self.cells)),

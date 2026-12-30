@@ -1,7 +1,6 @@
 {
   "@@locale": "en",
   "appName": "Nucleus Workbook",
-  "notYet": "The sheets cannot be seen yet: the program is being built.",
   "engine": "Built-in nucleus: {version}",
   "@engine": {
     "placeholders": {
@@ -127,6 +126,127 @@
     "placeholders": {
       "reason": {
         "type": "String"
+      }
+    }
+  },
+  "undo": "Undo",
+  "redo": "Redo",
+  "rename": "Rename…",
+  "renameSheet": "Rename the sheet",
+  "moveLeft": "Move left",
+  "moveRight": "Move right",
+  "deleteSheet": "Delete the sheet",
+  "addSheet": "New sheet",
+  "rowCount": "{n, plural, =0{Empty} =1{1 row} other{{n} rows}}",
+  "@rowCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "columnName": "Column",
+  "newColumn": "Name this column…",
+  "renameColumn": "Rename the column…",
+  "deleteColumn": "Delete the column",
+  "freezeTo": "Keep in view up to here",
+  "unfreeze": "Let all columns scroll",
+  "cut": "Cut",
+  "copy": "Copy",
+  "paste": "Paste",
+  "empty": "Empty the cells",
+  "insertAbove": "{n, plural, =1{Insert a row above} other{Insert {n} rows above}}",
+  "@insertAbove": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "insertBelow": "{n, plural, =1{Insert a row below} other{Insert {n} rows below}}",
+  "@insertBelow": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "deleteRows": "{n, plural, =1{Delete the row} other{Delete {n} rows}}",
+  "@deleteRows": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "pasteWrong": "{n, plural, =1{1 value does not fit} other{{n} values do not fit}}",
+  "@pasteWrong": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "pasteRest": "Paste the rest",
+  "wrongAt": "Row {row}, {column}: {reason}",
+  "@wrongAt": {
+    "placeholders": {
+      "row": {
+        "type": "int"
+      },
+      "column": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "errNotANumber": "This column holds numbers.",
+  "errNotADate": "This column holds dates, such as 2026-12-30.",
+  "errNotAMoment": "This column holds dates with a time, such as 2026-12-30 14:05.",
+  "errNotATruth": "This column holds yes or no.",
+  "errRequired": "This may not be empty.",
+  "errTooSmall": "At least {limit}.",
+  "@errTooSmall": {
+    "placeholders": {
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
+  "errTooLarge": "At most {limit}.",
+  "@errTooLarge": {
+    "placeholders": {
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
+  "errNotInList": "This is not one of the choices.",
+  "errNoName": "A name has to be given.",
+  "errLongName": "A name has at most {limit} characters.",
+  "@errLongName": {
+    "placeholders": {
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
+  "errNameTaken": "There is a “{name}” already.",
+  "@errNameTaken": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "errTooFar": "That is too far below the last row.",
+  "errTooManyColumns": "A sheet has at most {limit} columns.",
+  "@errTooManyColumns": {
+    "placeholders": {
+      "limit": {
+        "type": "int"
       }
     }
   }

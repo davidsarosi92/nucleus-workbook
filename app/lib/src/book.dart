@@ -32,7 +32,14 @@ class Book extends ChangeNotifier {
   final int _number;
   late Map<String, dynamic> _is;
   Timer? _soon;
-  bool _saving = false, _closed = false;
+  bool _saving = false, _closed = false, _working = false;
+
+  /// How values are typed and shown: the window's language.
+  String language = 'en';
+
+  /// Much is being changed beside the window: nothing is asked until it is
+  /// done, as the answer would have to wait too.
+  bool get working => _working;
 
   /// Why it could not be saved by itself; it is not tried again until the
   /// user has done something about it.
@@ -61,7 +68,7 @@ class Book extends ChangeNotifier {
 
   /// After anything that may have changed it.
   void changed() {
-    if (_closed) return;
+    if (_closed || _working) return;
     _read();
     _soon?.cancel();
     if (unsaved && path != null && trouble == null && savesItself) _soon = Timer(pause, _saveItself);
@@ -75,6 +82,28 @@ class Book extends ChangeNotifier {
     return (done['new'] as List).cast();
   }
 
+  /// Does something that may change it.
+  dynamic act(String command, [Map<String, Object?> request = const {}]) {
+    final done = ask(command, request);
+    changed();
+    return done;
+  }
+
+  Future<dynamic> askLater(String command, Map<String, Object?> request) async {
+    _soon?.cancel();
+    _working = true;
+    notifyListeners();
+    try {
+      return await Core.later(command, {...request, 'book': _number});
+    } finally {
+      _working = false;
+      changed();
+    }
+  }
+
+  /// The same as [act] beside the window.
+  Future<dynamic> actLater(String command, Map<String, Object?> request) => askLater(command, request);
+
   bool undo() => _took('book.undo');
   bool redo() => _took('book.redo');
   bool _took(String command) {
@@ -84,7 +113,7 @@ class Book extends ChangeNotifier {
   }
 
   Future<void> _saveItself() async {
-    if (_closed || _saving) return changed();
+    if (_closed || _saving || _working) return changed();
     try {
       await save();
     } on CoreError catch (e) {
