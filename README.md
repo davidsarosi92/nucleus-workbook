@@ -38,4 +38,4 @@ privately: [SECURITY.md](SECURITY.md).
 
 Copyright © 2026 Dávid Sárosi. GNU Affero General Public License, version
 3 only: see [LICENSE](LICENSE). What came from elsewhere is in
-[THIRD_PARTY.md](THIRD_PARTY.md).
+[THIRD_PARTY.md](THIRD_PARTY.md); how that is kept, in [PROVENANCE.md](PROVENANCE.md).

@@ -93,7 +93,7 @@ BEGIN
             VALUE "FileDescription", "workbook" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "workbook" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 org.nucleusdb. All rights reserved." "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 David Sarosi. AGPL-3.0-only." "\0"
             VALUE "OriginalFilename", "workbook.exe" "\0"
             VALUE "ProductName", "workbook" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"

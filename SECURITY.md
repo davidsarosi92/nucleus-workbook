@@ -32,8 +32,14 @@ None yet. Later, the newest release.
 
 ## Scope
 
-There is no release yet. In scope is what is in this repository; what the
-program has to keep is in `PLAN.md` (§§10, 15, 16).
+There is no release yet, and the program opens no file, stores nothing and speaks
+to no network. In scope today: the C interface between the window and the core
+(`crates/ffi`), what is built in ([THIRD_PARTY.md](THIRD_PARTY.md)), and this
+repository's own workflows. What is opened, stored, sent or received is added
+here with the change that brings it.
+
+Known vulnerabilities of what is built in are looked up on every change and once
+a week.
 
 Problems of the database or its client belong to
 [nucleus's own policy](https://github.com/davidsarosi92/nucleus/security/policy).

@@ -24,7 +24,9 @@ The CLA's text is what counts; this list only sums it up.
 
 ## Where code comes from
 
-Code from elsewhere is agreed on first, and comes only under a licence that goes
+Others' ideas are written in this project's own code and credited in
+[ACKNOWLEDGEMENTS.md](ACKNOWLEDGEMENTS.md); their code is neither copied nor translated
+([PROVENANCE.md](PROVENANCE.md)). Where it cannot be helped, it is agreed on first, and comes only under a licence that goes
 with AGPL-3.0 (MIT, BSD, Apache-2.0, zlib, ISC), with its copyright line and
 licence kept. A new code file starts with its SPDX header.
 

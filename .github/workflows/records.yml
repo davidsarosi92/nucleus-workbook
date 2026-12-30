@@ -1,0 +1,38 @@
+name: Records
+
+# Where things come from (PROVENANCE.md), and known vulnerabilities of what is
+# built in: weekly too, as those come out without a change here.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "41 4 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  licences:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - run: python3 tools/provenance.py
+      - run: pipx run --spec "reuse[charset-normalizer]==6.3.0" reuse lint
+
+  advisories:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      VERSION: 2.8.1
+    steps:
+      - uses: actions/checkout@v5
+      - name: OSV-Scanner, checked against its release's sums
+        run: |
+          cd "$RUNNER_TEMP"
+          at="https://github.com/google/osv-scanner/releases/download/v$VERSION"
+          curl -fsSLO "$at/osv-scanner_linux_amd64"
+          curl -fsSL "$at/osv-scanner_SHA256SUMS" | grep ' osv-scanner_linux_amd64$' | sha256sum -c -
+          install -m 755 osv-scanner_linux_amd64 osv-scanner
+      - run: '"$RUNNER_TEMP/osv-scanner" scan source -L Cargo.lock -L app/pubspec.lock'

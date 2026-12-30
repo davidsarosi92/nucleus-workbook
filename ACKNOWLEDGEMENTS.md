@@ -1,0 +1,14 @@
+# Acknowledgements
+
+Ideas taken from others, written here in our own code. Files that came from elsewhere are in
+[THIRD_PARTY.md](THIRD_PARTY.md). A line is added when an idea is built in; § and milestone numbers are `PLAN.md`'s.
+
+## Built
+
+- **nucleus** — modules added through a registry, the core knowing nothing of them. `crates/book/src/registry.rs`; 0.1.
+- **nucleus workbench** — a Rust core asked in JSON through two C functions, built by the app's own hook. `crates/ffi`, `app/hook`; 0.1.
+
+## In the plan
+
+- **Microsoft Excel** — the names of functions and what they mean, in English and Hungarian (§7). From its documentation.
+- **nucleus's documentation** — merging a row by its columns with a stored function (§5.1).

@@ -83,6 +83,7 @@ version, phones and browsers.
 | D16 | Two ways of linking | **Editing together**, or one side as a **data source** that is only read; a database can be a source as well (§17) |
 | D17 | Working on a database | A workbook can also be opened **on a database**, reading and writing it; by choice, never needed (§15) |
 | D18 | Licence | AGPL-3.0-only, as nucleus and the workbench; contributions under the CLA |
+| D19 | Others' work | **Ideas are taken and credited, code is not copied.** Our own, from nucleus and the workbench, may be. The records are kept fresh with each change ([PROVENANCE.md](PROVENANCE.md)) |
 
 **Open:** which AI subscriptions can be used from inside the program (§16). Each provider's terms are
 read when step 3b begins. Through MCP the user's own assistant works in any case where it can use MCP servers.

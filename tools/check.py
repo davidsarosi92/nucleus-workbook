@@ -38,6 +38,7 @@ WINDOW = [(f"flutter test integration_test/app_test.dart -d {DEVICE}", APP)]
 OTHER = [
     (f"{sys.executable} scripts/cla.py selftest", ROOT),
     (f"{sys.executable} tools/third_party.py check", ROOT),
+    (f"{sys.executable} tools/provenance.py", ROOT),
 ]
 
 

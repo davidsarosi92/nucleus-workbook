@@ -7,6 +7,10 @@ What came from elsewhere:
   holder's work, AGPL-3.0-only and MIT, with third-party material of its
   own ([list](https://github.com/davidsarosi92/nucleus/blob/main/THIRD_PARTY.md)).
 
+- **The window's starters** in `app/linux/`, `app/macos/` and `app/windows/`, with the icon in them for now, are made by
+  `flutter create` of [Flutter](https://github.com/flutter/flutter) 3.50.1: © 2014 The Flutter Authors, BSD-3-Clause
+  ([text](LICENSES/BSD-3-Clause.txt)). Names and settings in them are ours.
+
 ## Compiled into the app
 
 <!-- made by tools/third_party.py from here on -->
