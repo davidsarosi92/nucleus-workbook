@@ -11,6 +11,10 @@ What came from elsewhere:
   `flutter create` of [Flutter](https://github.com/flutter/flutter) 3.50.1: © 2014 The Flutter Authors, BSD-3-Clause
   ([text](LICENSES/BSD-3-Clause.txt)). Names and settings in them are ours.
 
+- **The letters of a PDF** in `app/assets/fonts/` are [Noto Sans and Noto Sans Mono](https://github.com/notofonts/latin-greek-cyrillic):
+  © 2022 The Noto Project Authors, under the SIL Open Font License 1.1 ([text](LICENSES/OFL-1.1.txt)). Taken over from
+  nucleus workbench 0.8.0, `app/assets/fonts`.
+
 ## Compiled into the app
 
 <!-- made by tools/third_party.py from here on -->
@@ -116,3 +120,4 @@ Flutter itself is BSD-3-Clause. The app uses, each under the licence on its page
 - [hooks](https://pub.dev/packages/hooks) 2.2.0
 - [intl](https://pub.dev/packages/intl) 0.20.3
 - [material_ui](https://pub.dev/packages/material_ui) 1.14.0
+- [pdf](https://pub.dev/packages/pdf) 3.14.0

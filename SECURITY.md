@@ -43,7 +43,7 @@ There is no release yet, and the program speaks to no network. In scope today:
   from and names of kept views are in it for anyone to read. A workbook begun from one goes through the same look as any file.
 - **What an import remembers**: the file's name, its sheet's and its columns' names are kept in the workbook, not where the file was.
 - **Formulas** (`crates/book/src/formula`): a formula can come with a file from elsewhere. It can compute and nothing else: it reaches no file, no network and
-  no other statement. Its length, its depth and the texts it makes are limited. The window does not use them yet.
+  no other statement. Its length, its depth and the texts it makes are limited.
 - **Exporting**: a text that begins with `=` is written to CSV as it is, and a spreadsheet program may take it for a formula.
   To Excel it is written as text.
 - **What is stored** (`crates/book/src/desk.rs`): each open workbook is a folder in the user's own
@@ -52,6 +52,11 @@ There is no release yet, and the program speaks to no network. In scope today:
   workbook is closed. If the file has a password, the folder is encrypted too, with a key of its own that is kept beside it sealed with the password.
   Without a password it is not. Where a password is first given to a workbook that is open, what lay there unencrypted is deleted, but a disk may
   keep deleted blocks for a while. Where one is taken off, the key lies beside the folder until the workbook is closed. Names of recent files and settings are there too.
+- **Earlier states** (`crates/book/src/earlier.rs`) are whole copies of a workbook's file in the same data, under `earlier`. They stay when the workbook is
+  closed, and when its file is deleted, until the user deletes them or they are old enough. They have the password of the workbook: when one is given, changed or taken off, they are sealed
+  again with the next save. One that was under yet another password stays under that.
+- **Printing** writes a PDF into a folder of the system's temporary files, which only the user may read, and opens the system's reader. It holds what is on
+  the paper without any password, and is deleted when the workbook is closed, or by the system.
 - **A password** seals the file and that folder. Names of files and when they were worked on are not secret: `about.json`, `recent.json`.
 
 Also in scope: the C interface between the window and the core

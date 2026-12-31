@@ -70,6 +70,52 @@ impl Workbook {
         self.done("set_cells", steps)
     }
 
+    /// Writes some cells of one row by their columns, in one change; without a
+    /// row a new one, after the others. All that is wrong is told at once, by
+    /// column.
+    pub fn write_row(
+        &mut self,
+        view: u64,
+        row: Option<usize>,
+        cells: &HashMap<Id, Option<String>>,
+        how: &Entry,
+    ) -> Result<(), Fault> {
+        let (_, _, columns) = self.those(view, Area { top: 0, left: 0, bottom: 0, right: usize::MAX })?;
+        let mut wrong = serde_json::Map::new();
+        for c in &columns {
+            let given = cells.get(&c.id);
+            // Of a row that is there only what is given is looked at.
+            if given.is_none() && row.is_some() || !Self::is_typed(c) && given.is_none_or(Option::is_none) {
+                continue;
+            }
+            let typed = given.and_then(Option::as_deref);
+            let read = typed.map(|t| how.language.read(c.kind, t)).transpose();
+            if let Err(f) = read.and_then(|v| c.rules.check(c.kind, v.as_deref())) {
+                wrong.insert(c.id.to_string(), json!({"code": f.code, "text": f.text, "with": f.with}));
+            }
+        }
+        if !wrong.is_empty() {
+            return Err(Fault::new("wrong_fields", "some fields are wrong".into()).with("fields", wrong));
+        }
+        let steps = if let Some(row) = row {
+            if row >= self.count(view)? {
+                return Err(Fault::new("no_row", format!("no row {row}")));
+            }
+            let mut steps = vec![];
+            for (j, c) in columns.iter().enumerate() {
+                if let Some(v) = cells.get(&c.id) {
+                    steps.extend(self.entered(view, row, j, &[vec![v.clone()]], how, true)?);
+                }
+            }
+            steps
+        } else {
+            let all = columns.iter().map(|c| cells.get(&c.id).cloned().flatten()).collect();
+            let end = self.count(view)?;
+            self.entered(view, end, 0, &[all], how, true)?
+        };
+        self.done("set_cells", steps)
+    }
+
     /// Pasting and filling pass over a computed column; what is typed (`over`)
     /// is that cell's own.
     fn entered(

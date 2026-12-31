@@ -7,6 +7,9 @@ What a user or a program built on this one will notice. There is no release yet.
 - Workbooks are files (`.ncwb`): new, open, save, save as, recent files, a password, in English and Hungarian.
 - Sheets with a grid: typing, selecting, copying and pasting with Excel both ways, filling down and along, rows and columns put in and deleted, columns kept in view, undo.
 - Columns: moved, hidden, put in between, made to hold something else after a preview, with rules for what may be written into them, and lists to choose from.
+- A form shows one row at a time, with a field for each column, and tells at each field what is wrong with it.
+- Earlier states: before a file is written over it is put aside, each day and after each opening. They can be looked at, named, and gone back to; one a day stays for two weeks and one a month for a year. They have the workbook's password.
+- A sheet as PDF, or printed: as it looks, on A4 or Letter, all columns on one page if they can still be read.
 - Rows sorted in the order of a Hungarian or English dictionary, and filtered; finding and replacing; ways of looking at a sheet kept by name.
 - Cells, rows, columns and sheets formatted: letters, colours for the light and the dark window, borders, alignment, decimals, currencies, per cent, forms of dates. A narrower setting wins over a wider one, and the bar tells where each comes from.
 - Looks by condition: a column or a whole row looks different where a value is less, greater, equal or empty, or where a formula holds. Looks with a name, such as Header, Total and Warning: a change of one shows wherever it is used.

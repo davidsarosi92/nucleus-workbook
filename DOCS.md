@@ -29,6 +29,11 @@ in `with`, what the window needs besides to say it in the user's language.
 | `book.recover` a `left`, with a `password` or null | the same, for one of `desk.left` |
 | `book.save`, to another `path` or null, `over` or not | code `changed_outside`: the file is not as this workbook left it, and only `over` writes there |
 | `book.password` | sets the `password`, or with null takes it off; the file has it after the next save |
+| `earlier.list` of a `path` | the earlier states kept of that file: each when it was written (`at`, milliseconds since 1970), its `name` or null, its `size` |
+| `earlier.keep` of a `path`, a `name` or null | puts the file aside as it is now |
+| `earlier.open` of a `path`, `at`, a `password` or null, and the `book` itself if it is open | the state as a workbook that is only looked at; `book.describe` tells `earlier`, which file and when |
+| `earlier.go_back` of a `path`, `at` | that state becomes the file, and the file is put aside. Nobody may have it open |
+| `earlier.drop` of a `path`, `at` | deletes it |
 | `book.describe` | its sheets and columns, what `undo` and `redo` would take back or do again, and in `file` its path and whether it is saved, read only, recovered |
 | `book.change` with a `change` | the ids of what is `new`. A change is done whole or not at all |
 | `book.undo`, `book.redo` | whether there was anything |
@@ -51,6 +56,7 @@ in `with`, what the window needs besides to say it in the user's language.
 | `view.rows` with a `language` (`hu`, `en`) and a `limit` | the same as they are shown, cut after so many characters; `reasons` why formulas have no value, and `own`: the cells with something of their own, each row, column and formula, `null` for a value typed over a formula, and `left`: the cells whose formula something is left out of, each row and column. A hidden value is `•••` |
 | the same | also `reasons`: which row and column of those asked has no result, a code, and why in words |
 | `view.enter` of `cells` at a `top`, `left` | writes a block; rows and columns beyond the last are made |
+| `view.write_row` of a `row` (null: a new one), `cells` by column | writes them in one change; code `wrong_fields` with `fields`: what is wrong, by column |
 | `view.paste` of a `text` at an area `at` | the area it went to |
 | `view.fill` of an area `to` from one in it, `from` | numbers and days go on by their steps, the rest is repeated |
 | `view.empty`, `view.copy` of an area `at` | nothing; the text for the clipboard |
@@ -131,6 +137,7 @@ An open workbook is a database in a folder. `file::save(&db, path, lock)` writes
 | In `crates/book` | What it does |
 |---|---|
 | `tests/file.rs` | there and back, a password, damaged files, saving during work, killed while saving (`FILE_KILLS`), a full disk (`FILE_SMALL_DISK` names one of a few MB) |
+| `tests/earlier.rs` | ten days of work, each day's state opened again and compared with what it was; gone back to; sealed with the workbook's password |
 | `tests/desk.rs` | a workbook's life, two at one file, changed outside, left by a killed program, files that hold more than data; killed at any moment: `DESK_KILLS=1000 cargo test --release -p workbook-book --test desk killed` |
 | `examples/file.rs` | times, sizes and memory: `cargo run --release -p workbook-book --example file -- <new folder> <rows>` |
 

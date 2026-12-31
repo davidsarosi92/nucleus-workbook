@@ -23,7 +23,7 @@ use crate::typed::{Language, later};
 use crate::workbook::Workbook;
 
 /// Minutes the user's clock is ahead of the world's.
-static AHEAD: AtomicI32 = AtomicI32::new(0);
+pub(crate) static AHEAD: AtomicI32 = AtomicI32::new(0);
 
 /// Sets it; the window knows it.
 pub fn set_ahead(minutes: i32) {

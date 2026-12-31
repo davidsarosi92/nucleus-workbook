@@ -18,6 +18,8 @@ import 'core.dart';
 import 'dialogs.dart';
 import 'exchange.dart';
 import 'files.dart';
+import 'print.dart';
+import 'states.dart';
 import 'sheets.dart';
 
 class DeskPage extends StatefulWidget {
@@ -31,6 +33,9 @@ class DeskPage extends StatefulWidget {
 
 class _DeskPageState extends State<DeskPage> {
   Book? book;
+
+  /// The workbook as it is now, while an earlier state of it is looked at.
+  Book? present;
   var sheets = GlobalKey<SheetsPageState>();
   bool busy = false;
   List<String> recent = const [], templates = const [];
@@ -60,6 +65,7 @@ class _DeskPageState extends State<DeskPage> {
   void dispose() {
     life.dispose();
     book?.dispose();
+    present?.dispose();
     super.dispose();
   }
 
@@ -71,9 +77,9 @@ class _DeskPageState extends State<DeskPage> {
     if (mounted) setState(() => left = all);
   }
 
-  void take(Book? b) {
+  void take(Book? b, {bool keep = false}) {
     book?.removeListener(redraw);
-    book?.dispose();
+    if (!keep) book?.dispose();
     b?.addListener(redraw);
     setState(() {
       book = b;
@@ -155,6 +161,72 @@ class _DeskPageState extends State<DeskPage> {
     });
   }
 
+  Future<void> earlier() async {
+    final b = book!;
+    if (sheets.currentState?.sheet?.grid.finish() == false) return;
+    final at = await askEarlier(context, b);
+    if (at == null || !mounted) return;
+    if (b.unsaved && !await save()) return;
+    await run(() async {
+      final state = await unlocked(nameOf(b.path!), (p) => Book.earlier(b, at, password: p));
+      if (state == null) return;
+      take(state, keep: true);
+      setState(() => present = b);
+    });
+  }
+
+  /// From an earlier state to the workbook as it is.
+  Future<void> toPresent() async {
+    final state = book!, now = present!;
+    present = null;
+    // Not seen any more before it is closed: else it would still be asked.
+    take(now, keep: true);
+    await WidgetsBinding.instance.endOfFrame;
+    await state.close();
+    state.dispose();
+  }
+
+  /// The file becomes what it was then.
+  Future<void> goBack() async {
+    final (path, at) = book!.earlierOf!;
+    final sure = await choose(context, words.statesBackTitle, words.statesBackText, [(words.statesBack, true)]);
+    if (sure != true || !mounted) return;
+    await run(() async {
+      await toPresent();
+      final now = book!;
+      take(null, keep: true);
+      await WidgetsBinding.instance.endOfFrame;
+      await now.close();
+      now.dispose();
+      Core.ask('earlier.go_back', {'path': path, 'at': at});
+      await withPassword(nameOf(path), (p) => Book.open(path, password: p));
+    });
+  }
+
+  /// The sheet as it is seen, as PDF: saved, or opened to be printed.
+  Future<void> paper({required bool print}) async {
+    final b = book!, seen = sheets.currentState?.sheet;
+    if (seen == null || seen.grid.finish() == false) return;
+    final plan = await askPaper(context, seen, print: print);
+    if (plan == null || !mounted) return;
+    final name = (plan.title.isEmpty ? seen.name : plan.title).replaceAll(RegExp(r'[\\/:*?"<>|]'), ' ');
+    final path = print ? null : await Files.of.toSave(name, 'pdf');
+    if (!mounted || !print && path == null) return;
+    await run(() async {
+      final pdf = await paperOf(context, seen, plan, title(b));
+      try {
+        path == null ? await Files.of.print(name, pdf) : await writeWhole(path, pdf);
+      } on IOException catch (e) {
+        throw CoreError(e is FileSystemException ? e.osError?.message ?? e.message : '$e', 'io');
+      }
+    });
+  }
+
+  String title(Book b) => switch (b.earlierOf?.$1 ?? b.path) {
+    final String p => nameOf(p),
+    _ => words.untitled,
+  };
+
   Future<void> export() async {
     final b = book!, seen = sheets.currentState?.sheet;
     if (seen == null || seen.grid.finish() == false) return;
@@ -197,14 +269,18 @@ class _DeskPageState extends State<DeskPage> {
 
   /// Opens, and asks for the password as long as one is needed.
   Future<void> withPassword(String name, Future<Book> Function(String?) how) async {
+    if (await unlocked(name, how) case final b?) take(b);
+  }
+
+  Future<Book?> unlocked(String name, Future<Book> Function(String?) how) async {
     String? password;
     while (true) {
       try {
-        return take(await how(password));
+        return await how(password);
       } on CoreError catch (e) {
         if (e.code != 'locked' && e.code != 'wrong_password' || !mounted) rethrow;
         password = await askPassword(context, title: words.passwordOf(name), wrong: e.code == 'wrong_password');
-        if (password == null) return;
+        if (password == null) return null;
       }
     }
   }
@@ -232,6 +308,10 @@ class _DeskPageState extends State<DeskPage> {
     while (true) {
       try {
         await b.save(to: to, over: over);
+        // An earlier state that became a file of its own.
+        await present?.close();
+        present?.dispose();
+        present = null;
         return true;
       } on CoreError catch (e) {
         if (!mounted) return false;
@@ -255,6 +335,10 @@ class _DeskPageState extends State<DeskPage> {
     final b = book;
     if (b == null) return true;
     if (busy || b.working) return false;
+    if (present != null) {
+      await toPresent();
+      return leave();
+    }
     var lose = false;
     if (b.unsaved) {
       if (b.path != null && Book.savesItself && b.trouble == null) {
@@ -272,6 +356,7 @@ class _DeskPageState extends State<DeskPage> {
     }
     return run(() async {
       await b.close(lose: lose);
+      Files.forgetPrinted();
       take(null);
     });
   }
@@ -309,6 +394,7 @@ class _DeskPageState extends State<DeskPage> {
         if (b != null && can) ...{
           key(.keyS): save,
           key(.keyS, shift: true): () => save(under: true),
+          key(.keyP): () => paper(print: true),
           key(.keyW): leave,
         },
       },
@@ -318,7 +404,7 @@ class _DeskPageState extends State<DeskPage> {
           body: Column(
             children: [
               _Bar(
-                title: b == null ? words.appName : (b.path == null ? words.untitled : nameOf(b.path!)),
+                title: b == null ? words.appName : title(b),
                 undo: b == null || b.readOnly || b.working
                     ? null
                     : (b.undoes == null ? null : b.undo, b.redoes == null ? null : b.redo),
@@ -347,6 +433,10 @@ class _DeskPageState extends State<DeskPage> {
                       child: Text(words.saveAs),
                     ),
                     MenuItemButton(onPressed: can ? saveTemplate : null, child: Text(words.templateSave)),
+                    MenuItemButton(
+                      onPressed: can && b.path != null && !b.readOnly ? earlier : null,
+                      child: Text(words.statesMenu),
+                    ),
                     CheckboxMenuButton(
                       value: Book.savesItself,
                       onChanged: (on) {
@@ -359,6 +449,12 @@ class _DeskPageState extends State<DeskPage> {
                     const Divider(height: 8),
                     MenuItemButton(onPressed: can && !b.readOnly ? bring : null, child: Text(words.importMenu)),
                     MenuItemButton(onPressed: can ? export : null, child: Text(words.exportMenu)),
+                    MenuItemButton(onPressed: can ? () => paper(print: false) : null, child: Text(words.paperPdf)),
+                    MenuItemButton(
+                      onPressed: can ? () => paper(print: true) : null,
+                      shortcut: key(.keyP),
+                      child: Text(words.paperPrint),
+                    ),
                     const Divider(height: 8),
                     MenuItemButton(onPressed: can ? leave : null, shortcut: key(.keyW), child: Text(words.close)),
                   ],
@@ -367,7 +463,14 @@ class _DeskPageState extends State<DeskPage> {
               if (busy || (b?.working ?? false)) const LinearProgressIndicator(minHeight: 2),
               if (b?.trouble case final e?)
                 _Notice(text: words.notSavedItself(told(words, e)), action: words.saveNow, onAction: save),
-              if (b != null && b.readOnly)
+              if (b?.earlierOf case (_, final at)?)
+                _Notice(
+                  text: words.statesNotice(momentOf(context, at)),
+                  action: words.statesBack,
+                  onAction: busy ? null : goBack,
+                  more: (words.statesNow, busy ? null : () => run(toPresent)),
+                )
+              else if (b != null && b.readOnly)
                 _Notice(text: words.errReadOnly, action: words.saveAs, onAction: () => save(under: true)),
               Expanded(
                 child: b == null ? _first() : SheetsPage(key: sheets, book: b),
@@ -531,9 +634,10 @@ class _Bar extends StatelessWidget {
 
 /// Something the user has to know, as long as it is so.
 class _Notice extends StatelessWidget {
-  const _Notice({required this.text, required this.action, required this.onAction});
+  const _Notice({required this.text, required this.action, required this.onAction, this.more});
   final String text, action;
-  final VoidCallback onAction;
+  final VoidCallback? onAction;
+  final (String, VoidCallback?)? more;
 
   @override
   Widget build(BuildContext context) => Material(
@@ -545,6 +649,7 @@ class _Notice extends StatelessWidget {
           Expanded(
             child: Text(text, style: TextStyle(color: ColorScheme.of(context).onTertiaryContainer)),
           ),
+          if (more case (final label, final act)?) TextButton(onPressed: act, child: Text(label)),
           TextButton(onPressed: onAction, child: Text(action)),
         ],
       ),

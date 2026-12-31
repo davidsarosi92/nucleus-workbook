@@ -1597,4 +1597,135 @@ class WordsHu extends Words {
 
   @override
   String get leftSome => 'Kimaradt belőle valami';
+
+  @override
+  String get formMenu => 'Űrlap';
+
+  @override
+  String formRow(int row, int count) {
+    return '$row. sor, összesen $count';
+  }
+
+  @override
+  String get formNew => 'Új sor';
+
+  @override
+  String get formPrevious => 'Előző sor';
+
+  @override
+  String get formNext => 'Következő sor';
+
+  @override
+  String get formKeep => 'Mentés';
+
+  @override
+  String get formKeepNew => 'Mentés és új sor';
+
+  @override
+  String get formRequired => 'kötelező';
+
+  @override
+  String get formComputed => 'képlet számolja';
+
+  @override
+  String get statesMenu => 'Korábbi állapotok…';
+
+  @override
+  String get statesTitle => 'Korábbi állapotok';
+
+  @override
+  String get statesText =>
+      'Mielőtt a fájl felülíródna, a program félreteszi: minden nap legalább egyszer, és minden megnyitás után. Két hétig naponta egy, egy évig havonta egy marad meg.';
+
+  @override
+  String get statesNone => 'Még nincs korábbi állapot.';
+
+  @override
+  String get statesOn => 'Korábbi állapotok megőrzése';
+
+  @override
+  String get statesKeep => 'A mostani megőrzése névvel…';
+
+  @override
+  String get statesKeepName => 'Az állapot neve';
+
+  @override
+  String get statesLook => 'Megnézés';
+
+  @override
+  String get statesDrop => 'Törlés';
+
+  @override
+  String get statesDropTitle => 'Törli ezt az állapotot?';
+
+  @override
+  String get statesDropText => 'Nem hozható vissza.';
+
+  @override
+  String statesNotice(String when) {
+    return 'Ez egy korábbi állapot: $when. Csak megnézni lehet.';
+  }
+
+  @override
+  String get statesBack => 'Visszatérés erre';
+
+  @override
+  String get statesNow => 'Vissza a mostanihoz';
+
+  @override
+  String get statesBackTitle => 'Visszatér erre az állapotra?';
+
+  @override
+  String get statesBackText =>
+      'A fájl olyan lesz, mint ekkor volt. A mostani állapot is megmarad a korábbiak között.';
+
+  @override
+  String get paperPdf => 'Mentés PDF-ként…';
+
+  @override
+  String get paperPrint => 'Nyomtatás…';
+
+  @override
+  String get paperTitle => 'A lap papíron';
+
+  @override
+  String get paperName => 'Cím';
+
+  @override
+  String get paperSize => 'Papír';
+
+  @override
+  String get paperLies => 'Tájolás';
+
+  @override
+  String get paperAuto => 'ahogy jobban elfér';
+
+  @override
+  String get paperStands => 'álló';
+
+  @override
+  String get paperLying => 'fekvő';
+
+  @override
+  String get paperFit => 'Minden oszlop férjen el egy oldalon';
+
+  @override
+  String get paperOnly => 'Csak a kijelölt sorok és oszlopok';
+
+  @override
+  String paperPage(String page, String all) {
+    return '$page / $all';
+  }
+
+  @override
+  String paperMore(int count) {
+    return 'Az első $count sor került papírra.';
+  }
+
+  @override
+  String get paperNote => 'A rejtett értékek helyén ••• áll.';
+
+  @override
+  String get paperOpens =>
+      'A PDF a rendszer olvasójában nyílik meg, onnan nyomtatható.';
 }

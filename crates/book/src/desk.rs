@@ -15,12 +15,14 @@
 //! open/<id>/lock         held as long as the workbook is open
 //!           about.json   which file it is, and what of it is saved
 //!           db/          the database, encrypted if the file has a password
+//! earlier/               states of files before they were written over
 //! damaged/<id>           a working copy that could not be opened
 //! ```
 
 use std::fs::{File, TryLockError};
 use std::io::{self, Write as _};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use nucleus_kv::Kv;
@@ -41,7 +43,7 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-fn io(e: io::Error) -> Fault {
+pub(crate) fn io(e: io::Error) -> Fault {
     file::Error::from(e).into()
 }
 
@@ -65,6 +67,9 @@ struct About {
     sealed: Option<Vec<u8>>,
     /// The key of `db` where the password was taken off since.
     bare: Option<[u8; 32]>,
+    /// It is an earlier state of this file, of this time.
+    #[serde(default)]
+    earlier: Option<(PathBuf, u64)>,
 }
 
 impl About {
@@ -95,7 +100,7 @@ impl About {
 }
 
 /// Writes a small file, whole or not at all.
-fn put(path: &Path, what: &[u8]) -> io::Result<()> {
+pub(crate) fn put(path: &Path, what: &[u8]) -> io::Result<()> {
     let beside = path.with_extension("new");
     let mut f = File::create(&beside)?;
     f.write_all(what)?;
@@ -105,7 +110,7 @@ fn put(path: &Path, what: &[u8]) -> io::Result<()> {
 }
 
 /// Makes a folder only its user can look into.
-fn private(folder: &Path) -> io::Result<()> {
+pub(crate) fn private(folder: &Path) -> io::Result<()> {
     let mut b = std::fs::DirBuilder::new();
     b.recursive(true);
     #[cfg(unix)]
@@ -114,7 +119,7 @@ fn private(folder: &Path) -> io::Result<()> {
 }
 
 /// The same file has one name, whatever way led to it.
-fn canonical(path: &Path) -> Result<PathBuf, Fault> {
+pub(crate) fn canonical(path: &Path) -> Result<PathBuf, Fault> {
     if let Ok(p) = path.canonicalize() {
         return Ok(p);
     }
@@ -158,7 +163,7 @@ pub struct Desk {
 }
 
 /// Someone at the desk: one at a time, over all programs.
-struct Turn(#[allow(dead_code)] File);
+pub(crate) struct Turn(#[allow(dead_code)] File);
 
 /// A folder of the desk, by whether somebody works in it.
 enum Found {
@@ -174,10 +179,22 @@ impl Desk {
         Ok(Self { root })
     }
 
-    fn turn(&self) -> Result<Turn, Fault> {
+    pub(crate) fn turn(&self) -> Result<Turn, Fault> {
         let f = File::create(self.root.join("desk.lock")).map_err(io)?;
         f.lock().map_err(io)?;
         Ok(Turn(f))
+    }
+
+    pub(crate) fn root(&self) -> &Path {
+        &self.root
+    }
+
+    /// Whether somebody works on the file at `path`.
+    pub(crate) fn in_use(&self, turn: &Turn, path: &Path) -> Result<bool, Fault> {
+        let of = |(_, a, f): &(Id, About, Found)| {
+            a.path.as_deref() == Some(path) && !a.read_only && matches!(f, Found::InUse)
+        };
+        Ok(self.folders(turn)?.iter().any(of))
     }
 
     fn folder(&self, id: Id) -> PathBuf {
@@ -254,7 +271,8 @@ impl Desk {
             id,
             recovered,
             saving: Mutex::new(()),
-            state: Mutex::new(State { about, lock, key }),
+            first: AtomicBool::new(true),
+            state: Mutex::new(State { about, sealed: lock.clone(), lock, key }),
             book: Mutex::new(Some(book)),
             held: Some(held),
         })
@@ -284,7 +302,8 @@ impl Desk {
         }
         // The password is looked at before a folder is made.
         let (id, folder, held) = self.make()?;
-        match self.load(&path, password, &folder.join("db")) {
+        match Whole::read(&path, password).map_err(Fault::from).and_then(|w| self.load(w, &folder.join("db")))
+        {
             Ok((mut book, lock, key, mark)) => {
                 let about = About {
                     path: Some(path.clone()),
@@ -311,7 +330,8 @@ impl Desk {
         let path = canonical(path)?;
         let _turn = self.turn()?;
         let (id, folder, held) = self.make()?;
-        match self.load(&path, password, &folder.join("db")) {
+        match Whole::read(&path, password).map_err(Fault::from).and_then(|w| self.load(w, &folder.join("db")))
+        {
             Ok((mut book, _, key, _)) => {
                 let about = About { saved: book.changes()?, ..About::default() };
                 let about = about.locked(None, key.as_ref())?;
@@ -325,13 +345,37 @@ impl Desk {
         }
     }
 
-    fn load(
+    /// Opens a file of the program's own data only to be looked at.
+    pub(crate) fn look_at(
         &self,
-        path: &Path,
+        file: &Path,
+        of: (PathBuf, u64),
         password: Option<&str>,
-        db: &Path,
-    ) -> Result<(Workbook, Option<Lock>, Option<Key>, Mark), Fault> {
-        let read = Whole::read(path, password)?;
+        with: Option<&Lock>,
+    ) -> Result<Paper, Fault> {
+        let _turn = self.turn()?;
+        let whole = match with.filter(|_| password.is_none()).map(|l| Whole::with(file, l)) {
+            Some(Ok(w)) => w,
+            // One of before it had this password, or any.
+            _ => Whole::read(file, password)?,
+        };
+        let (id, folder, held) = self.make()?;
+        match self.load(whole, &folder.join("db")) {
+            Ok((mut book, lock, key, _)) => {
+                let earlier = Some(of);
+                let about = About { read_only: true, saved: book.changes()?, earlier, ..About::default() };
+                let about = about.locked(lock.as_ref(), key.as_ref())?;
+                self.paper(id, held, book, about, (lock, key), false)
+            }
+            Err(e) => {
+                drop(held);
+                let _ = std::fs::remove_dir_all(&folder);
+                Err(e)
+            }
+        }
+    }
+
+    fn load(&self, read: Whole, db: &Path) -> Result<(Workbook, Option<Lock>, Option<Key>, Mark), Fault> {
         let (lock, mark) = (read.lock().cloned(), read.mark);
         let key = lock.as_ref().map(|_| Key::new()).transpose().map_err(io)?;
         // The engine alone, so that nothing of the file runs before it is
@@ -499,6 +543,8 @@ struct State {
     about: About,
     /// What it is saved with.
     lock: Option<Lock>,
+    /// What its file, and its earlier states, are sealed with.
+    sealed: Option<Lock>,
     /// What its working copy is encrypted with.
     key: Option<Key>,
 }
@@ -510,6 +556,8 @@ pub struct Paper {
     recovered: bool,
     /// Held over a whole save; the workbook can be changed meanwhile.
     saving: Mutex<()>,
+    /// It was not saved yet since it was opened.
+    first: AtomicBool,
     state: Mutex<State>,
     /// None once it is closed.
     book: Mutex<Option<Workbook>>,
@@ -534,6 +582,11 @@ impl Paper {
         }
     }
 
+    /// What it is sealed with, for its earlier states.
+    pub(crate) fn sealed(&self) -> Option<Lock> {
+        lock(&self.state).lock.clone()
+    }
+
     /// Whether there is anything its file does not have.
     pub fn unsaved(&self) -> Result<bool, Fault> {
         let about = lock(&self.state).about.clone();
@@ -550,6 +603,7 @@ impl Paper {
             "password": s.about.check.is_some(),
             "unsaved": unsaved,
             "recovered": self.recovered,
+            "earlier": s.about.earlier.as_ref().map(|(path, at)| json!({"path": path, "at": at})),
         }))
     }
 
@@ -583,10 +637,7 @@ impl Paper {
             }
         } else {
             let t = self.desk.turn()?;
-            let of = |(_, a, f): &(Id, About, Found)| {
-                a.path.as_ref() == Some(&to) && !a.read_only && matches!(f, Found::InUse)
-            };
-            if self.desk.folders(&t)?.iter().any(of) {
+            if self.desk.in_use(&t, &to)? {
                 return Err(Fault::new("open_elsewhere", "that file is open".into()));
             }
             turn = Some(t);
@@ -595,18 +646,29 @@ impl Paper {
         // taken as not saved: never the other way round.
         let (changes, db) = self.with(|b| Ok((b.changes()?, Arc::clone(b.engine().database()))))?;
         let mark = Mark { session: Some(self.id), changes };
+        // That it could not be kept is no reason not to save.
+        let first = self.first.swap(false, Ordering::Relaxed);
+        let _ = self.desk.before_saving(&to, first || !same);
         file::save(&db, &to, with.as_ref(), mark)?;
         {
             let mut s = lock(&self.state);
             s.about = About {
                 path: Some(to.clone()),
                 read_only: false,
+                earlier: None,
                 mark: Some(mark),
                 saved: changes,
                 unsaved: false,
                 ..about
             };
             s.about.write(&self.desk.folder(self.id))?;
+            let had = std::mem::replace(&mut s.sealed, with.clone());
+            drop(s);
+            // Else what the password is to keep could be read in them.
+            // Killed after the password was given, it is not known what they have.
+            if first && self.recovered || had.as_ref().map(Lock::salt) != with.as_ref().map(Lock::salt) {
+                self.desk.seal_earlier(&to, had.as_ref(), with.as_ref())?;
+            }
         }
         if turn.is_some() {
             self.desk.remember(&to);
@@ -663,7 +725,9 @@ impl Paper {
                 return Err(why);
             }
         }
-        *lock(&self.state) = State { about, lock: with, key };
+        let mut s = lock(&self.state);
+        let sealed = s.sealed.take();
+        *s = State { about, lock: with, sealed, key };
         Ok(())
     }
 

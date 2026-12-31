@@ -32,6 +32,11 @@ class Answers extends Files {
   Future<String?> toSave(String name, [String as = extension]) async => save;
   @override
   Future<void> window([String? path]) async => windows.add(path);
+
+  /// What would have gone to the system's reader.
+  Uint8List? printed;
+  @override
+  Future<void> print(String name, Uint8List pdf) async => printed = pdf;
 }
 
 void main() {
@@ -949,6 +954,128 @@ void main() {
     await settle(t);
     await tap(t, 'Make “Header” look like this');
     expect((s.book.named.single['style'] as Map)['italic'], 'true');
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('a row is filled in by a form', (t) async {
+    final s = await goods(t);
+    s.grid.go(0, 3);
+    await type(t, '=Price*Quantity');
+    s.book.change({
+      'what': 'add_column',
+      'sheet': s.now['id'],
+      'name': 'State',
+      'kind': 'choice',
+      'rules': {
+        'required': true,
+        'choices': ['new', 'sold'],
+      },
+    });
+    await settle(t);
+    s.grid.go(1, 1);
+    await settle(t);
+    await t.tap(find.byTooltip('Form'));
+    await see(t, 'Row 2 of 4');
+    Finder field(String name) => find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.ancestor(of: find.text(name), matching: find.byType(TextField)),
+    );
+    expect(find.text('3000'), findsWidgets, reason: 'what is computed is seen');
+    await t.enterText(field('Price'), 'cheap');
+    await t.tap(find.byTooltip('Next row'));
+    await see(t, 'This column holds numbers.');
+    await see(t, 'Row 2 of 4');
+    await t.tap(field('Price'));
+    await settle(t);
+    await t.enterText(field('Price'), '14');
+    await t.tap(find.byTooltip('Next row'));
+    await see(t, 'Row 3 of 4');
+    expect(all(s).split('\n')[1], startsWith('Nut M8\t14\t250\t3500'));
+    // A new one, with one field that has to be there.
+    await tap(t, 'Save and new row');
+    await until(t, () => find.text('New row').evaluate().isNotEmpty, 'an empty form');
+    await t.enterText(field('Product'), 'Lock');
+    await tap(t, 'Save');
+    await settle(t);
+    expect((s.rows, find.byType(AlertDialog).evaluate().length), (4, 1));
+    await picture(t, 'form');
+    await t.tap(find.byType(DropdownButtonFormField<String>));
+    await settle(t);
+    await t.tap(find.text('new').last);
+    await settle(t);
+    await tap(t, 'Save');
+    await until(t, () => s.rows == 5, 'the new row');
+    expect(all(s).split('\n').last, 'Lock\t\t\t\tnew');
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('one goes back to an earlier state', (t) async {
+    final s = await goods(t);
+    final path = '${dir.path}/Goods.ncwb';
+    answers.save = path;
+    await tap(t, 'File');
+    await tap(t, 'Save as…');
+    await until(t, () => File(path).existsSync() && !s.book.unsaved && !s.book.saving, 'the file');
+    // Written the day before yesterday.
+    File(path).setLastModifiedSync(DateTime.now().subtract(const Duration(days: 2)));
+    Core.ask('earlier.keep', {'path': path, 'name': 'Before the audit'});
+    File(path).setLastModifiedSync(DateTime.now().subtract(const Duration(days: 1)));
+    s.grid.go(0, 1);
+    await type(t, '99');
+    await until(t, () => !s.book.unsaved && !s.book.saving, 'it to save itself');
+    await tap(t, 'File');
+    await tap(t, 'Earlier states…');
+    await see(t, 'Before the audit');
+    expect(find.text('Look at it'), findsNWidgets(2));
+    await picture(t, 'earlier');
+    await t.tap(find.text('Look at it').last);
+    await until(t, () => find.textContaining('This is an earlier state').evaluate().isNotEmpty, 'the state');
+    SheetViewState now() => t.state(find.byType(SheetView).last);
+    await settle(t);
+    expect((now().book.readOnly, all(now()).split('\n').first), (true, 'Bolt M8\t25\t100'));
+    await picture(t, 'earlier-state');
+    await tap(t, 'Back to the present');
+    await until(t, () => find.textContaining('This is an earlier state').evaluate().isEmpty, 'the present');
+    await settle(t);
+    expect(all(now()).split('\n').first, 'Bolt M8\t99\t100');
+    await tap(t, 'File');
+    await tap(t, 'Earlier states…');
+    await t.tap(find.text('Look at it').last);
+    await tap(t, 'Go back to this');
+    await tap(t, 'Go back to this');
+    await until(t, () => find.textContaining('This is an earlier state').evaluate().isEmpty, 'the file');
+    await settle(t);
+    expect((now().book.readOnly, now().book.path, all(now()).split('\n').first), (false, path, 'Bolt M8\t25\t100'));
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('a sheet goes onto paper as it looks', (t) async {
+    final s = await goods(t);
+    s.grid.go(0, 3);
+    await type(t, '=Price*Quantity');
+    s.book.change({'what': 'set_below', 'column': s.columns[3]['id'], 'by': 'sum', 'every': true, 'language': 'en'});
+    s.grid.select(CellRange((0, 0), (0, 3)));
+    await settle(t);
+    await t.tap(find.byTooltip('Styles'));
+    await settle(t);
+    await tap(t, 'Header');
+    await tap(t, 'File');
+    await tap(t, 'Save as PDF…');
+    await see(t, 'The sheet on paper');
+    await t.enterText(find.widgetWithText(TextField, 'Title'), 'Árjegyzék őszre');
+    await settle(t);
+    await picture(t, 'print');
+    answers.save = '${dir.path}/list.pdf';
+    await tap(t, 'Save as PDF…');
+    await until(t, () => File('${dir.path}/list.pdf').existsSync(), 'the PDF');
+    final pdf = File('${dir.path}/list.pdf').readAsBytesSync();
+    expect(String.fromCharCodes(pdf.take(5)), '%PDF-');
+    if (shots.isNotEmpty) File('$shots/../paper.pdf').writeAsBytesSync(pdf);
+    await tap(t, 'File');
+    await tap(t, 'Print…');
+    await see(t, 'Only the selected rows and columns');
+    await tap(t, 'Print…');
+    await until(t, () => answers.printed != null, 'what is printed');
     expect(t.takeException(), isNull);
   });
 

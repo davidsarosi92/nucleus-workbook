@@ -118,6 +118,24 @@ pub fn register(r: &mut Registry) -> Result<(), Taken> {
     r.command("book.save_template", move |q| {
         o.get(q)?.save_template(&arg::<PathBuf>(q, "path")?).map(|()| Value::Null)
     })?;
+    r.command("earlier.list", |q| Ok(json!(desk()?.earlier(&arg::<PathBuf>(q, "path")?)?)))?;
+    r.command("earlier.keep", |q| {
+        let name: Option<String> = arg(q, "name")?;
+        desk()?.keep(&arg::<PathBuf>(q, "path")?, name.as_deref()).map(|()| Value::Null)
+    })?;
+    r.command("earlier.drop", |q| {
+        desk()?.drop_earlier(&arg::<PathBuf>(q, "path")?, arg(q, "at")?).map(|()| Value::Null)
+    })?;
+    r.command("earlier.go_back", |q| {
+        desk()?.go_back(&arg::<PathBuf>(q, "path")?, arg(q, "at")?).map(|()| Value::Null)
+    })?;
+    let o = Arc::clone(&open);
+    r.command("earlier.open", move |q| {
+        let (path, password): (PathBuf, Option<String>) = (arg(q, "path")?, arg(q, "password")?);
+        // The workbook it is of, if that is open.
+        let of = if q["book"].is_null() { None } else { o.get(q)?.sealed() };
+        Ok(json!(o.add(desk()?.open_earlier(&path, arg(q, "at")?, password.as_deref(), of.as_ref())?)))
+    })?;
     let o = Arc::clone(&open);
     r.command("book.password", move |q| {
         let password: Option<String> = arg(q, "password")?;
@@ -253,6 +271,10 @@ pub fn register(r: &mut Registry) -> Result<(), Taken> {
         let cells: Vec<Vec<Option<String>>> = arg(q, "cells")?;
         b.enter(arg(q, "view")?, arg(q, "top")?, arg(q, "left")?, &cells, &arg(q, "how")?)
             .map(|()| Value::Null)
+    })?;
+    on("view.write_row", |b, q| {
+        let cells = arg(q, "cells")?;
+        b.write_row(arg(q, "view")?, arg(q, "row")?, &cells, &arg(q, "how")?).map(|()| Value::Null)
     })?;
     on("view.formula", |b, q| {
         let text: String = arg(q, "text")?;

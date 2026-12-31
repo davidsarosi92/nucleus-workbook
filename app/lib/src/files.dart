@@ -47,6 +47,37 @@ class Files {
   Future<String?> toSave(String name, [String as = extension]) async =>
       (await getSaveLocation(suggestedName: '$name.$as'))?.path;
 
+  /// What is only to be printed, until the workbook is closed.
+  static final _printed = <Directory>[];
+
+  /// Opens a PDF in the system's reader, which prints it.
+  Future<void> print(String name, Uint8List pdf) async {
+    // A folder only this user can look into.
+    final folder = await Directory.systemTemp.createTemp('nucleus-workbook');
+    _printed.add(folder);
+    final file = File('${folder.path}/$name.pdf');
+    await file.writeAsBytes(pdf, flush: true);
+    if (Platform.isMacOS) {
+      await Process.run('open', [file.path]);
+    } else if (Platform.isWindows) {
+      await Process.run('explorer', [file.path]);
+    } else {
+      await Process.run('xdg-open', [file.path]);
+    }
+  }
+
+  /// They hold what is in the workbook, without its password.
+  static void forgetPrinted() {
+    for (final folder in _printed) {
+      try {
+        folder.deleteSync(recursive: true);
+      } on FileSystemException {
+        // The reader still has it: the system clears it away.
+      }
+    }
+    _printed.clear();
+  }
+
   /// Another window: a program of its own.
   Future<void> window([String? path]) =>
       Process.start(Platform.resolvedExecutable, [?path], mode: ProcessStartMode.detached);

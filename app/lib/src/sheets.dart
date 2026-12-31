@@ -22,6 +22,7 @@ import 'formula.dart' hide Json;
 import 'grid.dart';
 import 'looks.dart';
 import 'rules.dart' hide Json;
+import 'form.dart' hide Json;
 import 'search.dart';
 
 class SheetsPage extends StatefulWidget {
@@ -235,6 +236,12 @@ class SheetsPageState extends State<SheetsPage> {
                       ),
                     ),
                   ),
+                  if (sheet case final s? when s.columns.isNotEmpty)
+                    IconButton(
+                      tooltip: Words.of(context).formMenu,
+                      icon: const Icon(Icons.dynamic_form_outlined, size: 18),
+                      onPressed: () => s.book.working || !s.grid.finish() ? null : showForm(context, s),
+                    ),
                   IconButton(
                     onPressed: _searching ? _found : _find,
                     icon: const Icon(Icons.search, size: 18),
@@ -324,6 +331,11 @@ class SheetViewState extends State<SheetView> implements GridSource {
   List<Json> get _filters => (look['filters'] as List? ?? const []).cast();
   int get _frozen => look['frozen'] as int? ?? 0;
   bool get filtered => _filters.isNotEmpty;
+  Map<String, Object?> get how => _how;
+  int get frozen => _frozen;
+  double get rowHeight => 26 + (lines - 1) * 17;
+  List<GridColumn> get seen => _columns;
+  List<Below?> get foot => _foot;
   Map<String, Object?> get _how => {'language': book.language, 'column': words.columnName};
 
   @override
@@ -1096,7 +1108,7 @@ class SheetViewState extends State<SheetView> implements GridSource {
     frozen: _frozen,
     readOnly: book.readOnly,
     widths: _widths,
-    rowHeight: 26 + (lines - 1) * 17,
+    rowHeight: rowHeight,
     below: _foot,
   );
 }

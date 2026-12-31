@@ -395,6 +395,9 @@ class DataGridState extends State<DataGrid> {
     _source.chosen();
   }
 
+  /// How wide a column is.
+  double widthOf(int column) => _width(column);
+
   /// Where a column's head ends, from the left of the grid.
   @visibleForTesting
   double headRight(int column) => _grid!.rangeRect(CellRange((0, column), (0, column))).right;

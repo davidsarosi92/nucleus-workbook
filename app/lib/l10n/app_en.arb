@@ -1093,5 +1093,79 @@
   "errNoCondition": "This is no condition: it has to give true or false.",
   "leftOut": "{count, plural, =1{1 cell left out of this calculation} other{{count} cells left out of this calculation}}",
   "@leftOut": {"placeholders": {"count": {"type": "int"}}},
-  "leftSome": "Something is left out"
+  "leftSome": "Something is left out",
+  "formMenu": "Form",
+  "formRow": "Row {row} of {count}",
+  "@formRow": {
+    "placeholders": {
+      "row": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "formNew": "New row",
+  "formPrevious": "Previous row",
+  "formNext": "Next row",
+  "formKeep": "Save",
+  "formKeepNew": "Save and new row",
+  "formRequired": "required",
+  "formComputed": "computed by a formula",
+  "statesMenu": "Earlier states…",
+  "statesTitle": "Earlier states",
+  "statesText": "Before the file is written over it is put aside: at least once a day, and after each opening. One a day is kept for two weeks, and one a month for a year.",
+  "statesNone": "There is no earlier state yet.",
+  "statesOn": "Keep earlier states",
+  "statesKeep": "Keep the present one by name…",
+  "statesKeepName": "Name of the state",
+  "statesLook": "Look at it",
+  "statesDrop": "Delete",
+  "statesDropTitle": "Delete this state?",
+  "statesDropText": "It cannot be brought back.",
+  "statesNotice": "This is an earlier state: {when}. It can only be looked at.",
+  "@statesNotice": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "statesBack": "Go back to this",
+  "statesNow": "Back to the present",
+  "statesBackTitle": "Go back to this state?",
+  "statesBackText": "The file becomes what it was then. The present state is kept among the earlier ones.",
+  "paperPdf": "Save as PDF…",
+  "paperPrint": "Print…",
+  "paperTitle": "The sheet on paper",
+  "paperName": "Title",
+  "paperSize": "Paper",
+  "paperLies": "Orientation",
+  "paperAuto": "as it fits better",
+  "paperStands": "portrait",
+  "paperLying": "landscape",
+  "paperFit": "Fit all columns on one page",
+  "paperOnly": "Only the selected rows and columns",
+  "paperPage": "{page} of {all}",
+  "@paperPage": {
+    "placeholders": {
+      "page": {
+        "type": "String"
+      },
+      "all": {
+        "type": "String"
+      }
+    }
+  },
+  "paperMore": "Only the first {count} rows are on paper.",
+  "@paperMore": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "paperNote": "Hidden values are shown as •••.",
+  "paperOpens": "The PDF opens in the system’s reader, and is printed from there."
 }

@@ -1022,6 +1022,11 @@ The trial's code is in `trial/` and is thrown away. What 0.2 made stays, in `cra
 - *Not yet:* who left a cell out and when (from step 4 on, with the change log), and "except Anna" (with the users).
 
 **2.6 Forms, earlier states, backups, PDF** — a simple form, looking at and going back to an earlier state, a daily backup, printing. *Done when* a workbook is restored from a backup and is equal to what it was.
+- **Done** (2026-12-31): of ten days of random work nine states were kept, and each opened again was what it had been: its description, its rows, their looks and the sums. Going back to one gave the same.
+- *Decided:* a daily backup and an earlier state are the same thing: the whole file, put aside before it is written over. It is made of the file as it lies there, so it costs no work, and on macOS hardly any room.
+- *Decided:* they belong to the file's place, not to the workbook: a copy elsewhere begins its own.
+- *Decided:* the form has the columns that are seen, in their order. One of one's own making waits for a real need.
+- *Decided:* a PDF is drawn cell by cell on `pdf` (Apache-2.0), as in the workbench, with its Noto letters (OFL-1.1). Printing opens it in the system's reader, so no plugin of each system is needed.
 
 **2.7 MCP, reading only** — `crates/ai` begins, with the workbench's gate as the pattern (§16); a port of its own, not the workbench's 20440. *Done when* an assistant answers questions about a workbook, and cannot reach one that was not let.
 

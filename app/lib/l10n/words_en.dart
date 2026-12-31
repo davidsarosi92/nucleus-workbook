@@ -1625,4 +1625,135 @@ class WordsEn extends Words {
 
   @override
   String get leftSome => 'Something is left out';
+
+  @override
+  String get formMenu => 'Form';
+
+  @override
+  String formRow(int row, int count) {
+    return 'Row $row of $count';
+  }
+
+  @override
+  String get formNew => 'New row';
+
+  @override
+  String get formPrevious => 'Previous row';
+
+  @override
+  String get formNext => 'Next row';
+
+  @override
+  String get formKeep => 'Save';
+
+  @override
+  String get formKeepNew => 'Save and new row';
+
+  @override
+  String get formRequired => 'required';
+
+  @override
+  String get formComputed => 'computed by a formula';
+
+  @override
+  String get statesMenu => 'Earlier states…';
+
+  @override
+  String get statesTitle => 'Earlier states';
+
+  @override
+  String get statesText =>
+      'Before the file is written over it is put aside: at least once a day, and after each opening. One a day is kept for two weeks, and one a month for a year.';
+
+  @override
+  String get statesNone => 'There is no earlier state yet.';
+
+  @override
+  String get statesOn => 'Keep earlier states';
+
+  @override
+  String get statesKeep => 'Keep the present one by name…';
+
+  @override
+  String get statesKeepName => 'Name of the state';
+
+  @override
+  String get statesLook => 'Look at it';
+
+  @override
+  String get statesDrop => 'Delete';
+
+  @override
+  String get statesDropTitle => 'Delete this state?';
+
+  @override
+  String get statesDropText => 'It cannot be brought back.';
+
+  @override
+  String statesNotice(String when) {
+    return 'This is an earlier state: $when. It can only be looked at.';
+  }
+
+  @override
+  String get statesBack => 'Go back to this';
+
+  @override
+  String get statesNow => 'Back to the present';
+
+  @override
+  String get statesBackTitle => 'Go back to this state?';
+
+  @override
+  String get statesBackText =>
+      'The file becomes what it was then. The present state is kept among the earlier ones.';
+
+  @override
+  String get paperPdf => 'Save as PDF…';
+
+  @override
+  String get paperPrint => 'Print…';
+
+  @override
+  String get paperTitle => 'The sheet on paper';
+
+  @override
+  String get paperName => 'Title';
+
+  @override
+  String get paperSize => 'Paper';
+
+  @override
+  String get paperLies => 'Orientation';
+
+  @override
+  String get paperAuto => 'as it fits better';
+
+  @override
+  String get paperStands => 'portrait';
+
+  @override
+  String get paperLying => 'landscape';
+
+  @override
+  String get paperFit => 'Fit all columns on one page';
+
+  @override
+  String get paperOnly => 'Only the selected rows and columns';
+
+  @override
+  String paperPage(String page, String all) {
+    return '$page of $all';
+  }
+
+  @override
+  String paperMore(int count) {
+    return 'Only the first $count rows are on paper.';
+  }
+
+  @override
+  String get paperNote => 'Hidden values are shown as •••.';
+
+  @override
+  String get paperOpens =>
+      'The PDF opens in the system’s reader, and is printed from there.';
 }

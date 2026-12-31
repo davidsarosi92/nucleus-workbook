@@ -3,6 +3,7 @@
 
 //! Typing, pasting, filling and emptying, as the window does them.
 
+use serde_json::json;
 use workbook_book::{Area, Change, Entry, Id, Kind, Language, Rules, Workbook};
 
 fn begin() -> (Workbook, Id, u64) {
@@ -129,4 +130,42 @@ fn cells_are_emptied_and_rows_come_and_go() {
     let cut = b.shown(v, 0, 1, Language::Hu, 300, None).unwrap()[0].1[1].clone().unwrap();
     assert_eq!(cut.chars().count(), 301);
     assert_eq!(b.copy(v, at(0, 1, 1, 2), Language::Hu).unwrap(), long);
+}
+
+/// As a form does: some fields of a row, or a new one, with all that is wrong.
+#[test]
+fn a_row_is_written_by_its_columns() {
+    let mut b = Workbook::in_memory().unwrap();
+    let sheet = b.change(&Change::AddSheet { name: "S".into(), before: None }).unwrap()[0];
+    let mut add = |name: &str, kind, required| {
+        let rules = Rules { required, ..Rules::default() };
+        b.change(&Change::AddColumn { sheet, name: name.into(), kind, rules, before: None }).unwrap()[0]
+    };
+    let ids =
+        [add("Name", Kind::Text, true), add("Count", Kind::Number, false), add("Due", Kind::Date, false)];
+    let how = Entry { language: Language::En, column: "Column".into(), lenient: false };
+    let v = b.view(sheet).unwrap().0;
+    b.enter_formula(v, (0, 3), "=Count*2", &how, Some(true), false).unwrap();
+    let of =
+        |all: &[(usize, Option<&str>)]| all.iter().map(|(i, t)| (ids[*i], t.map(String::from))).collect();
+    b.write_row(v, None, &of(&[(0, Some("bolt")), (1, Some("5"))]), &how).unwrap();
+    b.write_row(v, None, &of(&[(0, Some("nut")), (2, Some("2026-12-31"))]), &how).unwrap();
+    let f = b.write_row(v, None, &of(&[(1, Some("few")), (2, Some("soon"))]), &how).unwrap_err();
+    let codes = |f: &workbook_book::Fault, i: usize| f.with["fields"][ids[i].to_string()]["code"].clone();
+    assert_eq!(
+        (f.code, codes(&f, 0), codes(&f, 1)),
+        ("wrong_fields", json!("required"), json!("not_a_number"))
+    );
+    assert_eq!(codes(&f, 2), "not_a_date");
+    // Of one that is there only what is given.
+    b.write_row(v, Some(0), &of(&[(1, Some("7"))]), &how).unwrap();
+    b.write_row(v, Some(1), &of(&[(1, Some("2")), (2, None)]), &how).unwrap();
+    let rows = b.shown(v, 0, 9, Language::En, 99, None).unwrap();
+    let rows: Vec<Vec<&str>> =
+        rows.iter().map(|r| r.1.iter().map(|c| c.as_deref().unwrap_or("-")).collect()).collect();
+    assert_eq!(rows, [["bolt", "7", "-", "14"], ["nut", "2", "-", "4"]]);
+    b.undo().unwrap();
+    let rows = b.shown(v, 1, 1, Language::En, 99, None).unwrap();
+    assert_eq!(rows[0].1[1..3], [None, Some("2026-12-31".into())], "one step");
+    assert_eq!(b.write_row(v, Some(2), &of(&[(1, None)]), &how).unwrap_err().code, "no_row");
 }

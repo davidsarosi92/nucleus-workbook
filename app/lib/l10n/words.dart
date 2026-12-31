@@ -2460,6 +2460,246 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'Something is left out'**
   String get leftSome;
+
+  /// No description provided for @formMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'Form'**
+  String get formMenu;
+
+  /// No description provided for @formRow.
+  ///
+  /// In en, this message translates to:
+  /// **'Row {row} of {count}'**
+  String formRow(int row, int count);
+
+  /// No description provided for @formNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New row'**
+  String get formNew;
+
+  /// No description provided for @formPrevious.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous row'**
+  String get formPrevious;
+
+  /// No description provided for @formNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next row'**
+  String get formNext;
+
+  /// No description provided for @formKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get formKeep;
+
+  /// No description provided for @formKeepNew.
+  ///
+  /// In en, this message translates to:
+  /// **'Save and new row'**
+  String get formKeepNew;
+
+  /// No description provided for @formRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'required'**
+  String get formRequired;
+
+  /// No description provided for @formComputed.
+  ///
+  /// In en, this message translates to:
+  /// **'computed by a formula'**
+  String get formComputed;
+
+  /// No description provided for @statesMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'Earlier states…'**
+  String get statesMenu;
+
+  /// No description provided for @statesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Earlier states'**
+  String get statesTitle;
+
+  /// No description provided for @statesText.
+  ///
+  /// In en, this message translates to:
+  /// **'Before the file is written over it is put aside: at least once a day, and after each opening. One a day is kept for two weeks, and one a month for a year.'**
+  String get statesText;
+
+  /// No description provided for @statesNone.
+  ///
+  /// In en, this message translates to:
+  /// **'There is no earlier state yet.'**
+  String get statesNone;
+
+  /// No description provided for @statesOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep earlier states'**
+  String get statesOn;
+
+  /// No description provided for @statesKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep the present one by name…'**
+  String get statesKeep;
+
+  /// No description provided for @statesKeepName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name of the state'**
+  String get statesKeepName;
+
+  /// No description provided for @statesLook.
+  ///
+  /// In en, this message translates to:
+  /// **'Look at it'**
+  String get statesLook;
+
+  /// No description provided for @statesDrop.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get statesDrop;
+
+  /// No description provided for @statesDropTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this state?'**
+  String get statesDropTitle;
+
+  /// No description provided for @statesDropText.
+  ///
+  /// In en, this message translates to:
+  /// **'It cannot be brought back.'**
+  String get statesDropText;
+
+  /// No description provided for @statesNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'This is an earlier state: {when}. It can only be looked at.'**
+  String statesNotice(String when);
+
+  /// No description provided for @statesBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Go back to this'**
+  String get statesBack;
+
+  /// No description provided for @statesNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to the present'**
+  String get statesNow;
+
+  /// No description provided for @statesBackTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Go back to this state?'**
+  String get statesBackTitle;
+
+  /// No description provided for @statesBackText.
+  ///
+  /// In en, this message translates to:
+  /// **'The file becomes what it was then. The present state is kept among the earlier ones.'**
+  String get statesBackText;
+
+  /// No description provided for @paperPdf.
+  ///
+  /// In en, this message translates to:
+  /// **'Save as PDF…'**
+  String get paperPdf;
+
+  /// No description provided for @paperPrint.
+  ///
+  /// In en, this message translates to:
+  /// **'Print…'**
+  String get paperPrint;
+
+  /// No description provided for @paperTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The sheet on paper'**
+  String get paperTitle;
+
+  /// No description provided for @paperName.
+  ///
+  /// In en, this message translates to:
+  /// **'Title'**
+  String get paperName;
+
+  /// No description provided for @paperSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Paper'**
+  String get paperSize;
+
+  /// No description provided for @paperLies.
+  ///
+  /// In en, this message translates to:
+  /// **'Orientation'**
+  String get paperLies;
+
+  /// No description provided for @paperAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'as it fits better'**
+  String get paperAuto;
+
+  /// No description provided for @paperStands.
+  ///
+  /// In en, this message translates to:
+  /// **'portrait'**
+  String get paperStands;
+
+  /// No description provided for @paperLying.
+  ///
+  /// In en, this message translates to:
+  /// **'landscape'**
+  String get paperLying;
+
+  /// No description provided for @paperFit.
+  ///
+  /// In en, this message translates to:
+  /// **'Fit all columns on one page'**
+  String get paperFit;
+
+  /// No description provided for @paperOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the selected rows and columns'**
+  String get paperOnly;
+
+  /// No description provided for @paperPage.
+  ///
+  /// In en, this message translates to:
+  /// **'{page} of {all}'**
+  String paperPage(String page, String all);
+
+  /// No description provided for @paperMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the first {count} rows are on paper.'**
+  String paperMore(int count);
+
+  /// No description provided for @paperNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Hidden values are shown as •••.'**
+  String get paperNote;
+
+  /// No description provided for @paperOpens.
+  ///
+  /// In en, this message translates to:
+  /// **'The PDF opens in the system’s reader, and is printed from there.'**
+  String get paperOpens;
 }
 
 class _WordsDelegate extends LocalizationsDelegate<Words> {

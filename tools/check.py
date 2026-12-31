@@ -19,9 +19,10 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 APP = ROOT / "app"
 DEVICE = {"darwin": "macos", "win32": "windows"}.get(sys.platform, "linux")
 
-# Each row is done in its order; the rows beside each other.
+# Each row is done in its order; the rows beside each other. The long ones begin
+# only when nothing was found by the short ones.
+FORMAT = [("cargo fmt --all --check", ROOT)]
 RUST = [
-    ("cargo fmt --all --check", ROOT),
     ("cargo clippy --locked --workspace --all-targets -- -D warnings", ROOT),
     ("cargo clippy --locked -p workbook-library --no-default-features --all-targets -- -D warnings", ROOT),
     ("cargo test --locked --workspace", ROOT),
@@ -67,13 +68,13 @@ def row(steps):
 
 
 def main():
-    flutter = FLUTTER + ([] if "--quick" in sys.argv[1:] else WINDOW)
     # Alone: on a new machine it installs the toolchain, which two cannot do at once.
     if not row([("cargo --version", ROOT)]):
         sys.exit(1)
     with ThreadPoolExecutor() as pool:
-        good = list(pool.map(row, [RUST, flutter, OTHER]))
-    sys.exit(0 if all(good) else 1)
+        long = [RUST] + ([] if "--quick" in sys.argv[1:] else [WINDOW])
+        good = all(list(pool.map(row, [FORMAT, FLUTTER, OTHER]))) and all(list(pool.map(row, long)))
+    sys.exit(0 if good else 1)
 
 
 main()

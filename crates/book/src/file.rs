@@ -156,6 +156,11 @@ impl Lock {
         Self { key: pbkdf2_sha256(password.as_bytes(), &salt, iterations), salt, iterations }
     }
 
+    /// By this it is told from another: each has its own.
+    pub(crate) fn salt(&self) -> [u8; SALT] {
+        self.salt
+    }
+
     /// What tells its password from another, to be kept beside what is not
     /// sealed with it.
     pub fn check(&self) -> io::Result<Vec<u8>> {
@@ -613,6 +618,45 @@ pub fn save(db: &Database, path: &Path, with: Option<&Lock>, mark: Mark) -> Resu
     Ok(bytes)
 }
 
+/// Puts a copy of the workbook at `from` in the place of `path`, whole or not
+/// at all.
+pub(crate) fn replace(from: &Path, path: &Path) -> Result<(), Error> {
+    let beside = Beside::of(path)?;
+    std::fs::copy(from, &beside.0)?;
+    let f = File::options().write(true).open(&beside.0)?;
+    f.set_modified(std::time::SystemTime::now())?;
+    f.sync_all()?;
+    drop(f);
+    std::fs::rename(&beside.0, path)?;
+    Ok(())
+}
+
+/// Writes the workbook at `path`, open with `had`, sealed with `with`. When it
+/// was written stays.
+pub(crate) fn seal_again(path: &Path, had: Option<&Lock>, with: Option<&Lock>) -> Result<(), Error> {
+    let file = File::open(path)?;
+    let at = file.metadata()?.modified()?;
+    let mark = mark(path)?;
+    let mut reader = Reader::new(file, &With::Lock(had))?;
+    if reader.lock.as_ref().map(Lock::salt) == with.map(Lock::salt) {
+        return Ok(());
+    }
+    let mut names: Vec<(u64, String)> = reader.parts.iter().map(|(n, p)| (p.number, n.clone())).collect();
+    names.sort_unstable();
+    let beside = Beside::of(path)?;
+    let mut to = Writer::new(io::BufWriter::new(File::create(&beside.0)?), with, mark)?;
+    for (_, name) in names {
+        let data = reader.part(&name)?.ok_or_else(|| damaged("a part of it"))?;
+        to.part(&name, &data)?;
+    }
+    let f = to.end()?.0.into_inner().map_err(|e| Error::Io(e.into_error()))?;
+    f.set_modified(at)?;
+    f.sync_all()?;
+    drop((f, reader));
+    std::fs::rename(&beside.0, path)?;
+    Ok(())
+}
+
 /// Fills `db`, which holds nothing yet, from the workbook at `path`. After an
 /// error what is in it is of no use. With a password, what it is saved with.
 pub fn load(path: &Path, password: Option<&str>, db: &Database) -> Result<Option<Lock>, Error> {
@@ -632,10 +676,19 @@ pub(crate) struct Whole {
 
 impl Whole {
     pub fn read(path: &Path, password: Option<&str>) -> Result<Self, Error> {
+        Self::open(path, &With::Password(password))
+    }
+
+    /// With what another file of the same workbook is open with.
+    pub fn with(path: &Path, lock: &Lock) -> Result<Self, Error> {
+        Self::open(path, &With::Lock(Some(lock)))
+    }
+
+    fn open(path: &Path, with: &With) -> Result<Self, Error> {
         let mut file = File::open(path)?;
         let mark = begin(&mut file)?.1;
         file.rewind()?;
-        Ok(Self { reader: Reader::new(file, &With::Password(password))?, mark })
+        Ok(Self { reader: Reader::new(file, with)?, mark })
     }
 
     /// What it is saved with.

@@ -31,6 +31,15 @@ class Book extends ChangeNotifier {
   static Book like(String own, String language) =>
       Book._(Core.ask('book.new', {'template': own, 'language': language}) as int);
 
+  /// An earlier state of a file, only to be looked at. [of]: the workbook as
+  /// it is now, whose password it may have.
+  static Future<Book> earlier(Book of, int at, {String? password}) async => Book._(
+    await Core.later('earlier.open', {'path': of.path, 'at': at, 'password': password, 'book': of._number}) as int,
+  );
+
+  static bool get keepsEarlier => (Core.ask('desk.settings') as Map)['earlier'] != false;
+  static set keepsEarlier(bool on) => Core.ask('desk.set', {'name': 'earlier', 'value': on ? null : false});
+
   /// The templates the user saved, wherever they are.
   static List<String> get templates =>
       ((Core.ask('desk.settings') as Map)['templates'] as List? ?? const []).cast<String>();
@@ -68,6 +77,12 @@ class Book extends ChangeNotifier {
 
   Map<String, dynamic> get _file => _is['file'] as Map<String, dynamic>;
   String? get path => _file['path'] as String?;
+
+  /// Of which file, and when, if it is an earlier state.
+  (String, int)? get earlierOf => switch (_file['earlier']) {
+    {'path': final String path, 'at': final int at} => (path, at),
+    _ => null,
+  };
   bool get readOnly => _file['read_only'] as bool;
   bool get unsaved => _file['unsaved'] as bool;
   bool get hasPassword => _file['password'] as bool;
