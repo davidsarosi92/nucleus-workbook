@@ -48,7 +48,7 @@ impl Sheet {
     }
 
     fn formula(&mut self, row: usize, column: usize, text: &str) -> Result<(), Fault> {
-        self.b.enter_formula(self.view, row, column, text, &how(En), false)
+        self.b.enter_formula(self.view, (row, column), text, &how(En), Some(true), false).map(drop)
     }
 
     fn column(&self, n: usize) -> Id {
@@ -110,7 +110,7 @@ fn over_typed_values_it_is_asked_first() {
     let mut s = Sheet::new();
     let f = s.formula(0, 2, "=Price*2").unwrap_err();
     assert_eq!((f.code, f.with["count"].as_u64()), ("column_has_values", Some(2)));
-    s.b.enter_formula(s.view, 0, 2, "=Price*2", &how(En), true).unwrap();
+    s.b.enter_formula(s.view, (0, 2), "=Price*2", &how(En), Some(true), true).unwrap();
     assert_eq!(s.values(2), ["5", "2", "1"]);
     s.b.undo().unwrap();
     assert_eq!(s.values(2), ["10", "-", "100"]);
@@ -139,10 +139,13 @@ fn what_names_no_column_is_only_a_value() {
 }
 
 #[test]
-fn nothing_writes_into_a_computed_column() {
+fn only_typing_writes_into_a_computed_column() {
     let mut s = Sheet::new();
     s.formula(0, 3, "=Price*Quantity").unwrap();
-    assert_eq!(code(s.enter(0, 3, &[&["1"]])), "computed");
+    s.enter(0, 3, &[&["1"]]).unwrap();
+    assert_eq!(s.values(3), ["1", "-", "50"]);
+    s.b.undo().unwrap();
+    assert_eq!(s.values(3), ["25", "-", "50"]);
     let (view, column) = (s.view, s.column(3));
     assert_eq!(code(s.b.set_kind(view, column, Kind::Text, En)), "computed");
     let rules = Default::default();
@@ -254,7 +257,7 @@ fn a_locked_column_gets_no_formula() {
     let at = Area { top: 0, left: 2, bottom: 3, right: 3 };
     let set = BTreeMap::from([("locked".to_string(), Some("true".to_string()))]);
     s.b.set_style(s.view, at, serde_json::from_value(json!("columns")).unwrap(), &set).unwrap();
-    assert_eq!(code(s.b.enter_formula(s.view, 0, 2, "=Price", &how(En), true)), "locked_cells");
+    assert_eq!(code(s.b.enter_formula(s.view, (0, 2), "=Price", &how(En), Some(true), true)), "locked_cells");
 }
 
 #[test]

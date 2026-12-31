@@ -244,7 +244,7 @@ Start with **30 days**: 0.25 KB for each changed cell (0.5).
 | Column deleted | hidden first, removed later | can be undone; writes of devices that were away do not fail |
 | Description of sheets | synced tables: sheets, columns, rules, forms, views | the same path as the data |
 | Column formula | only the formula is stored; the result is computed on the device | no result to sync, none out of date |
-| Formula of one cell | a table of its own, a row per cell; the result is the cell's ordinary value | seen from SQL, sorted fast; two formulas in a row do not conflict |
+| Formula of one cell | a field beside the column's values, made when needed; the result is the cell's ordinary value | seen from SQL, sorted fast; two formulas in a row do not conflict |
 | Calculation sheet's cell | a row per cell, with lasting row and column ids | right after rows are inserted; synced by cell |
 | Properties, formats | tables of their own, by level (§8) | data stays clean; formats sync too |
 | Value not given to this device | a mark of its own, apart from "empty" | a withheld value must never look or compute like an empty one |
@@ -1006,6 +1006,12 @@ The trial's code is in `trial/` and is thrown away. What 0.2 made stays, in `cra
 - *Decided:* a click names a column only where the formula waits for a value; elsewhere it ends the writing, as before.
 
 **2.4 Formulas of single cells** — over their own row; computed again in the same save. *Done when* random edits never leave an old result.
+- **Done** (2026-12-31): 2,400 random edits, fills, sorts, undos and redos; after each, every kept result was what the formula gives when asked anew. With 100,000 such cells writing one value takes 0.9 ms, filling them all 2.9 s.
+- *Decided:* the formula is kept in a field beside the column's values, made when the first cell gets one, instead of a table of its own: deleted rows, undoing, files and merging by column then need nothing of their own.
+- *Decided:* a circle is looked for within the row, as another row may well have none. It is refused, and the change with it.
+- *Decided:* a result that breaks the column's rules, or is of another kind than the column, is none, with the reason. A formula that could never fit is refused at once.
+- *Decided:* with a new day or another language the results are computed again when the workbook is next looked at. That is no change of the user's.
+- *Decided:* pasting brings values, not formulas; filling down repeats the formula.
 
 **2.5 Conditions, styles, protection** — conditional formats, named styles, the other three switches, the list of left-out cells with its "with them" sum. *Done when* that sum always agrees with one computed directly.
 

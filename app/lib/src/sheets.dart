@@ -306,7 +306,10 @@ class SheetViewState extends State<SheetView> implements GridSource {
   Words get words => Words.of(context);
   DataGridState get grid => _grid.currentState!;
   String get _id => widget.sheet['id'] as String;
-  List<Json> get _every => (widget.sheet['columns'] as List).cast();
+
+  /// As they are now: the widget is told only when it is built again.
+  List<Json> get _every =>
+      (book.sheets.firstWhere((s) => s['id'] == _id, orElse: () => widget.sheet)['columns'] as List).cast();
   List<Object?> get _hidden => look['hidden'] as List? ?? const [];
 
   /// Those seen.
@@ -472,17 +475,59 @@ class SheetViewState extends State<SheetView> implements GridSource {
     final is_ = book.ask('view.style_of', {'view': _view, 'row': at.top, 'column': at.left}) as Json;
     selected.value = (is_['style'] as Json, is_['from'] as Json);
     final text = whole(at.top, at.left) ?? '';
-    final formula = at.left < columns.length && columns[at.left]['formula'] != null;
+    final computed = at.left < columns.length && columns[at.left]['formula'] != null;
     String? why;
-    if (formula && at.top < rows) {
+    var formula = computed, own = false;
+    if (at.top < rows && at.left < columns.length) {
       final row = book.ask('view.rows', {'view': _view, 'from': at.top, 'count': 1, 'language': book.language}) as Map;
       why = (row['reasons'] as List).cast<List>().where((r) => r[1] == at.left).firstOrNull?[3] as String?;
+      if ((row['own'] as List).cast<List>().where((r) => r[1] == at.left).firstOrNull case final o?) {
+        (own, formula) = (true, o[2] != null);
+      }
     }
-    line.value = (text: text, marks: formula ? _marks(at.top, at.left, text) : const [], why: why);
+    line.value = (
+      text: text,
+      marks: formula ? _marks(at.top, at.left, text) : const [],
+      why: why,
+      offer: book.readOnly ? null : _offer(at.top, at.left, text, own: own, computed: computed, formula: formula),
+    );
+  }
+
+  /// The last formula entered: where, what, whether it became the column's,
+  /// and when, as nothing may have been done since.
+  (int, int, String, bool, int)? _entered;
+
+  /// What else a formula could be for.
+  (String, VoidCallback)? _offer(
+    int row,
+    int column,
+    String text, {
+    required bool own,
+    required bool computed,
+    required bool formula,
+  }) {
+    if (_entered case (final r, final c, final t, final whole, final then) when then == _revision) {
+      return (
+        whole ? words.onlyCell : words.wholeColumn,
+        () {
+          book.undo();
+          _formula(r, c, t, whole: !whole);
+          grid.focus();
+        },
+      );
+    }
+    if (own && computed) return (words.columnsFormula, () => empty(CellRange((row, column), (row, column))));
+    if (own && formula) return (words.wholeColumn, () => _formula(row, column, text, whole: true));
+    return null;
   }
 
   /// What the line above the grid tells.
-  final line = ValueNotifier<({String text, List<Json> marks, String? why})>((text: '', marks: const [], why: null));
+  final line = ValueNotifier<({String text, List<Json> marks, String? why, (String, VoidCallback)? offer})>((
+    text: '',
+    marks: const [],
+    why: null,
+    offer: null,
+  ));
 
   List<Json> _marks(int row, int column, String text) =>
       ((_help(row, column, text, text.length))['marks'] as List).cast();
@@ -500,7 +545,7 @@ class SheetViewState extends State<SheetView> implements GridSource {
   Json? help(int row, int column, String text, int at) {
     if (book.working) return null;
     final h = _help(row, column, text, at);
-    line.value = (text: text, marks: (h['marks'] as List).cast(), why: null);
+    line.value = (text: text, marks: (h['marks'] as List).cast(), why: null, offer: null);
     return h;
   }
 
@@ -623,15 +668,24 @@ class SheetViewState extends State<SheetView> implements GridSource {
     for (final [row as int, column as int, code, text as String] in (got['reasons'] as List).cast<List>()) {
       if (code != 'empty') why[row]![column] = text;
     }
+    final own = <int, Set<int>>{};
+    for (final [row as int, column as int, _] in (got['own'] as List).cast<List>()) {
+      (own[row] ??= {}).add(column);
+    }
     List<String?> cells(int i, List<String?> had) => [for (var c = 0; c < had.length; c++) why[i]?[c] ?? had[c]];
     List<CellLook>? looked(int i) {
       final of = looks[i] == null ? null : [for (final l in looks[i] as List) each[l as int]];
       final wrong = why[i];
-      if (wrong == null || wrong.isEmpty) return of;
+      final its = own[i];
+      if ((wrong == null || wrong.isEmpty) && its == null) return of;
       return [
         for (var c = 0; c < wide; c++)
-          if (wrong.containsKey(c))
-            CellLook({...?of?[c].set, 'color': 'red', 'align': 'left', 'italic': 'true'})
+          if ((wrong?.containsKey(c) ?? false) || (its?.contains(c) ?? false))
+            CellLook({
+              ...?of?[c].set,
+              if (wrong?.containsKey(c) ?? false) ...const {'color': 'red', 'align': 'left', 'italic': 'true'},
+              if (its?.contains(c) ?? false) 'own': 'true',
+            })
           else
             of?[c] ?? CellLook(const {}),
       ];
@@ -648,10 +702,13 @@ class SheetViewState extends State<SheetView> implements GridSource {
 
   @override
   String? whole(int row, int column) {
-    if (column < columns.length && columns[column]['formula'] != null) return columns[column]['formula'] as String;
-    if (row >= rows || column >= columns.length || book.working) return null;
-    final text = book.ask('view.rows', {'view': _view, 'from': row, 'count': 1, 'language': book.language}) as Map;
-    return (((text['rows'] as List).first as List)[column + 1]) as String?;
+    if (column >= columns.length || book.working) return null;
+    final formula = columns[column]['formula'] as String?;
+    if (row >= rows) return formula;
+    final got = book.ask('view.rows', {'view': _view, 'from': row, 'count': 1, 'language': book.language}) as Map;
+    final value = ((got['rows'] as List).first as List)[column + 1] as String?;
+    final own = (got['own'] as List).cast<List>().where((o) => o[1] == column).firstOrNull;
+    return own == null ? formula ?? value : own[2] as String? ?? value;
   }
 
   @override
@@ -683,9 +740,13 @@ class SheetViewState extends State<SheetView> implements GridSource {
     }
   }
 
-  void _formula(int row, int column, String text, {bool over = false}) {
+  /// Without [whole] it is the column's if that is empty or computed.
+  void _formula(int row, int column, String text, {bool? whole}) {
+    final request = {'view': _view, 'row': row, 'column': column, 'text': text, 'how': _how};
     try {
-      book.act('view.formula', {'view': _view, 'row': row, 'column': column, 'text': text, 'how': _how, 'over': over});
+      final is_ = book.act('view.formula', {...request, 'whole': whole}) as bool?;
+      _entered = is_ == null ? null : (row, column, text, is_, _revision);
+      chosen();
     } on CoreError catch (e) {
       if (e.code != 'column_has_values') rethrow;
       WidgetsBinding.instance.addPostFrameCallback((_) async {
@@ -693,7 +754,7 @@ class SheetViewState extends State<SheetView> implements GridSource {
         final what = words.formulaOverText(e.values['count'] as int, '${e.values['name']}');
         final go = await choose(context, words.formulaOver, what, [(words.formulaReplace, true)]);
         if (go == true) {
-          await _do('view.formula', {'row': row, 'column': column, 'text': text, 'how': _how, 'over': true}, 1);
+          await _do('view.formula', {...request, 'whole': true, 'over': true}, 1);
         }
         if (mounted) grid.focus();
       });
@@ -989,6 +1050,7 @@ class SheetViewState extends State<SheetView> implements GridSource {
             text: l.text,
             marks: l.marks,
             why: l.why,
+            offer: l.offer,
             edit: book.readOnly ? null : () => grid.editing ? null : grid.edit(),
             library: book.readOnly ? null : () => grid.library(),
           ),

@@ -57,6 +57,8 @@ pub struct Known {
     pub field: String,
     /// Its own formula, as it is stored.
     pub formula: Option<String>,
+    /// The table's column that tells which cells have something of their own.
+    pub marks: Option<String>,
     /// Not shown any more; it can come back.
     pub deleted: bool,
 }
@@ -135,6 +137,19 @@ pub fn is_constant(stored: &str) -> bool {
             is &= !matches!(f.id, "today" | "now");
         }
     });
+    is
+}
+
+/// The columns a stored formula names.
+pub(crate) fn needs(stored: &str) -> Vec<Id> {
+    read(stored, Dialect::Stored, &[]).map(|n| program::names(&n)).unwrap_or_default()
+}
+
+/// Whether the hour matters to a stored formula, not only the day.
+pub(crate) fn tells_time(stored: &str) -> bool {
+    let Ok(n) = read(stored, Dialect::Stored, &[]) else { return false };
+    let mut is = false;
+    n.each(&mut |n| is |= matches!(&n.what, syntax::What::Call(f, _) if f.id == "now"));
     is
 }
 

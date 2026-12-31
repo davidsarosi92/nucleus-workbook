@@ -30,6 +30,9 @@ pub struct Program {
     pub now: String,
     /// The columns whose values it is given, in order.
     pub columns: Vec<Id>,
+    /// Those of them after whose value comes the cell's mark, if it has one (`own`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub own: Vec<Id>,
     /// After each value comes the reason why there is none.
     pub reasons: bool,
     /// The formulas of the columns it needs, each after those it needs itself.
@@ -180,7 +183,7 @@ impl Build<'_> {
         let of = formulas(self.known);
         // Depth first: a column's formula after those it needs. 1: begun, 2: done.
         let mut state: HashMap<Id, u8> = HashMap::new();
-        let (mut columns, mut before) = (vec![], vec![]);
+        let (mut columns, mut before, mut own) = (vec![], vec![], vec![]);
         let mut left: Vec<Id> = names(n).into_iter().rev().collect();
         while let Some(&c) = left.last() {
             let begun = state.get(&c).copied().unwrap_or(0);
@@ -208,19 +211,26 @@ impl Build<'_> {
             left.pop();
             if begun < 2 {
                 state.insert(c, 2);
-                match formula {
-                    Some(f) => before.push((c, write(f, Dialect::Stored, self.known))),
-                    None => columns.push((c, format!("{}.{}", self.table, known.field))),
+                if formula.is_none() || known.marks.is_some() {
+                    let t = self.table;
+                    let mark = known.marks.as_ref().map(|m| format!(", {t}.{m}"));
+                    columns.push((c, format!("{t}.{}{}", known.field, mark.unwrap_or_default())));
+                }
+                if known.marks.is_some() {
+                    own.push(c);
+                }
+                if let Some(f) = formula {
+                    before.push((c, write(f, Dialect::Stored, self.known)));
                 }
             }
         }
         let (ids, fields): (Vec<_>, Vec<_>) = columns.into_iter().unzip();
-        Ok(self.call(ids, before, false, n, gives, &fields))
+        Ok(self.call((ids, own), before, false, n, gives, &fields))
     }
 
     fn call(
         &self,
-        columns: Vec<Id>,
+        (columns, own): (Vec<Id>, Vec<Id>),
         before: Vec<(Id, String)>,
         reasons: bool,
         n: &Node,
@@ -228,7 +238,7 @@ impl Build<'_> {
         fields: &[String],
     ) -> Sql {
         let is = write(n, Dialect::Stored, self.known);
-        let p = Program { language: self.language, now: self.now.into(), columns, reasons, before, is };
+        let p = Program { language: self.language, now: self.now.into(), columns, own, reasons, before, is };
         let p = serde_json::to_string(&p).unwrap_or_default().replace('\'', "''");
         let with: String = fields.iter().map(|f| format!(", {f}")).collect();
         let gives_by = function(gives);
@@ -240,7 +250,7 @@ impl Build<'_> {
         let n = self.taken(n, &mut taken)?;
         let ids = (0..taken.len()).map(slot).collect();
         let fields: Vec<String> = taken.into_iter().flat_map(|t: [String; 2]| t).collect();
-        Ok(self.call(ids, vec![], true, &n, gives, &fields))
+        Ok(self.call((ids, vec![]), vec![], true, &n, gives, &fields))
     }
 
     /// The formula with a name in the place of each sum over the rows.

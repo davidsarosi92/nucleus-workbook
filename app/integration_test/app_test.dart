@@ -421,7 +421,7 @@ void main() {
     await tap(t, 'Delete the column');
     await until(t, () => s.columns.isEmpty, 'the column to go');
     s.book.undo();
-    expect(s.columns, isEmpty, reason: 'until it is built again');
+    expect(s.columns.single['name'], 'Price', reason: 'also before it is built again');
     await settle(t);
     expect(s.columns.single['name'], 'Price');
   });
@@ -665,18 +665,15 @@ void main() {
       await press(t, LogicalKeyboardKey.escape);
       await type(t, '=Total/Quantity');
       s.book.change({'what': 'rename_column', 'column': s.columns[4]['id'], 'name': 'Each'});
-      // Values that are there are asked about, and the formula is refused.
+      // For the whole column values that are there are asked about.
       s.grid.go(0, 1);
       await type(t, '=Quantity*2');
+      expect(all(s), contains('Bolt M8\t200\t100'));
+      await tap(t, 'Use for the whole column');
       await see(t, 'A formula for the whole column?');
       await tap(t, 'Cancel');
       await settle(t);
       expect(s.columns[1]['formula'], isNull);
-      // Nothing else is typed over a formula.
-      s.grid.go(0, 3);
-      await type(t, '5');
-      expect(find.textContaining('A formula computes this column'), findsOneWidget);
-      await press(t, LogicalKeyboardKey.escape);
       for (final (at, by) in const [(0, 'count_all'), (1, 'average'), (3, 'sum')]) {
         s.book.change({'what': 'set_below', 'column': s.columns[at]['id'], 'by': by, 'language': 'en'});
       }
@@ -827,6 +824,42 @@ void main() {
     await press(t, LogicalKeyboardKey.escape);
     expect(s.columns.length, 3);
   });
+
+  for (final (name, brightness) in const [('own', Brightness.light), ('own-dark', Brightness.dark)]) {
+    testWidgets('one cell has a formula of its own: $name', (t) async {
+      final s = await goods(t, brightness: brightness);
+      String at(int row, int column) => all(s).split('\n')[row].split('\t')[column];
+      // Among typed values it is the cell's only.
+      s.grid.go(3, 2);
+      await type(t, '=Price/15');
+      expect((at(3, 2), s.columns[2]['formula']), ('12', null));
+      s.grid.go(3, 1);
+      await type(t, '300');
+      expect(at(3, 2), '20');
+      // In a new column the column's; and by one click only the cell's, and back.
+      s.grid.go(1, 3);
+      await type(t, '=Price*Quantity');
+      expect((at(0, 3), at(1, 3)), ('2500', '3000'));
+      await tap(t, 'Only this cell');
+      expect((at(0, 3), at(1, 3), s.columns[3]['formula']), ('', '3000', null));
+      await tap(t, 'Use for the whole column');
+      expect((at(0, 3), s.columns[3]['formula']), ('2500', '=Price * Quantity'));
+      // One computed cell gets a value of its own.
+      s.grid.go(1, 3);
+      await type(t, '2900');
+      expect((at(0, 3), at(1, 3)), ('2500', '2900'));
+      s.grid.go(1, 3);
+      await see(t, 'Back to the column’s formula');
+      await picture(t, name);
+      await tap(t, 'Back to the column’s formula');
+      expect(at(1, 3), '3000');
+      // For the whole column values go only after a question.
+      s.grid.go(3, 2);
+      await tap(t, 'Use for the whole column');
+      await tap(t, 'Cancel');
+      expect(s.columns[2]['formula'], null);
+    });
+  }
 
   testWidgets('what is locked is not written over', (t) async {
     final s = await listed(t);

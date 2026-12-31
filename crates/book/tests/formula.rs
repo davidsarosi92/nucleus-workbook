@@ -32,6 +32,7 @@ impl Sheet {
                 kind: *kind,
                 field: format!("f{i}"),
                 formula: None,
+                marks: None,
                 deleted: false,
             })
             .collect();
@@ -52,6 +53,7 @@ impl Sheet {
             kind: f.gives.kind(),
             field: "none".into(),
             formula: Some(f.stored),
+            marks: None,
             deleted: false,
         });
         f.gives

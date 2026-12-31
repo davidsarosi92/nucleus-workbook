@@ -17,8 +17,9 @@ use crate::engine::Row;
 use crate::fault::Fault;
 use crate::kind::{Kind, Rules};
 use crate::look;
+use crate::own::TYPED;
 use crate::place::Place;
-use crate::step::{Cell, Column, Kept, Step};
+use crate::step::{self, Cell, Column, Kept, Step};
 use crate::style::Looks;
 use crate::typed::{self, Language};
 use crate::workbook::{Workbook, Wrong};
@@ -48,7 +49,7 @@ pub struct Entry {
 }
 
 /// Rows and columns beyond the last that may be skipped.
-const GAP: usize = 1000;
+pub(crate) const GAP: usize = 1000;
 
 impl Workbook {
     /// Writes `cells` with the first at `top`, `left`. Rows and columns that
@@ -62,17 +63,12 @@ impl Workbook {
         cells: &[Vec<Option<String>>],
         how: &Entry,
     ) -> Result<(), Fault> {
-        // Pasting and filling pass over a computed column; typing into it does not.
-        let columns = self.columns_seen(view)?;
-        for (j, c) in columns.iter().enumerate().skip(left) {
-            if !Self::is_typed(c) && cells.iter().any(|r| r.get(j - left).is_some_and(Option::is_some)) {
-                return Err(computed().with("name", c.name.as_str()));
-            }
-        }
-        let steps = self.entered(view, top, left, cells, how)?;
+        let steps = self.entered(view, top, left, cells, how, true)?;
         self.done("set_cells", steps)
     }
 
+    /// Pasting and filling pass over a computed column; what is typed (`over`)
+    /// is that cell's own.
     fn entered(
         &mut self,
         view: u64,
@@ -80,6 +76,7 @@ impl Workbook {
         left: usize,
         cells: &[Vec<Option<String>>],
         how: &Entry,
+        over: bool,
     ) -> Result<Vec<Step>, Fault> {
         let sheet = self.seen(view)?;
         let wide = cells.iter().map(Vec::len).max().unwrap_or(0);
@@ -87,12 +84,20 @@ impl Workbook {
         if cells.iter().flatten().all(Option::is_none) && top >= self.count(view)? {
             return Ok(vec![]);
         }
-        let (mut steps, columns) = self.columns_to(view, left, wide, cells, how)?;
+        let (mut steps, mut columns) = self.columns_to(view, left, wide, cells, how)?;
+        for (j, c) in columns.iter_mut().enumerate() {
+            let some = |r: &Vec<Option<String>>| r.get(j).is_some_and(Option::is_some);
+            if over && !Self::is_typed(c) && c.marks.is_none() && cells.iter().any(some) {
+                let (first, with, _) = Self::marked(c);
+                steps.extend(first);
+                *c = with;
+            }
+        }
         let mut wrong = Wrong::default();
         let mut values: Vec<Vec<Result<Option<String>, ()>>> = Vec::with_capacity(cells.len());
         for (i, r) in cells.iter().enumerate() {
             let read = columns.iter().enumerate().map(|(j, c)| {
-                if !Self::is_typed(c) {
+                if !Self::is_typed(c) && !over {
                     return Err(());
                 }
                 let typed = r.get(j).and_then(Option::as_deref);
@@ -118,7 +123,13 @@ impl Workbook {
                 .zip(&values)
                 .filter_map(|(row, v)| Some(Cell { row: *row, value: v[j].clone().ok()?, over: None }))
                 .collect();
-            if !cells.is_empty() {
+            if let Some(m) = c.marks.as_ref().filter(|_| !Self::is_typed(c) && !cells.is_empty()) {
+                // An empty one is the column's again.
+                let mark = |c: &Cell| c.value.is_some().then(|| TYPED.to_string());
+                let cells = cells.iter().map(|c| Cell { row: c.row, value: mark(c), over: None }).collect();
+                steps.push(Step::Cells { sheet, field: m.clone(), kind: Kind::Text, cells });
+            }
+            if !cells.is_empty() && (Self::is_typed(c) || c.marks.is_some()) {
                 steps.push(Step::Cells { sheet, field: c.field.clone(), kind: c.kind, cells });
             }
         }
@@ -133,8 +144,16 @@ impl Workbook {
                 .zip(places)
                 .map(|(values, place)| Kept { id: Id::new(), place, values })
                 .collect();
-            // A computed column's field stays empty: `values` has none for it.
-            let fields = columns.iter().map(|c| (c.field.clone(), c.kind)).collect();
+            // A computed column's field stays empty, but for what is typed.
+            let mut fields: Vec<(String, Kind)> = columns.iter().map(|c| (c.field.clone(), c.kind)).collect();
+            let mut rows: Vec<Kept> = rows;
+            for (j, c) in columns.iter().enumerate().filter(|(_, c)| !Self::is_typed(c)) {
+                let Some(m) = &c.marks else { continue };
+                fields.push((m.clone(), Kind::Text));
+                for r in &mut rows {
+                    r.values.push(r.values[j].is_some().then(|| TYPED.to_string()));
+                }
+            }
             steps.push(Step::Insert { sheet, fields, rows });
         }
         Ok(steps)
@@ -183,6 +202,7 @@ impl Workbook {
                 rules: Rules::default(),
                 formula: None,
                 below: None,
+                marks: None,
             };
             steps.push(Step::Field { sheet, field: c.field.clone(), kind });
             steps.push(Step::Column(c.clone()));
@@ -205,7 +225,7 @@ impl Workbook {
         let cells: Vec<Vec<_>> = (0..high * down)
             .map(|i| std::iter::repeat_n(&block[i % high], along).flatten().cloned().collect())
             .collect();
-        let steps = self.entered(view, at.top, at.left, &cells, how)?;
+        let steps = self.entered(view, at.top, at.left, &cells, how, false)?;
         self.done("paste", steps)?;
         Ok((Area { bottom: at.top + high * down, right: at.left + wide * along, ..at }, names))
     }
@@ -215,8 +235,17 @@ impl Workbook {
         let (sheet, rows, columns) = self.those(view, at)?;
         let mut wrong = Wrong::default();
         let mut steps = vec![];
-        if !columns.is_empty() && !columns.iter().any(Self::is_typed) {
+        let own = |c: &Column| Self::is_typed(c) || c.marks.is_some();
+        if !columns.is_empty() && !columns.iter().any(own) {
             return Err(computed().with("name", columns[0].name.as_str()));
+        }
+        // What is a cell's own goes, and the column's comes back.
+        for c in columns.iter().filter(|c| !Self::is_typed(c)) {
+            let Some(m) = c.marks.clone() else { continue };
+            for (field, kind) in [(m, Kind::Text), (c.field.clone(), c.kind)] {
+                let cells = rows.iter().map(|r| Cell { row: *r, value: None, over: None }).collect();
+                steps.push(Step::Cells { sheet, field, kind, cells });
+            }
         }
         for c in columns.iter().filter(|c| Self::is_typed(c)) {
             if let Err(f) = c.rules.check(c.kind, None) {
@@ -272,6 +301,19 @@ impl Workbook {
         }
         let shown = |c: &Column, v: Option<String>| v.map(|v| how.language.show(c.kind, &v));
         let mut steps = vec![];
+        // A cell's own formula is repeated, not what it gives.
+        let mut own: Vec<Option<Vec<Option<String>>>> = vec![None; columns.len()];
+        if down {
+            let ids = self.ids(view, from.top, from.bottom)?;
+            for (j, c) in columns.iter().enumerate().filter(|(_, c)| Self::is_typed(c)) {
+                let Some(m) = &c.marks else { continue };
+                let mut all =
+                    step::look(self.engine_mut(), &step::table(c.sheet), &format!(", t.{m}"), &ids)?;
+                let of: Vec<Option<String>> =
+                    ids.iter().map(|id| all.remove(id).and_then(|mut r| r.pop()).flatten()).collect();
+                own[j] = of.iter().any(Option::is_some).then_some(of);
+            }
+        }
         if down {
             // Before the cells and after them, each a block of its own.
             for (a, b) in [(to.top, from.top), (from.bottom, to.bottom)] {
@@ -283,13 +325,29 @@ impl Workbook {
                     .enumerate()
                     .map(|(j, c)| {
                         let line: Vec<_> = rows.iter().map(|r| r[j].clone()).collect();
-                        let s = Series::of(c.kind, line);
+                        let s = if own[j].is_some() { Series::Again(line) } else { Series::of(c.kind, line) };
                         (a..b).map(|i| shown(c, s.at(i as i64 - from.top as i64))).collect()
                     })
                     .collect();
                 let cells: Vec<Vec<_>> =
                     (0..b - a).map(|i| along.iter().map(|c| c[i].clone()).collect()).collect();
-                steps.extend(self.entered(view, a, from.left, &cells, how)?);
+                let more = self.entered(view, a, from.left, &cells, how, false)?;
+                let mut ids = self.ids(view, a, b)?;
+                for s in &more {
+                    if let Step::Insert { rows, .. } = s {
+                        ids.extend(rows.iter().map(|r| r.id));
+                    }
+                }
+                steps.extend(more);
+                for (c, own) in columns.iter().zip(&own) {
+                    let (Some(m), Some(own)) = (&c.marks, own) else { continue };
+                    let at = |i: usize| (a as i64 - from.top as i64 + i as i64).rem_euclid(own.len() as i64);
+                    let cells = ids.iter().enumerate().filter_map(|(i, id)| {
+                        Some(Cell { row: *id, value: Some(own[at(i) as usize].clone()?), over: None })
+                    });
+                    let (sheet, field) = (c.sheet, m.clone());
+                    steps.push(Step::Cells { sheet, field, kind: Kind::Text, cells: cells.collect() });
+                }
             }
         } else {
             for (a, b) in [(to.left, from.left), (from.right, to.right)] {
@@ -310,7 +368,7 @@ impl Workbook {
                             .collect()
                     })
                     .collect();
-                steps.extend(self.entered(view, from.top, a, &cells, how)?);
+                steps.extend(self.entered(view, from.top, a, &cells, how, false)?);
             }
         }
         self.done("fill", steps)

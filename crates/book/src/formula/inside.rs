@@ -194,9 +194,25 @@ impl ScalarFunction for Formula {
                 cx.values.insert(*c, v);
             }
         } else {
-            cx.values.extend(p.columns.iter().zip(args).map(|(c, v)| (*c, from(v))));
+            let mut args = args.iter();
+            for c in &p.columns {
+                let (Some(v), own) = (args.next(), p.own.contains(c)) else { break };
+                let is = match own.then(|| args.next()).flatten() {
+                    // Something of its own: the column's formula is not asked.
+                    Some(Value::Text(mark)) => match crate::own::parts(mark).0 {
+                        "" => from(v),
+                        why => Err(words::from_code(why)),
+                    },
+                    Some(_) if r.before.iter().any(|b| b.0 == *c) => continue,
+                    _ => from(v),
+                };
+                cx.values.insert(*c, is);
+            }
         }
         for (c, n) in &r.before {
+            if cx.values.contains_key(c) {
+                continue;
+            }
             let v = cx.value(n);
             cx.values.insert(*c, v);
         }

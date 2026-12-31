@@ -41,13 +41,13 @@ in `with`, what the window needs besides to say it in the user's language.
 | `formula.read` of a `text` in a `language`, on a `sheet`, as the formula of a `column` or null, or as a `summary` | as it is `stored`, in no language, and what kind it `gives`; or a code with the place in the text, `at` and `length`. The window does not use formulas yet |
 | `formula.show` of one `stored`, on a `sheet`, in a `language` | as its user reads it |
 | `formula.help` for a `text` with the `caret` after so many letters, at a `row`, `column` | for one not finished too: `marks`, its parts for the colours; `offers` for the `word` at the caret, and whether the first is to be chosen (`choose`); the `call` the caret is in and which parameter is `now`; the `result` in this row |
-| `view.formula` of a `text` at a `row`, `column`, `over` or not | writes it: into the cell what it gives if it names no column, else it is the column's. Code `column_has_values`: only `over` puts it over what was typed |
+| `view.formula` of a `text` at a `row`, `column`, `whole` or not, `over` or not | writes it. If it names no column, what it gives (answer `null`); else it is the column's (`true`) if that is empty or computed, and in any other the cell's (`false`); `whole` says which it is to be. Code `column_has_values`: only `over` puts a column's over what was typed |
 | `view.below` in a `language` | for each column seen what stands below it, or `null`: as it is `shown`, or `why` there is nothing, the formula's `text`, and whether it is of `every` row. The workbook can be written into meanwhile |
 | `view.open` on a `sheet` | a `view`, and the `count` of its rows |
 | `view.rows` of a `view`, `from`, `count` | the `count` of all rows, and the `rows` asked: each its id, then its values as texts in the order of the columns, `null` where empty |
 | `view.find` a `row` | which one it is in the view |
 | `view.close` | |
-| `view.rows` with a `language` (`hu`, `en`) and a `limit` | the same as they are shown, cut after so many characters |
+| `view.rows` with a `language` (`hu`, `en`) and a `limit` | the same as they are shown, cut after so many characters; `reasons` why formulas have no value, and `own`: the cells with something of their own, each row, column and formula, `null` for a value typed over a formula |
 | the same | also `reasons`: which row and column of those asked has no result, a code, and why in words |
 | `view.enter` of `cells` at a `top`, `left` | writes a block; rows and columns beyond the last are made |
 | `view.paste` of a `text` at an area `at` | the area it went to |
@@ -102,7 +102,7 @@ emptied, or deleted with its row, column or sheet (`locked_cells`); undoing goes
 | `wb_field` | every column of the sheets' tables |
 | `wb_view` | ways of looking at a sheet, by name, and how it was last looked at |
 | `wb_source` | for a sheet that was imported, the file's columns and which one of its own each became |
-| `wb_formula` | the formula of a column, and the one below it, in no language. What they give is not kept |
+| `wb_formula` | the formula of a column, and the one below it, in no language. What they give is not kept. `marks` names the field of the sheet's table that tells which cells have something of their own: in it `reason`, a new line, `formula`; both empty for a typed value. What a cell's own formula gives is kept as the cell's value, and computed again in the same change as anything it needs |
 | `wb_style` | how things look: a row for whatever has something set, a column for each property |
 | `s_…` | a sheet: `id` (UUID, version 7), `place` (a number with room before and after it), and a `c_…` for each column |
 

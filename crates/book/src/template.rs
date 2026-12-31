@@ -29,7 +29,8 @@ impl Workbook {
             steps.extend([Step::Table(s.id), Step::Sheet(s.clone())]);
             for c in self.columns(s.id) {
                 steps.push(Step::Field { sheet: s.id, field: c.field.clone(), kind: c.kind });
-                steps.push(Step::Column(c.clone()));
+                // Without rows nothing is a cell's own.
+                steps.push(Step::Column(Column { marks: None, ..c.clone() }));
             }
             let views = self.every_saved().filter(|v| v.sheet == s.id && !v.deleted);
             steps.extend(views.map(|v| Step::View(Saved { look: look(&v.look), ..v.clone() })));
@@ -244,6 +245,7 @@ pub fn put(own: Own, l: Language, b: &mut Workbook) -> Result<(), Fault> {
                 rules,
                 formula: None,
                 below: None,
+                marks: None,
             }));
             look.widths.insert(id, c.width);
             if !c.style.is_empty() {

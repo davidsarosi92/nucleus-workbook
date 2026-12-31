@@ -30,7 +30,9 @@ fn many_rows_are_computed_and_summed() {
         f(&mut b);
         println!("{n} rows, {:>7.1} ms: {what}", t.elapsed().as_secs_f64() * 1000.0);
     };
-    time("a formula is given", &mut |b| b.enter_formula(view, 0, 2, "=Price*Quantity", &how, false).unwrap());
+    time("a formula is given", &mut |b| {
+        b.enter_formula(view, (0, 2), "=Price*Quantity", &how, Some(true), false).map(drop).unwrap()
+    });
     let column: Id = {
         let mut id = None;
         time("its name", &mut |b| id = b.columns(sheet).nth(2).map(|c| c.id));
@@ -45,6 +47,22 @@ fn many_rows_are_computed_and_summed() {
     time("a cell is written", &mut |b| b.enter(view, 5, 1, &[vec![Some("7".into())]], &how).unwrap());
     time("the sum is asked (the window waits)", &mut |b| drop(b.ask_below(view).unwrap()));
     time("the sum is answered (beside it)", &mut |b| drop(b.ask_below(view).unwrap().answer().unwrap()));
+    // As many cells with a formula of their own, in a column that is typed.
+    let at = |bottom| workbook_book::Area { top: 0, left: 1, bottom, right: 2 };
+    time("one cell gets a formula", &mut |b| {
+        b.enter_formula(view, (0, 1), "=ROUND(Price/2, 0)", &how, None, false).map(drop).unwrap()
+    });
+    time("a cell it needs is written", &mut |b| {
+        b.enter(view, 0, 0, &[vec![Some("9".into())]], &how).unwrap()
+    });
+    time("all of them are filled with it", &mut |b| b.fill(view, at(1), at(n), &how).unwrap());
+    time("then a cell they need is written", &mut |b| {
+        b.enter(view, 7, 0, &[vec![Some("3".into())]], &how).unwrap()
+    });
+    time("and a column is renamed", &mut |b| {
+        let column = b.columns(sheet).next().unwrap().id;
+        b.change(&Change::RenameColumn { column, name: "Cost".into() }).map(drop).unwrap()
+    });
     time("sorted by it (beside it)", &mut |b| {
         let look = serde_json::from_value(json!({"sort": [{"column": column, "down": true}]})).unwrap();
         b.look(view, look, l).unwrap();

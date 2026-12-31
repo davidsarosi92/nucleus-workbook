@@ -1445,4 +1445,18 @@ class WordsEn extends Words {
 
   @override
   String get catTime => 'Date and time';
+
+  @override
+  String get wholeColumn => 'Use for the whole column';
+
+  @override
+  String get onlyCell => 'Only this cell';
+
+  @override
+  String get columnsFormula => 'Back to the column’s formula';
+
+  @override
+  String errFormulaKind(String name) {
+    return 'The formula gives another kind of value than the column “$name” holds.';
+  }
 }

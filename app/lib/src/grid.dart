@@ -1497,6 +1497,17 @@ class _RenderGrid extends RenderBox {
             canvas.drawParagraph(p, Offset(x + 7 + left, high ? y : y + top));
             if (high) canvas.restore();
           }
+          // It is not as the rest of its column: a formula or a value of its own.
+          if (look?.is_('own') ?? false) {
+            canvas.drawPath(
+              Path()
+                ..moveTo(x + 1, y + 1)
+                ..lineTo(x + 7, y + 1)
+                ..lineTo(x + 1, y + 7)
+                ..close(),
+              Paint()..color = c.primary,
+            );
+          }
         }
         canvas.drawLine(Offset(x + width, headHeight), Offset(x + width, size.height), line);
       }

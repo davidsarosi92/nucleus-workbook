@@ -170,6 +170,7 @@ pub fn register(r: &mut Registry) -> Result<(), Taken> {
         paper.with(|b| {
             let view = arg(q, "view")?;
             b.speak(arg(q, "language")?);
+            b.refresh()?;
             let count = b.look(view, arg(q, "look")?, arg(q, "language")?)?;
             if keep {
                 b.keep_look(view)?;
@@ -185,6 +186,7 @@ pub fn register(r: &mut Registry) -> Result<(), Taken> {
     r.command("view.below", move |q| {
         let asked = o.get(q)?.with(|b| {
             b.speak(arg(q, "language")?);
+            b.refresh()?;
             b.ask_below(arg(q, "view")?)
         })?;
         Ok(json!(asked.answer()?))
@@ -213,6 +215,7 @@ pub fn register(r: &mut Registry) -> Result<(), Taken> {
             paper.with(|b| {
                 if let Some(l) = arg::<Option<Language>>(q, "language")? {
                     b.speak(l);
+                    b.refresh()?;
                 }
                 f(b, q)
             })
@@ -255,13 +258,13 @@ pub fn register(r: &mut Registry) -> Result<(), Taken> {
         let text: String = arg(q, "text")?;
         b.enter_formula(
             arg(q, "view")?,
-            arg(q, "row")?,
-            arg(q, "column")?,
+            (arg(q, "row")?, arg(q, "column")?),
             &text,
             &arg(q, "how")?,
+            arg(q, "whole")?,
             q["over"] == true,
         )
-        .map(|()| Value::Null)
+        .map(|w| json!(w))
     })?;
     on("view.paste", |b, q| {
         let text: String = arg(q, "text")?;
@@ -342,6 +345,7 @@ pub fn register(r: &mut Registry) -> Result<(), Taken> {
         if arg::<Option<Language>>(q, "language")?.is_some() {
             let ids = b.ids(view, from, from + count)?;
             is["reasons"] = json!(b.reasons(view, &ids)?);
+            is["own"] = json!(b.own_cells(view, &ids)?);
         }
         if let Some(l) = looks {
             (is["styles"], is["looks"]) = (json!(l.each), json!(l.cells));

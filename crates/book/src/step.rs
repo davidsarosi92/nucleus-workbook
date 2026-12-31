@@ -46,7 +46,7 @@ const SOURCES: &str = "CREATE TABLE IF NOT EXISTS wb_source (sheet uuid PRIMARY 
 
 /// And this: the formulas of columns, and those below them.
 const FORMULAS: &str = "CREATE TABLE IF NOT EXISTS wb_formula (id uuid PRIMARY KEY, formula text, \
-     below text, every boolean NOT NULL)";
+     below text, every boolean NOT NULL, marks text)";
 
 /// Makes the tables, or brings those of an older program up to date.
 pub fn prepare(e: &mut Engine) -> Result<(), Fault> {
@@ -69,6 +69,7 @@ pub fn prepare(e: &mut Engine) -> Result<(), Fault> {
     e.rows(VIEWS, &[])?;
     e.rows(SOURCES, &[])?;
     e.rows(FORMULAS, &[])?;
+    e.rows("ALTER TABLE wb_formula ADD COLUMN IF NOT EXISTS marks text", &[])?;
     style::tables().iter().try_for_each(|sql| e.rows(sql, &[]).map(drop))?;
     for n in is..VERSION {
         e.together(|e| {
@@ -128,6 +129,9 @@ pub struct Column {
     pub formula: Option<String>,
     /// What stands below it.
     pub below: Option<Below>,
+    /// The table's column beside its values', for cells that have a formula of
+    /// their own; made when the first one gets it.
+    pub marks: Option<String>,
 }
 
 /// A formula below a column.
@@ -284,13 +288,13 @@ pub fn columns(e: &mut Engine) -> Result<Vec<Column>, Fault> {
 
 fn some_columns(e: &mut Engine, which: &str, with: &[&str]) -> Result<Vec<Column>, Fault> {
     let what = "c.id::text, c.sheet::text, c.name, c.place::text, c.deleted, c.kind, c.field, c.rules, \
-                f.formula, f.below, f.every";
+                f.formula, f.below, f.every, f.marks";
     let from = "wb_column AS c LEFT JOIN wb_formula AS f ON f.id = c.id";
     let rows = e.rows(&format!("SELECT {what} FROM {from} {which}"), with)?;
     rows.into_iter()
         .map(|r| {
-            let [id, sheet, name, at, deleted, kind, field, rules, formula, below, every] =
-                <[_; 11]>::try_from(r).expect("eleven");
+            let [id, sheet, name, at, deleted, kind, field, rules, formula, below, every, marks] =
+                <[_; 12]>::try_from(r).expect("twelve");
             let kind = text(kind)?;
             Ok(Column {
                 id: text(id)?.parse()?,
@@ -303,6 +307,7 @@ fn some_columns(e: &mut Engine, which: &str, with: &[&str]) -> Result<Vec<Column
                 rules: serde_json::from_str(&text(rules)?).map_err(|e| e.to_string())?,
                 formula,
                 below: below.map(|formula| Below { formula, every: every.as_deref() == Some("true") }),
+                marks: marks.map(|m| field_name(Some(m))).transpose()?,
             })
         })
         .collect()
@@ -399,19 +404,22 @@ impl Step {
                         &rules,
                     ],
                 )?;
-                let had = old.as_ref().is_some_and(|o| o.formula.is_some() || o.below.is_some());
+                let more = |c: &Column| c.formula.is_some() || c.below.is_some() || c.marks.is_some();
+                let had = old.as_ref().is_some_and(more);
                 if had {
                     e.rows("DELETE FROM wb_formula WHERE id = $1::uuid", &[&c.id.to_string()])?;
                 }
-                if c.formula.is_some() || c.below.is_some() {
+                if more(&c) {
                     // Texts are given; what there is none of is left out.
                     let (mut names, mut values) = (String::new(), String::new());
                     let every = c.below.as_ref().is_some_and(|b| b.every).to_string();
                     let id = c.id.to_string();
                     let mut with: Vec<&str> = vec![&id, &every];
-                    for (name, v) in
-                        [("formula", c.formula.as_ref()), ("below", c.below.as_ref().map(|b| &b.formula))]
-                    {
+                    for (name, v) in [
+                        ("formula", c.formula.as_ref()),
+                        ("below", c.below.as_ref().map(|b| &b.formula)),
+                        ("marks", c.marks.as_ref()),
+                    ] {
                         if let Some(v) = v {
                             with.push(v);
                             names += &format!(", {name}");

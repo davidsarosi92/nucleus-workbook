@@ -2142,6 +2142,30 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'Date and time'**
   String get catTime;
+
+  /// No description provided for @wholeColumn.
+  ///
+  /// In en, this message translates to:
+  /// **'Use for the whole column'**
+  String get wholeColumn;
+
+  /// No description provided for @onlyCell.
+  ///
+  /// In en, this message translates to:
+  /// **'Only this cell'**
+  String get onlyCell;
+
+  /// No description provided for @columnsFormula.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to the column’s formula'**
+  String get columnsFormula;
+
+  /// No description provided for @errFormulaKind.
+  ///
+  /// In en, this message translates to:
+  /// **'The formula gives another kind of value than the column “{name}” holds.'**
+  String errFormulaKind(String name);
 }
 
 class _WordsDelegate extends LocalizationsDelegate<Words> {

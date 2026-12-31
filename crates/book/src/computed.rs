@@ -15,6 +15,7 @@ use crate::engine::Engine;
 use crate::fault::Fault;
 use crate::formula::{self, Build, Known, Place, Sql};
 use crate::kind::{Kind, Rules};
+use crate::own;
 use crate::step::{self, Below, Cell, Column, Step};
 use crate::style::Style;
 use crate::typed::{Language, later};
@@ -50,7 +51,7 @@ pub(crate) fn settle(columns: &mut [Column]) {
         let mut change = vec![];
         for (i, c) in columns.iter().enumerate() {
             let Some(f) = &c.formula else { continue };
-            let known: Vec<Known> = columns.iter().filter(|o| o.sheet == c.sheet).map(known).collect();
+            let known: Vec<Known> = columns.iter().filter(|o| o.sheet == c.sheet).map(Known::of).collect();
             if let Ok(t) = formula::gives(f, Place::Row, &known)
                 && t.kind() != c.kind
             {
@@ -60,25 +61,19 @@ pub(crate) fn settle(columns: &mut [Column]) {
         if change.is_empty() {
             return;
         }
-        change.into_iter().for_each(|(i, k)| columns[i].kind = k);
-    }
-}
-
-fn known(c: &Column) -> Known {
-    Known {
-        id: c.id,
-        name: c.name.clone(),
-        kind: c.kind,
-        field: c.field.clone(),
-        formula: c.formula.clone(),
-        deleted: c.deleted,
+        change.into_iter().for_each(|(i, k)| {
+            columns[i].kind = k;
+            // Values of their own in it are of the old kind: they do not count,
+            // unless it gets that back.
+            columns[i].marks = None;
+        });
     }
 }
 
 impl Workbook {
     /// The columns formulas of a sheet can use, and those deleted.
     pub fn known_columns(&self, sheet: Id) -> Vec<Known> {
-        self.every_column(sheet).map(known).collect()
+        self.every_column(sheet).map(Known::of).collect()
     }
 
     /// Whose words numbers and dates have within computed texts.
@@ -93,9 +88,15 @@ impl Workbook {
         let known = sheet.map(|s| self.known_columns(s)).unwrap_or_default();
         let now = now();
         let build = Build { known: &known, language: self.language, now: &now, table: "t" };
-        let of = |c: &Column| match &c.formula {
-            None => Sql::of_field(&c.field),
-            Some(f) => build.sql(f, Place::Row).unwrap_or_else(|f| Sql::none(f.code)),
+        let of = |c: &Column| {
+            let sql = match &c.formula {
+                None => Sql::of_field(&c.field),
+                Some(f) => build.sql(f, Place::Row).unwrap_or_else(|f| Sql::none(f.code)),
+            };
+            match &c.marks {
+                Some(m) => own::source(sql, c.formula.is_some(), &c.field, m),
+                None => sql,
+            }
         };
         columns.iter().map(of).collect()
     }
@@ -110,7 +111,9 @@ impl Workbook {
     pub fn reasons(&mut self, view: u64, ids: &[Id]) -> Result<Vec<(usize, usize, String, String)>, Fault> {
         let sheet = self.seen(view)?;
         let columns = self.columns_seen(view)?;
-        let some: Vec<usize> = (0..columns.len()).filter(|i| columns[*i].formula.is_some()).collect();
+        let some: Vec<usize> = (0..columns.len())
+            .filter(|i| columns[*i].formula.is_some() || columns[*i].marks.is_some())
+            .collect();
         if some.is_empty() || ids.is_empty() {
             return Ok(vec![]);
         }
@@ -181,10 +184,21 @@ impl Workbook {
             return Ok(vec![]);
         }
         let kind = f.gives.kind();
+        if c.formula.is_some() && c.kind == kind {
+            // What cells have of their own stays.
+            return Ok(vec![Step::Column(Column { formula: Some(f.stored), ..c })]);
+        }
         let field = format!("c_{}", Id::new().plain());
         Ok(vec![
             Step::Field { sheet: c.sheet, field: field.clone(), kind },
-            Step::Column(Column { kind, field, formula: Some(f.stored), rules: Rules::default(), ..c }),
+            Step::Column(Column {
+                kind,
+                field,
+                formula: Some(f.stored),
+                rules: Rules::default(),
+                marks: None,
+                ..c
+            }),
         ])
     }
 
@@ -208,7 +222,7 @@ impl Workbook {
         Ok(vec![
             Step::Field { sheet, field: field.clone(), kind },
             Step::Cells { sheet, field: field.clone(), kind, cells },
-            Step::Column(Column { field, formula: None, ..c }),
+            Step::Column(Column { field, formula: None, marks: None, ..c }),
         ])
     }
 
@@ -258,22 +272,30 @@ impl Workbook {
 
     /// A formula typed into a cell. What names no column is only computed,
     /// and its value written. Else it is the column's: a new one's, that of
-    /// one that is empty or computed, and with `over` of any.
+    /// one that is empty or computed; in any other only that cell's. `whole`
+    /// says which it is to be, and `over` that values go for it. Whether it is
+    /// the column's now; none: only a value was written.
     pub fn enter_formula(
         &mut self,
         view: u64,
-        row: usize,
-        column: usize,
+        (row, column): (usize, usize),
         text: &str,
         how: &Entry,
+        whole: Option<bool>,
         over: bool,
-    ) -> Result<(), Fault> {
+    ) -> Result<Option<bool>, Fault> {
         let sheet = self.seen(view)?;
         let l = how.language;
         let there = self.columns_seen(view)?.get(column).cloned();
         let known = self.known_columns(sheet);
-        let f = formula::accept(text, l, Place::Row, there.as_ref().map(|c| c.id), &known)?;
         let is_computed = there.as_ref().is_some_and(|c| c.formula.is_some());
+        let count = match &there {
+            Some(c) if !is_computed => self.filled(c)?,
+            _ => 0,
+        };
+        let whole = whole.unwrap_or(count == 0);
+        let column_id = there.as_ref().filter(|_| whole).map(|c| c.id);
+        let f = formula::accept(text, l, Place::Row, column_id, &known)?;
         if !is_computed && formula::is_constant(&f.stored) {
             let now = now();
             let sql =
@@ -286,17 +308,15 @@ impl Workbook {
                     .with("why", formula::reason(&w, l, &known)));
             }
             let shown = r[0].as_ref().map(|v| l.show(f.gives.kind(), v));
-            return self.enter(view, row, column, &[vec![shown]], how);
+            return self.enter(view, row, column, &[vec![shown]], how).map(|()| None);
         }
         let steps = match there {
+            Some(c) if !whole => self.plan_own(view, row, &c, text, how)?,
             Some(c) => {
-                if !is_computed && !over {
-                    let count = self.filled(&c)?;
-                    if count > 0 {
-                        return Err(Fault::new("column_has_values", format!("{count} cells hold values"))
-                            .with("count", count)
-                            .with("name", c.name));
-                    }
+                if count > 0 && !over {
+                    return Err(Fault::new("column_has_values", format!("{count} cells hold values"))
+                        .with("count", count)
+                        .with("name", c.name));
                 }
                 self.plan_formula(c, text, l)?
             }
@@ -307,11 +327,15 @@ impl Workbook {
                 steps.truncate(steps.len() - 2);
                 let kind = f.gives.kind();
                 steps.push(Step::Field { sheet, field: c.field.clone(), kind });
-                steps.push(Step::Column(Column { kind, formula: Some(f.stored), ..c }));
+                let c = Column { kind, formula: whole.then_some(f.stored), ..c };
+                steps.push(Step::Column(c.clone()));
+                if !whole {
+                    steps.extend(self.plan_own(view, row, &c, text, how)?);
+                }
                 steps
             }
         };
-        self.done("set_formula", steps)
+        self.done("set_formula", steps).map(|()| Some(whole))
     }
 
     /// How a column's formula and the one below it are described.

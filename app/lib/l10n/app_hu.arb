@@ -340,5 +340,9 @@
   "catStatistics": "Statisztika",
   "catLogic": "Logika",
   "catText": "Szöveg",
-  "catTime": "Dátum és idő"
+  "catTime": "Dátum és idő",
+  "wholeColumn": "Legyen az egész oszlopé",
+  "onlyCell": "Csak ebbe a cellába",
+  "columnsFormula": "Vissza az oszlop képletére",
+  "errFormulaKind": "A képlet eredménye más fajta, mint amit a(z) „{name}” oszlop tárol."
 }

@@ -284,6 +284,7 @@ impl Workbook {
                         rules: c.rules.checked(c.kind)?,
                         formula: None,
                         below: None,
+                        marks: None,
                     };
                     steps.push(Step::Column(column.clone()));
                     if !c.style.is_empty() {

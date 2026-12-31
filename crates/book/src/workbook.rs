@@ -17,6 +17,7 @@ use crate::engine::{Engine, Key, Row, encrypt};
 use crate::fault::Fault;
 use crate::kind::{Kind, Rules};
 use crate::look::Look;
+use crate::own;
 use crate::place::Place;
 use crate::step::{self, Cell, Column, Kept, Saved, Sheet, Step};
 use crate::style::{self, Style, Target};
@@ -266,6 +267,8 @@ pub struct Workbook {
     next_view: u64,
     /// Of whoever looks at it.
     pub(crate) language: Language,
+    /// For whose words and what minute the cells' formulas were last computed.
+    pub(crate) settled: Option<(Language, String)>,
 }
 
 impl Workbook {
@@ -330,6 +333,7 @@ impl Workbook {
             views: HashMap::new(),
             next_view: 1,
             language: Language::En,
+            settled: None,
         })
     }
 
@@ -371,6 +375,22 @@ impl Workbook {
 
     pub(crate) fn every_column(&self, sheet: Id) -> impl Iterator<Item = &Column> {
         self.columns.iter().filter(move |c| c.sheet == sheet)
+    }
+
+    pub(crate) fn every_marked(&self) -> impl Iterator<Item = &Column> {
+        self.columns.iter().filter(|c| c.marks.is_some())
+    }
+
+    pub(crate) fn all_columns(&self) -> Vec<Column> {
+        self.columns.clone()
+    }
+
+    /// What was done beside the user's changes is taken back with the last of
+    /// them, and with the first that is done again.
+    pub(crate) fn passed_over(&mut self, back: Vec<Step>) {
+        for d in [self.undo.last_mut(), self.redo.last_mut()].into_iter().flatten() {
+            d.back.splice(0..0, back.iter().cloned());
+        }
     }
 
     /// How many changes were ever made to it, those undone counted twice.
@@ -415,6 +435,7 @@ impl Workbook {
     /// Does steps as one change, which can be taken back.
     pub(crate) fn done(&mut self, what: &'static str, steps: Vec<Step>) -> Result<(), Fault> {
         self.check_locks(&steps)?;
+        let steps = self.unmarked(steps);
         let back = self.go(steps)?;
         // What changed nothing is nothing to undo.
         if !back.is_empty() {
@@ -485,11 +506,24 @@ impl Workbook {
                 _ => None,
             })
             .collect();
+        let touched = own::touched(&steps, &self.columns);
+        let (columns, language) = (&self.columns, self.language);
         let back = self.engine.together(|e| {
             let mut back = vec![];
             for s in steps {
                 back.extend(s.go(e)?);
             }
+            // Formulas of single cells are computed in the same change.
+            let now;
+            let columns = if described {
+                let mut c = step::columns(e)?;
+                settle(&mut c);
+                now = c;
+                &now
+            } else {
+                columns
+            };
+            back.extend(own::compute(e, columns, &touched, language)?);
             back.retain(|b| match b {
                 Step::Cells { cells, .. } => !cells.is_empty(),
                 Step::Insert { rows, .. } => !rows.is_empty(),
@@ -622,6 +656,7 @@ impl Workbook {
                     rules: rules.clone().checked(*kind)?,
                     formula: None,
                     below: None,
+                    marks: None,
                 };
                 let f = Step::Field { sheet: *sheet, field: c.field.clone(), kind: *kind };
                 let mut steps = vec![f];

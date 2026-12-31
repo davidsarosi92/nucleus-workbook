@@ -1417,4 +1417,18 @@ class WordsHu extends Words {
 
   @override
   String get catTime => 'Dátum és idő';
+
+  @override
+  String get wholeColumn => 'Legyen az egész oszlopé';
+
+  @override
+  String get onlyCell => 'Csak ebbe a cellába';
+
+  @override
+  String get columnsFormula => 'Vissza az oszlop képletére';
+
+  @override
+  String errFormulaKind(String name) {
+    return 'A képlet eredménye más fajta, mint amit a(z) „$name” oszlop tárol.';
+  }
 }

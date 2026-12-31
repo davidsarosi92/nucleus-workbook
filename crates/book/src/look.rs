@@ -388,7 +388,9 @@ impl Workbook {
                     shown.into_iter().filter(|(_, _, shown)| sought.is_in(shown)).collect()
                 }
             };
-            for (i, row, shown) in holding {
+            // What a cell's own formula gives is not typed over.
+            let own = self.marks_of(c)?;
+            for (i, row, shown) in holding.into_iter().filter(|h| !own.contains_key(&h.1)) {
                 let new = sought.replaced(&shown, with);
                 let read = if new.is_empty() { Ok(None) } else { language.read(c.kind, &new).map(Some) };
                 match read.and_then(|v| c.rules.check(c.kind, v.as_deref())) {
@@ -487,7 +489,7 @@ impl Workbook {
         Ok(vec![
             Step::Field { sheet, field: field.clone(), kind },
             Step::Cells { sheet, field: field.clone(), kind, cells },
-            Step::Column(Column { kind, field, rules, ..c }),
+            Step::Column(Column { kind, field, rules, marks: None, ..c }),
         ])
     }
 
@@ -582,6 +584,7 @@ impl Workbook {
                         kind,
                         field,
                         rules: crate::kind::Rules { required: c.rules.required, ..Default::default() },
+                        marks: None,
                         ..c
                     };
                 }

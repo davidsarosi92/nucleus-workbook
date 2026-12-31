@@ -554,10 +554,13 @@ impl Workbook {
                     let of = &locks[sheet];
                     // A field made in these steps is the column's it is made for.
                     let new = steps.iter().find_map(|s| match s {
-                        Step::Column(c) if c.field == *field => Some(c.id),
+                        Step::Column(c) if c.field == *field || c.marks.as_ref() == Some(field) => Some(c.id),
                         _ => None,
                     });
-                    let there = self.every_column(*sheet).find(|c| c.field == *field).map(|c| c.id);
+                    let there = self
+                        .every_column(*sheet)
+                        .find(|c| c.field == *field || c.marks.as_ref() == Some(field));
+                    let there = there.map(|c| c.id);
                     let Some(c) = new.or(there) else { continue };
                     count += cells
                         .iter()

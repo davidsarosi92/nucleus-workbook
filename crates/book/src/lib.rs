@@ -22,6 +22,7 @@ mod id;
 mod kind;
 mod look;
 mod only_data;
+mod own;
 mod place;
 mod registry;
 mod session;

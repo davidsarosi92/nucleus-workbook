@@ -164,6 +164,7 @@ impl Workbook {
                     rules,
                     formula: None,
                     below: None,
+                    marks: None,
                 });
             }
             // One that hides all shows nothing to begin with.

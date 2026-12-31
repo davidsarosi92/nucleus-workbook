@@ -28,6 +28,7 @@ fn many_rows_are_computed() {
             kind: *kind,
             field: format!("f{i}"),
             formula: None,
+            marks: None,
             deleted: false,
         })
         .collect();

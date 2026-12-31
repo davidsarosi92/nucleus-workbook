@@ -1004,5 +1004,16 @@
   "catStatistics": "Statistics",
   "catLogic": "Logic",
   "catText": "Text",
-  "catTime": "Date and time"
+  "catTime": "Date and time",
+  "wholeColumn": "Use for the whole column",
+  "onlyCell": "Only this cell",
+  "columnsFormula": "Back to the column’s formula",
+  "errFormulaKind": "The formula gives another kind of value than the column “{name}” holds.",
+  "@errFormulaKind": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  }
 }
