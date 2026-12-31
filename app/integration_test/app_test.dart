@@ -142,6 +142,14 @@ void main() {
     await t.pump(const Duration(milliseconds: 50));
   }
 
+  /// Writes into a field of a dialog, once it is there.
+  Future<void> fill(WidgetTester t, String label, String text) async {
+    final field = find.widgetWithText(TextField, label);
+    await until(t, () => field.evaluate().isNotEmpty, label);
+    await t.enterText(field, text);
+    await settle(t);
+  }
+
   /// A file with one sheet, by the core alone.
   Future<String> made(String name, {String? password}) async {
     final b = Book.create('Sheet 1');
@@ -574,13 +582,13 @@ void main() {
     await head(t, s, 1);
     await tap(t, 'Rules…');
     await see(t, 'Rules for “Quantity”');
-    await t.enterText(find.widgetWithText(TextField, 'At least'), '1.5');
-    await t.enterText(find.widgetWithText(TextField, 'At most'), '1');
+    await fill(t, 'At least', '1.5');
+    await fill(t, 'At most', '1');
     await tap(t, 'OK');
     await see(t, 'The least is more than the greatest.');
     await t.tap(find.widgetWithText(TextField, 'At most'));
     await settle(t);
-    await t.enterText(find.widgetWithText(TextField, 'At most'), '100');
+    await fill(t, 'At most', '100');
     await settle(t);
     expect(find.text('The least is more than the greatest.'), findsNothing);
     await picture(t, 'rules');
@@ -1111,12 +1119,12 @@ void main() {
     await t.tap(find.byTooltip('Conditional formatting'));
     await see(t, 'There is no condition on this sheet yet.');
     await tap(t, 'New condition');
-    await t.enterText(find.widgetWithText(TextField, 'Value'), 'many');
+    await fill(t, 'Value', 'many');
     await tap(t, 'Keep');
     await see(t, 'This column holds numbers.');
     await t.tap(find.widgetWithText(TextField, 'Value'));
     await settle(t);
-    await t.enterText(find.widgetWithText(TextField, 'Value'), '100');
+    await fill(t, 'Value', '100');
     await tap(t, 'yellow');
     expect(find.text('This column holds numbers.'), findsNothing);
     await picture(t, 'condition');
@@ -1406,7 +1414,7 @@ void main() {
     await picture(t, 'assistant-settings');
     await tap(t, 'A model on this computer');
     await settle(t);
-    await t.enterText(find.widgetWithText(TextField, 'Address'), 'http://127.0.0.1:${server.port}/v1');
+    await fill(t, 'Address', 'http://127.0.0.1:${server.port}/v1');
     await tap(t, 'Look up models');
     await see(t, 'small-model');
     await tap(t, 'OK');
@@ -1414,7 +1422,7 @@ void main() {
     expect(asked, isEmpty);
     await tap(t, 'Let it read this workbook');
     await see(t, 'Fill in empty cells');
-    await t.enterText(find.widgetWithText(TextField, 'Ask or tell it'), 'What are the products worth?');
+    await fill(t, 'Ask or tell it', 'What are the products worth?');
     await t.tap(find.byTooltip('Send'));
     await see(t, 'Review 6 changes');
     expect(((asked.first['messages'] as List).last as Map)['content'], contains('{"column":"Price","row":1'));
@@ -1612,7 +1620,7 @@ void main() {
     await tap(t, 'New label or letter…');
     await see(t, 'New page');
     await see(t, 'Labels: 100, sheets of paper: 5.');
-    await t.enterText(find.widgetWithText(TextField, 'Name'), 'Address labels');
+    await fill(t, 'Name', 'Address labels');
     await settle(t);
     await picture(t, 'labels');
     answers.save = '${dir.path}/labels.pdf';
@@ -1657,7 +1665,7 @@ void main() {
     await t.enterText(text, 'At {Stret}');
     await settle(t);
     expect(find.textContaining('Stret'), findsNWidgets(2));
-    await t.enterText(find.widgetWithText(TextField, 'At {Stret}'), 'At {street}');
+    await fill(t, 'At {Stret}', 'At {street}');
     await settle(t);
     await tap(t, 'Save');
     await settle(t);
@@ -1685,10 +1693,10 @@ void main() {
     await tap(t, 'File');
     await tap(t, 'Save as PDF…');
     await see(t, 'The sheet on paper');
-    await t.enterText(find.widgetWithText(TextField, 'Title'), 'Prices this autumn');
+    await fill(t, 'Title', 'Prices this autumn');
     await settle(t);
     await picture(t, 'print');
-    await t.enterText(find.widgetWithText(TextField, 'Title'), 'Árjegyzék őszre');
+    await fill(t, 'Title', 'Árjegyzék őszre');
     await settle(t);
     answers.save = '${dir.path}/list.pdf';
     await tap(t, 'Save as PDF…');
@@ -1726,14 +1734,14 @@ void main() {
     final s = await listed(t, language: 'en');
     s.grid.go(0, 0);
     await press(t, LogicalKeyboardKey.keyF, command: true);
-    await t.enterText(find.widgetWithText(TextField, 'Find'), 'BOL');
+    await fill(t, 'Find', 'BOL');
     await t.tap(find.byTooltip('Next'));
     await settle(t);
     expect(s.grid.range, CellRange((5, 0), (5, 0)));
     await t.tap(find.widgetWithText(TextField, 'Find'));
     await settle(t);
-    await t.enterText(find.widgetWithText(TextField, 'Find'), 'NÉW');
-    await t.enterText(find.widgetWithText(TextField, 'Replace with'), 'open');
+    await fill(t, 'Find', 'NÉW');
+    await fill(t, 'Replace with', 'open');
     await tap(t, 'Replace all');
     await settle(t);
     await picture(t, 'find');
@@ -1742,7 +1750,7 @@ void main() {
     expect('open'.allMatches(all(s)).length, 3);
     await t.tap(find.widgetWithText(TextField, 'Find'));
     await settle(t);
-    await t.enterText(find.widgetWithText(TextField, 'Find'), 'nothing');
+    await fill(t, 'Find', 'nothing');
     await t.tap(find.byTooltip('Next'));
     await see(t, 'Not found.');
     await press(t, LogicalKeyboardKey.escape);
@@ -2147,14 +2155,14 @@ void main() {
     await see(t, 'Saved');
     await tap(t, 'File');
     await tap(t, 'Share…');
-    await t.enterText(find.widgetWithText(TextField, 'Your name, as others see it'), 'Anna');
+    await fill(t, 'Your name, as others see it', 'Anna');
     await settle(t);
     await picture(t, 'share');
     await tap(t, 'Share');
     await see(t, 'People and devices');
     await see(t, 'Owner');
     await see(t, 'Shared');
-    await t.enterText(find.widgetWithText(TextField, 'Whom do you invite?'), 'Béla');
+    await fill(t, 'Whom do you invite?', 'Béla');
     await settle(t);
     await tap(t, 'Invite');
     await see(t, 'Copy the link');
@@ -2169,11 +2177,11 @@ void main() {
     // It stays on this computer, without a file.
     await see(t, 'Shared workbooks');
     await tap(t, 'Join');
-    await t.enterText(find.widgetWithText(TextField, 'Link'), 'https://example.com');
+    await fill(t, 'Link', 'https://example.com');
     await settle(t);
     expect(find.text('That is not a link for this.'), findsOneWidget);
-    await t.enterText(find.widgetWithText(TextField, 'Link'), link);
-    await t.enterText(find.widgetWithText(TextField, 'Your name, as others see it'), 'Béla');
+    await fill(t, 'Link', link);
+    await fill(t, 'Your name, as others see it', 'Béla');
     await settle(t);
     await picture(t, 'join');
     await tap(t, 'Join');
@@ -2197,12 +2205,12 @@ void main() {
     await goods(t);
     await tap(t, 'File');
     await tap(t, 'Share…');
-    await t.enterText(find.widgetWithText(TextField, 'Name of the workbook'), 'Stock');
-    await t.enterText(find.widgetWithText(TextField, 'Your name, as others see it'), 'Anna');
+    await fill(t, 'Name of the workbook', 'Stock');
+    await fill(t, 'Your name, as others see it', 'Anna');
     await settle(t);
     await tap(t, 'Share');
     await see(t, 'People and devices');
-    await t.enterText(find.widgetWithText(TextField, 'Whom do you invite?'), 'Béla');
+    await fill(t, 'Whom do you invite?', 'Béla');
     await settle(t);
     await tap(t, 'Invite');
     await tap(t, 'Copy the link');
@@ -2286,6 +2294,103 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
+  testWidgets('who else is here is seen, and what they change flashes', (t) async {
+    final free = await ServerSocket.bind('127.0.0.1', 0);
+    final port = free.port;
+    await free.close();
+    await Sharing.hub({'do': 'set', 'port': port});
+    Sharing.machine = 'office-pc';
+    addTearDown(() => Sharing.hub({'do': 'set', 'open': false}));
+    await goods(t);
+    await tap(t, 'File');
+    await tap(t, 'Share…');
+    await fill(t, 'Name of the workbook', 'Stock');
+    await fill(t, 'Your name, as others see it', 'Anna Kiss');
+    await tap(t, 'Share');
+    await see(t, 'People and devices');
+    await tap(t, 'Close');
+    await see(t, 'Shared');
+    final s = t.state<SheetViewState>(find.byType(SheetView).first);
+    final book = s.book;
+    Future<dynamic> hub(Map<String, Object?> ask) => book.askBeside('share.manage', {'ask': ask});
+    final others = <(Book, Object?)>[];
+    for (final (name, machine) in [('Béla Nagy', 'laptop'), ('Cili Tóth', 'desk')]) {
+      final person = await hub({'do': 'add', 'name': name, 'role': 'editor'});
+      final b = await Book.join(
+        await hub({'do': 'invite', 'person': person}) as String,
+        person: name,
+        machine: machine,
+      );
+      final sheet = b.sheets.first['id'] as String;
+      others.add((b, (b.ask('view.open', {'sheet': sheet}) as Map)['view']));
+    }
+    void at(int who, int row, int column, {bool edits = false}) {
+      final (b, view) = others[who];
+      final sheet = b.sheets.first;
+      final id = ((sheet['columns'] as List)[column] as Map)['id'];
+      b.here({'sheet': sheet['id'], 'view': view, 'at': row, 'column': id, 'edits': edits});
+    }
+
+    // Where they are, here; and where the user is, there.
+    at(0, 1, 1);
+    at(1, 3, 0, edits: true);
+    await see(t, 'BN');
+    await see(t, 'CT');
+    s.grid.go(2, 2);
+    await until(t, () {
+      final here = others[0].$1.together.value.others.where((o) => o.name == 'Anna Kiss').firstOrNull;
+      return here?.column == s.columns[2]['id'] && here!.row != null && !here.edits;
+    }, 'the user there');
+    await settle(t);
+    await picture(t, 'here');
+    await t.tap(find.text('CT'));
+    await until(t, () => (s.grid.range.top, s.grid.range.left) == (3, 0), 'the place of the other');
+    s.grid.go(2, 2);
+    // Their names go after a while, as they cover what is above.
+    await until(t, () => s.guests.length == 2 && s.guests.every((g) => g.name == null), 'the names to go');
+    // A change of theirs flashes, and fades.
+    final (b, view) = others[0];
+    b.act('view.enter', {
+      'view': view,
+      'top': 1,
+      'left': 1,
+      'cells': [
+        ['14'],
+      ],
+      'how': {'language': 'en', 'column': 'Column {n}'},
+    });
+    for (var i = 0; i < 400 && s.grid.flashing == 0; i++) {
+      await t.pump(const Duration(milliseconds: 10));
+    }
+    expect(s.grid.flashing, 1);
+    await picture(t, 'flash');
+    await until(t, () => s.grid.flashing == 0, 'it to fade');
+    // One's own does not.
+    s.grid.go(0, 1);
+    await type(t, '27');
+    expect(s.grid.flashing, 0);
+    // While one writes it is told so.
+    await press(t, LogicalKeyboardKey.f2);
+    await until(t, () => b.together.value.others.any((o) => o.name == 'Anna Kiss' && o.edits), 'the writing');
+    await press(t, LogicalKeyboardKey.escape);
+    // Switched off, nobody sees the user, who still sees them.
+    await tap(t, 'File');
+    await tap(t, 'Live updates');
+    await tap(t, 'Show others where I am');
+    await until(t, () => b.together.value.others.every((o) => o.name != 'Anna Kiss'), 'the user to go');
+    expect(find.text('BN'), findsOneWidget);
+    await tap(t, 'File');
+    await tap(t, 'Live updates');
+    await tap(t, 'Show others where I am');
+    await until(t, () => b.together.value.others.any((o) => o.name == 'Anna Kiss'), 'the user again');
+    for (final (b, _) in others) {
+      await b.close(lose: true);
+      b.dispose();
+    }
+    await until(t, () => find.text('BN').evaluate().isEmpty, 'them to go');
+    expect(t.takeException(), isNull);
+  });
+
   testWidgets('each does what their role lets them, and the owner sees who changed what', (t) async {
     final free = await ServerSocket.bind('127.0.0.1', 0);
     final port = free.port;
@@ -2296,15 +2401,15 @@ void main() {
     final mine = await goods(t);
     await tap(t, 'File');
     await tap(t, 'Share…');
-    await t.enterText(find.widgetWithText(TextField, 'Name of the workbook'), 'Stock');
-    await t.enterText(find.widgetWithText(TextField, 'Your name, as others see it'), 'Anna');
+    await fill(t, 'Name of the workbook', 'Stock');
+    await fill(t, 'Your name, as others see it', 'Anna');
     await settle(t);
     await tap(t, 'Share');
     await see(t, 'People and devices');
     final book = mine.mounted ? mine.book : t.state<SheetViewState>(find.byType(SheetView).first).book;
     Future<dynamic> hub(Map<String, Object?> ask) => book.askBeside('share.manage', {'ask': ask});
     // Who is invited gets a role at once.
-    await t.enterText(find.widgetWithText(TextField, 'Whom do you invite?'), 'Béla');
+    await fill(t, 'Whom do you invite?', 'Béla');
     await settle(t);
     await tap(t, 'Editor');
     await see(t, 'Sees everything, and adds rows by the form.');
@@ -2367,9 +2472,11 @@ void main() {
     await tap(t, 'Close');
     // Live updates wait as long as the user wants.
     await tap(t, 'File');
+    await tap(t, 'Live updates');
     await tap(t, 'Pause live updates');
     await see(t, 'Paused');
     await tap(t, 'File');
+    await tap(t, 'Live updates');
     await tap(t, 'Pause live updates');
     await see(t, 'Shared');
 
@@ -2382,7 +2489,7 @@ void main() {
     expect(find.text('People and devices…'), findsNothing);
     await picture(t, 'contributor');
     await tap(t, 'New row');
-    await t.enterText(find.widgetWithText(TextField, 'Product'), 'Screw M4');
+    await fill(t, 'Product', 'Screw M4');
     await tap(t, 'Save');
     await until(t, () => all(s).contains('Screw M4'), 'the row');
     await theirs({'do': 'role', 'person': anna, 'role': 'reader'});

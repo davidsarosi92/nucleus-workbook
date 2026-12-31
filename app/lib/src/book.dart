@@ -14,6 +14,26 @@ import 'core.dart';
 @visibleForTesting
 Duration pause = const Duration(seconds: 2);
 
+/// Somebody else who is in a shared workbook now, on one of their devices, and where.
+class Other {
+  Other.of(Map<String, dynamic> o)
+    : device = o['device'] as String,
+      name = o['name'] as String,
+      color = o['color'] as int,
+      sheet = (o['at'] as Map)['sheet'] as String?,
+      row = (o['at'] as Map)['row'] as String?,
+      column = (o['at'] as Map)['column'] as String?,
+      edits = (o['at'] as Map)['edits'] as bool;
+  final String device, name;
+
+  /// The number of their colour.
+  final int color;
+  final String? sheet, row, column;
+
+  /// They are writing into it.
+  final bool edits;
+}
+
 /// How a shared workbook stands with its hub.
 class Together {
   const Together({
@@ -23,6 +43,7 @@ class Together {
     this.asks = 0,
     this.trouble,
     this.role = '',
+    this.others = const [],
   });
   Together.of(Map<String, dynamic> s)
     : this(
@@ -32,6 +53,7 @@ class Together {
         asks: s['asks'] as int,
         trouble: s['trouble'] as String?,
         role: s['role'] as String,
+        others: [for (final o in s['here'] as List) Other.of((o as Map).cast())],
       );
 
   /// It was heard of at all.
@@ -44,6 +66,9 @@ class Together {
 
   /// Who the user is in it.
   final String role;
+
+  /// Who else is in it now.
+  final List<Other> others;
 }
 
 class Book extends ChangeNotifier {
@@ -221,6 +246,24 @@ class Book extends ChangeNotifier {
   /// How it stands with the others, if it is shared.
   final together = ValueNotifier(const Together());
 
+  /// Rises when something came from others.
+  int came = 0;
+
+  static bool? _tells;
+
+  /// Whether the others see where the user is.
+  static bool get tellsWhere => _tells ??= (Core.ask('desk.settings') as Map)['presence'] != false;
+  static set tellsWhere(bool on) {
+    Core.ask('desk.set', {'name': 'presence', 'value': on ? null : false});
+    _tells = on;
+  }
+
+  /// The user is there now: a `sheet`, and in it by its `view` the row `at`, the `column`.
+  void here(Map<String, Object?> at) {
+    if (_closed || _working || sharedAs == null || over != null) return;
+    ask('share.here', tellsWhere ? at : const {});
+  }
+
   /// Whether rows may move now. Not while a menu is open: it speaks of rows
   /// by where they were when it was opened.
   bool Function() mayMove = () => true;
@@ -262,6 +305,7 @@ class Book extends ChangeNotifier {
           if (wait > 200000) {
             await askLater('share.take', const {});
           } else if (ask('share.take') == true) {
+            came++;
             changed();
           }
         }

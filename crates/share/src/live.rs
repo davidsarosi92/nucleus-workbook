@@ -15,6 +15,7 @@ use serde_json::json;
 use workbook_book::{Asking, Fault, Got, Made, Paper, Unsent};
 
 use crate::copy;
+use crate::here::{self, Here, Other, Place};
 use crate::reach::Way;
 
 /// How long the hub may keep an answer back while it has nothing to say.
@@ -48,6 +49,8 @@ pub struct State {
     pub came: u64,
     /// How long the answers are that wait to be taken: see [`Live::take`].
     pub arrived: usize,
+    /// Who else is in it, and where.
+    pub here: Vec<Other>,
 }
 
 #[derive(Default)]
@@ -71,7 +74,8 @@ struct Inside {
 /// See the module.
 pub struct Live {
     paper: Weak<Paper>,
-    way: Way,
+    pub(crate) way: Way,
+    pub(crate) here: Here,
     /// Answers wait until they are asked for.
     held: bool,
     inside: Mutex<Inside>,
@@ -124,6 +128,7 @@ impl Live {
         let live = Arc::new(Self {
             paper: Arc::downgrade(paper),
             way,
+            here: Here::default(),
             held,
             inside: Mutex::default(),
             bell: Condvar::new(),
@@ -150,7 +155,27 @@ impl Live {
             let go = move || of.go(waits);
             std::thread::Builder::new().name(name.into()).spawn(go).map_err(|e| e.to_string())?;
         }
+        here::start(&live).map_err(|e| e.to_string())?;
         Ok(live)
+    }
+
+    /// Tells the others where the user is; none: nothing any more.
+    pub fn at(&self, place: Option<Place>) {
+        self.here.at(place);
+    }
+
+    /// Whether something goes to and fro now.
+    pub(crate) fn goes(&self) -> bool {
+        !self.lock().paused && !self.ended()
+    }
+
+    pub(crate) fn ended(&self) -> bool {
+        let i = self.lock();
+        i.stop || i.over || self.paper.strong_count() == 0
+    }
+
+    pub(crate) fn hears(&self, others: Vec<Other>) {
+        self.say(|s| s.here = others);
     }
 
     /// Has nothing go to and fro, or again.
@@ -160,6 +185,7 @@ impl Live {
         (i.paused, i.rung) = (on, true);
         drop(i);
         self.bell.notify_all();
+        self.here.ring();
         Ok(())
     }
 
@@ -180,6 +206,7 @@ impl Live {
         self.lock().over = true;
         self.say(|s| (s.online, s.trouble) = (false, Some(why.into())));
         self.bell.notify_all();
+        self.here.ring();
         Ok(())
     }
 
@@ -188,6 +215,7 @@ impl Live {
     pub fn stop(&self) {
         self.lock().stop = true;
         self.bell.notify_all();
+        self.here.ring();
     }
 
     fn lock(&self) -> MutexGuard<'_, Inside> {

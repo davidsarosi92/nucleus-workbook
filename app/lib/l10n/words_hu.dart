@@ -3186,4 +3186,20 @@ class WordsHu extends Words {
 
   @override
   String get unsentRole => 'Ezt az Ön szerepkörével már nem lehet módosítani.';
+
+  @override
+  String get presenceMenu => 'A többiek lássák, hol vagyok';
+
+  @override
+  String hereAt(String name, String sheet) {
+    return '$name: $sheet';
+  }
+
+  @override
+  String hereWrites(String name, String sheet) {
+    return '$name ír: $sheet';
+  }
+
+  @override
+  String get liveMenu => 'Élő frissítés';
 }

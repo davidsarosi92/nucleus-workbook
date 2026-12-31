@@ -5112,6 +5112,30 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'Your role does not let you change this any more.'**
   String get unsentRole;
+
+  /// No description provided for @presenceMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'Show others where I am'**
+  String get presenceMenu;
+
+  /// No description provided for @hereAt.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}: {sheet}'**
+  String hereAt(String name, String sheet);
+
+  /// No description provided for @hereWrites.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is writing: {sheet}'**
+  String hereWrites(String name, String sheet);
+
+  /// No description provided for @liveMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'Live updates'**
+  String get liveMenu;
 }
 
 class _WordsDelegate extends LocalizationsDelegate<Words> {

@@ -78,11 +78,12 @@ There is no release yet. The program speaks to no network but this computer's ow
   The hub's files, its certificate's key and the backups are not encrypted, nor are a shared workbook's copy and its device's key (`shared.json`): only their user's account keeps
   them from others on that computer. On Windows that is as far as the folder's own rights go. The one who runs the hub on a computer is asked by the user's other windows
   over a port of this computer only, by a key in `control.json`.
-  While a shared workbook is open, the device keeps two connections to its hub and to nothing else: all that is changed goes there, and from there to everybody the
+  While a shared workbook is open, the device keeps four connections to its hub and to nothing else: all that is changed goes there, and from there to everybody the
   workbook is shared with. An owner or editor can have the hub make a sheet's table or column, by a name and kind of the program's own forms only.
   What a role may do is refused or not by the hub, not by the device's program: owners and editors change anything, contributors add rows, readers read. The hub notes who
   changed what, with the values before and after, for a year; owners and editors may read that, so a value that was deleted stays readable to them. When sharing ends, the port is
   closed and no device connects any more.
+  Where a user is, which sheet and cell, is told to the others in the workbook unless it is switched off; it is not stored. A device let in could say so in another's name.
 - **A password** seals the file and that folder. Names of files and when they were worked on are not secret: `about.json`, `recent.json`.
 
 Also in scope: the C interface between the window and the core

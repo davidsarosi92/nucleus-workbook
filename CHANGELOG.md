@@ -10,6 +10,7 @@ What a user or a program built on this one will notice. There is no release yet.
 - Everybody in a shared workbook has a role: an owner decides who has access, an editor changes anything, a contributor adds rows by the form, a reader looks. A role can be changed at any time, and holds at once.
 - Who changed what: owners and editors see who changed which value, row, column or sheet and when, what it was before, and who was let in or shut out. A cell's own changes are in its menu. Where two changed the same cell, the question tells who was first.
 - Locked cells of a shared workbook stay as they are whoever tries to change them.
+- Who else is in a shared workbook is seen in the header, and at the cell they are at: a frame in their colour, thicker while they write. A click on their letters goes there. What they change flashes. File, Live updates, Show others where I am switches off that one is seen.
 - Live updates can be paused, and sharing ended: the others keep a copy that can be looked at and saved as a workbook of their own, and this computer's port is closed.
 - Workbooks are files (`.ncwb`): new, open, save, save as, recent files, a password, in English and Hungarian.
 - Sheets with a grid: typing, selecting, copying and pasting with Excel both ways, filling down and along, rows and columns put in and deleted, columns kept in view, undo.

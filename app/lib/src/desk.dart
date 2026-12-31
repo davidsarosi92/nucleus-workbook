@@ -22,6 +22,7 @@ import 'core.dart';
 import 'dialogs.dart';
 import 'exchange.dart';
 import 'files.dart';
+import 'formula.dart';
 import 'paper.dart' show sheetPdf;
 import 'print.dart';
 import 'share.dart';
@@ -530,6 +531,8 @@ class _DeskPageState extends State<DeskPage> {
                     ? words.notSaved
                     : words.saved,
                 together: b?.sharedAs == null ? null : b!.together,
+                sheets: b?.sheets ?? const [],
+                go: (o) => sheets.currentState?.toCell(o.sheet!, o.row ?? '', o.column),
                 menu: [
                   MenuItemButton(onPressed: can ? create : null, shortcut: key(.keyN), child: Text(words.create)),
                   MenuItemButton(onPressed: can ? open : null, shortcut: key(.keyO), child: Text(words.open)),
@@ -558,10 +561,29 @@ class _DeskPageState extends State<DeskPage> {
                       if (b.over == null && !b.readOnly)
                         MenuItemButton(onPressed: can ? changes : null, child: Text(words.changesMenu)),
                       if (b.over == null)
-                        CheckboxMenuButton(
-                          value: b.paused,
-                          onChanged: can ? (on) => b.paused = on! : null,
-                          child: Text(words.pauseMenu),
+                        SubmenuButton(
+                          menuChildren: [
+                            CheckboxMenuButton(
+                              value: Book.tellsWhere,
+                              onChanged: can
+                                  ? (on) {
+                                      setState(() => Book.tellsWhere = on!);
+                                      if (on!) {
+                                        sheets.currentState?.sheet?.tellWhere();
+                                      } else {
+                                        b.here(const {});
+                                      }
+                                    }
+                                  : null,
+                              child: Text(words.presenceMenu),
+                            ),
+                            CheckboxMenuButton(
+                              value: b.paused,
+                              onChanged: can ? (on) => b.paused = on! : null,
+                              child: Text(words.pauseMenu),
+                            ),
+                          ],
+                          child: Text(words.liveMenu),
                         ),
                     ] else if (Sharing.there)
                       MenuItemButton(onPressed: can && !b.readOnly ? share : null, child: Text(words.shareMenu)),
@@ -742,16 +764,56 @@ class _DeskPageState extends State<DeskPage> {
 /// The top of the window: the menu, the workbook's name, and whether it is
 /// saved.
 class _Bar extends StatelessWidget {
-  const _Bar({required this.title, required this.state, required this.menu, this.undo, this.together});
+  const _Bar({
+    required this.title,
+    required this.state,
+    required this.menu,
+    this.undo,
+    this.together,
+    this.sheets = const [],
+    this.go,
+  });
   final String title;
   final String? state;
   final List<Widget> menu;
 
   /// How it stands with the others, if it is shared.
   final ValueListenable<Together>? together;
+  final List<Map<String, dynamic>> sheets;
+
+  /// Goes where somebody else is.
+  final void Function(Other)? go;
 
   /// Taking back, and doing again; each null if there is nothing.
   final (VoidCallback?, VoidCallback?)? undo;
+
+  static const _most = 6;
+
+  /// Who else is here: their letters in their colour.
+  Widget _badge(BuildContext context, Other o) {
+    final words = Words.of(context), colors = ColorScheme.of(context);
+    final sheet = sheets.where((s) => s['id'] == o.sheet).firstOrNull?['name'] as String?;
+    final letters = [
+      for (final w in o.name.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).take(2)) w.characters.first,
+    ];
+    return Tooltip(
+      message: sheet == null
+          ? o.name
+          : o.edits
+          ? words.hereWrites(o.name, sheet)
+          : words.hereAt(o.name, sheet),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: sheet == null ? null : () => go?.call(o),
+        child: CircleAvatar(
+          radius: 14,
+          backgroundColor: columnColor(o.color, dark: colors.brightness == Brightness.dark),
+          foregroundColor: colors.surface,
+          child: Text(letters.join().toUpperCase(), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) => Material(
@@ -781,21 +843,44 @@ class _Bar extends StatelessWidget {
             ),
           ],
           const SizedBox(width: 12),
-          Flexible(
-            child: Text(title, overflow: .ellipsis, style: TextTheme.of(context).titleSmall),
+          Expanded(
+            child: Row(
+              children: [
+                Flexible(
+                  child: Text(title, overflow: .ellipsis, style: TextTheme.of(context).titleSmall),
+                ),
+                if (state case final s?) ...[
+                  const SizedBox(width: 12),
+                  Text(s, style: TextStyle(color: ColorScheme.of(context).onSurfaceVariant)),
+                ] else if (together case final t?) ...[
+                  const SizedBox(width: 12),
+                  ValueListenableBuilder(
+                    valueListenable: t,
+                    builder: (context, is_, _) => Text(
+                      standing(Words.of(context), is_),
+                      style: TextStyle(color: ColorScheme.of(context).onSurfaceVariant),
+                    ),
+                  ),
+                ],
+              ],
+            ),
           ),
-          if (state case final s?) ...[
-            const SizedBox(width: 12),
-            Text(s, style: TextStyle(color: ColorScheme.of(context).onSurfaceVariant)),
-          ] else if (together case final t?) ...[
-            const SizedBox(width: 12),
+          if (together case final t?) ...[
             ValueListenableBuilder(
               valueListenable: t,
-              builder: (context, is_, _) => Text(
-                standing(Words.of(context), is_),
-                style: TextStyle(color: ColorScheme.of(context).onSurfaceVariant),
+              builder: (context, is_, _) => Row(
+                spacing: 4,
+                children: [
+                  for (final o in is_.others.take(_most)) _badge(context, o),
+                  if (is_.others.length > _most)
+                    Tooltip(
+                      message: [for (final o in is_.others.skip(_most)) o.name].join(', '),
+                      child: Text('+${is_.others.length - _most}'),
+                    ),
+                ],
               ),
             ),
+            const SizedBox(width: 12),
           ],
         ],
       ),

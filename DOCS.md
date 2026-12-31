@@ -312,6 +312,10 @@ answers go through the workbook's own session (`Workbook::sync_request`, `sync_t
 - **A new sheet or column** is made at the hub first (`make`, for owners and editors), then its rows are sent. A sheet's table is made, and given to sync, before the
   transaction that makes the sheet: `SYNC SHAPE` cannot be in one, and what was written earlier would not be sent. Tables and columns are only added, never taken away.
 - **What is only computed** is computed by each device; only where what a formula reads has changed, not where its result has, or two devices would answer each other for ever.
+- **Who is where** (`share::here`) goes through the hub's `NOTIFY` on the channel `wb_here`, by two more sessions, so that nothing of it holds up sync: the device, the sheet, the
+  row's and column's ids, and whether it is written into. Never a value, and nothing is kept. Five a second at most, a sign of life every 15 seconds; who is silent for 40 is gone.
+  Names and colours come from `wb_who`, not from the message. The window finds what flashes itself, by what it showed before; whose colour it has, by who was at that cell in the last
+  10 seconds, else a colour that is nobody's.
 - **A hub that went back to a backup** is another state (`wb_state`): devices ask for everything anew, and what they have not sent yet goes there.
 - **What was not taken** (`Workbook::unsent`) is read from `wb_lost`, the values that came second, and from nucleus's `nc_sync_refused`. What nobody has to be asked about is let
   go: the order of rows, looks, and computed values. `by` says who was first and when (`wb_who`); what was refused is `locked` or `role`.
@@ -326,6 +330,7 @@ answers go through the workbook's own session (`Workbook::sync_request`, `sync_t
 | `share.state` | how it stands with the hub, once that is not version `seen`: `online`, `waiting`, `asks`, `arrived`, `role`, `trouble` (`paused`, `out`, `ended`, or why it failed) |
 | `share.take` | takes in what has `arrived`; whether anything changed |
 | `share.unsent`, `share.answer` | what of one's own is not in it; answers `which` of them, each with the value shown, `over` or not |
+| `share.here` | where the user is, for the others: the `sheet`, the row `at` in its `view`, the `column`, `edits`; without a sheet nobody is told. The others are in `share.state`, `here` |
 | `share.pause` | `on`: nothing goes and comes until it is off again |
 | `share.log` | who changed what, 100 at once, the newest first: of all, or of a `sheet`, `row`, `column`; `next` is the `before` of the ones before |
 | `share.manage` | an owner's question, `ask`, as above; an invitation comes back as a link |
@@ -341,7 +346,7 @@ answers go through the workbook's own session (`Workbook::sync_request`, `sync_t
 | Test in `crates/hub/tests` | What it does |
 |---|---|
 | `join` | joining by a link alone, once; a lost answer; another workbook, another hub; shutting out a device and a person; the hub opened again, its backups |
-| `live` | three people at random, sheets, columns, rows and values, the hub away now and then, the workbook closed and opened: all have the same, and each value is in it, or was, or is asked about; a hub that goes back; four roles through the program, a pause, and the end; a change seen by five devices with 10,000 rows |
+| `live` | three people at random, sheets, columns, rows and values, the hub away now and then, the workbook closed and opened: all have the same, and each value is in it, or was, or is asked about; a hub that goes back; four roles through the program, a pause, and the end; five who see where the others are, and type meanwhile; a change seen by five devices with 10,000 rows |
 | `run` | the service and a window on one computer: sharing, joining, one taking over from the other, a day's backup, and no port after the end |
 | `roles` | each role tries everything past the program, by SQL: what it may not do is refused, and nothing changes; locks; the log |
 | `door` | who is let in and who is not; closing; a lost device; silence |

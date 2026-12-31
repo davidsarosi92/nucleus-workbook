@@ -2288,5 +2288,29 @@
     }
   },
   "unsentLocked": "It was locked meanwhile, so it stayed as it was.",
-  "unsentRole": "Your role does not let you change this any more."
+  "unsentRole": "Your role does not let you change this any more.",
+  "presenceMenu": "Show others where I am",
+  "hereAt": "{name}: {sheet}",
+  "@hereAt": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "sheet": {
+        "type": "String"
+      }
+    }
+  },
+  "hereWrites": "{name} is writing: {sheet}",
+  "@hereWrites": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "sheet": {
+        "type": "String"
+      }
+    }
+  },
+  "liveMenu": "Live updates"
 }

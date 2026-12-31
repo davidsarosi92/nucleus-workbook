@@ -9,6 +9,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -43,6 +44,9 @@ class SheetsPage extends StatefulWidget {
 class SheetsPageState extends State<SheetsPage> {
   Book get book => widget.book;
   late String _now = book.sheets.first['id'] as String;
+
+  /// The one the others were told of.
+  String? _told;
 
   /// Those looked at: they keep their place and selection.
   final _seen = <String, GlobalKey>{};
@@ -150,7 +154,6 @@ class SheetsPageState extends State<SheetsPage> {
     WidgetsBinding.instance.addPostFrameCallback((_) => sheet?.grid.focus());
   }
 
-  /// Goes to a cell, if it can be seen.
   /// Opens the form for a new row of the sheet shown.
   void newRow() {
     if (sheet case final s? when !s.free && s.columns.isNotEmpty && !s.book.working && s.grid.finish()) {
@@ -158,6 +161,7 @@ class SheetsPageState extends State<SheetsPage> {
     }
   }
 
+  /// Goes to a cell, if it can be seen.
   void toCell(String id, String row, String? column) {
     if (!book.sheets.any((s) => s['id'] == id)) return;
     _to(id);
@@ -281,6 +285,12 @@ class SheetsPageState extends State<SheetsPage> {
     if (!all.any((s) => s['id'] == _now)) _now = all.first['id'] as String;
     _seen.removeWhere((id, _) => !all.any((s) => s['id'] == id));
     _seen.putIfAbsent(_now, GlobalKey.new);
+    if (_told != _now) {
+      _told = _now;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) sheet == null ? book.here({'sheet': _now}) : sheet!.tellWhere();
+      });
+    }
     final shown = [
       for (final s in all)
         if (_seen.containsKey(s['id'])) s,
@@ -332,7 +342,7 @@ class SheetsPageState extends State<SheetsPage> {
                   key: ValueKey(s['id']),
                   excluding: s['id'] != _now,
                   child: s['summary'] == null
-                      ? SheetView(key: _seen[s['id']], book: book, sheet: s)
+                      ? SheetView(key: _seen[s['id']], book: book, sheet: s, shown: s['id'] == _now)
                       : SummaryView(key: _seen[s['id']], book: book, sheet: s, seen: s['id'] == _now, rowsOf: _rowsOf),
                 ),
             ],
@@ -474,7 +484,10 @@ typedef _Act = FutureOr<void> Function();
 
 /// One sheet.
 class SheetView extends StatefulWidget {
-  const SheetView({super.key, required this.book, required this.sheet});
+  const SheetView({super.key, required this.book, required this.sheet, this.shown = true});
+
+  /// Whether it is the one seen of all.
+  final bool shown;
   final Book book;
   final Map<String, dynamic> sheet;
 
@@ -554,6 +567,7 @@ class SheetViewState extends State<SheetView> implements GridSource {
     }
     _readMerged();
     book.addListener(_changed);
+    book.together.addListener(_others);
     // The keyboard is the grid's from the first.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -566,6 +580,8 @@ class SheetViewState extends State<SheetView> implements GridSource {
   @override
   void dispose() {
     book.removeListener(_changed);
+    book.together.removeListener(_others);
+    _unnamed?.cancel();
     selected.dispose();
     line.dispose();
     super.dispose();
@@ -632,6 +648,69 @@ class SheetViewState extends State<SheetView> implements GridSource {
     await _do('column.bring_over', {'column': c['id'], 'other': other, 'language': book.language}, rows);
   }
 
+  /// Those others who are at a cell seen here.
+  List<Guest> _guests = const [];
+  @visibleForTesting
+  List<Guest> get guests => _guests;
+
+  /// Who was where a moment ago, by the row and the column: what came from
+  /// there flashes in their colour.
+  final _trail = <(String, String), (int, DateTime)>{};
+
+  /// Where each of them is, and since when.
+  final _since = <String, (String?, String?, DateTime)>{};
+  Timer? _unnamed;
+  static const _nameFor = Duration(seconds: 3);
+
+  bool _isNamed(Other o) => switch (_since[o.device]) {
+    (_, _, final at) => DateTime.now().difference(at) < _nameFor,
+    _ => false,
+  };
+
+  List<Guest> _seeOthers() {
+    if (book.working) return _guests;
+    return [
+      for (final o in book.together.value.others)
+        if (o case Other(:final row?, :final column?) when o.sheet == _id)
+          if (columns.indexWhere((c) => c['id'] == column) case final c when c >= 0)
+            if (find(row) case final r?)
+              (row: r, column: c, color: o.color, name: _isNamed(o) ? o.name : null, edits: o.edits),
+    ];
+  }
+
+  void _others() {
+    if (!mounted || !book.sheets.any((s) => s['id'] == _id)) return;
+    final now = DateTime.now();
+    _trail.removeWhere((_, t) => now.difference(t.$2).inSeconds > 10);
+    for (final o in book.together.value.others) {
+      final was = _since[o.device];
+      if (was == null || was.$1 != o.row || was.$2 != o.column) {
+        _since[o.device] = (o.row, o.column, now);
+        _unnamed?.cancel();
+        _unnamed = Timer(_nameFor + const Duration(milliseconds: 50), _others);
+      }
+      if (o case Other(:final row?, :final column?) when o.sheet == _id) _trail[(row, column)] = (o.color, now);
+    }
+    final guests = _seeOthers();
+    if (!listEquals(guests, _guests)) setState(() => _guests = guests);
+  }
+
+  /// Tells the others where the user is, if this sheet is the one seen.
+  void tellWhere({bool writes = false}) {
+    final at = _grid.currentState?.range;
+    if (!widget.shown || at == null) return;
+    book.here({
+      'sheet': _id,
+      'view': _view,
+      if (at.top < rows) 'at': at.top,
+      if (at.left < columns.length) 'column': columns[at.left]['id'],
+      'edits': writes,
+    });
+  }
+
+  @override
+  void writing(bool on) => tellWhere(writes: on);
+
   /// Something in the workbook is not as it was.
   void _changed() {
     if (book.working || !book.sheets.any((s) => s['id'] == _id)) return;
@@ -641,6 +720,7 @@ class SheetViewState extends State<SheetView> implements GridSource {
       all = now['all'] as int;
       if (all == 0) _named = false;
       _readMerged();
+      _guests = _seeOthers();
       _revision++;
     });
     chosen();
@@ -702,6 +782,7 @@ class SheetViewState extends State<SheetView> implements GridSource {
       look = to;
       _wide();
       _columns = _read();
+      _guests = _seeOthers();
       _revision++;
     });
     chosen();
@@ -717,6 +798,7 @@ class SheetViewState extends State<SheetView> implements GridSource {
   void chosen() {
     final at = _grid.currentState?.range;
     if (at == null || book.working) return;
+    tellWhere(writes: grid.editing);
     final is_ = book.ask('view.style_of', {'view': _view, 'row': at.top, 'column': at.left}) as Json;
     selected.value = (is_['style'] as Json, is_['from'] as Json);
     final hidden = selected.value.$1['hidden'] == 'true';
@@ -1472,5 +1554,8 @@ class SheetViewState extends State<SheetView> implements GridSource {
     widths: _widths,
     rowHeight: rowHeight,
     below: _foot,
+    guests: _guests,
+    came: book.came,
+    whose: (row, c) => c < columns.length ? _trail[(row, columns[c]['id'])]?.$1 : null,
   );
 }

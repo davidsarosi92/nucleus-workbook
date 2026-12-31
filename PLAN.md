@@ -1118,6 +1118,12 @@ The trial's code is in `trial/` and is thrown away. What 0.2 made stays, in `cra
 
 **5.1 Presence and live signs** — frames with names, flashing cells, who is here, the three switches. *Done when* five people in one sheet do not slow typing, and losing presence harms no data.
 
+- **Done** (2026-12-31): while five people move all the time, writing a cell takes 4 ms at most; a move is seen after 6 ms, on one computer. With the hub away nobody is seen, and the work goes on.
+- **Two sessions of its own**, so that a slow or lost one never holds up sync.
+- **A name stands at a cell for 3 seconds**, then only the frame, as it covers the cell above.
+- **What flashes is found by the window**, by what it showed before. It has the colour of who was at that cell in the last 10 seconds; the log would know for sure, but only at the hub.
+- **Who hides still sees the others.** The switch is the user's, for all their workbooks.
+
 **6.1 Packages and updates** — signed packages for macOS and Windows by the workbench's pattern. Unsigned ones from 1.6 on. Every package
 holds the texts of the licences and the notices of what is built in, also of the fonts (OFL-1.1), and the program shows them.
 

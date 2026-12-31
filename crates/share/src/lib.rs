@@ -10,6 +10,7 @@
 
 pub mod copy;
 pub mod guard;
+pub mod here;
 pub mod link;
 pub mod live;
 pub mod merge;
@@ -171,6 +172,27 @@ impl Part for Share {
         r.command("share.pause", move |q| {
             let paper = books.get(q)?;
             of.of(&paper)?.pause(&paper, arg(q, "on")?).map(|()| Value::Null)
+        })?;
+        // Where the user is, for the others: in the `sheet`, the row `at` in the
+        // `view`, a `column`, writing into it or not (`edits`). No sheet: not told.
+        let (books, of) = (r.books(), Arc::clone(&lives));
+        r.command("share.here", move |q| {
+            let paper = books.get(q)?;
+            let sheet: Option<Id> = arg(q, "sheet")?;
+            let place = match (sheet, q["view"].as_u64(), q["at"].as_u64()) {
+                (None, ..) => None,
+                (_, view, at) => {
+                    let row = match (view, at) {
+                        (Some(view), Some(at)) => {
+                            paper.with(|b| Ok(b.ids(view, at as usize, at as usize + 1)?.first().copied()))?
+                        }
+                        _ => None,
+                    };
+                    Some(here::Place { sheet, row, column: arg(q, "column")?, edits: q["edits"] == true })
+                }
+            };
+            of.of(&paper)?.at(place);
+            Ok(Value::Null)
         })?;
         // Who changed what and when, the latest first: of a `sheet`, a `row`, a
         // `column`, all where not given; a row also by the `view` and where it is `at`; `before` the entry last seen. `next` is

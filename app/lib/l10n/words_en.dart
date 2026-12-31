@@ -3277,4 +3277,20 @@ class WordsEn extends Words {
 
   @override
   String get unsentRole => 'Your role does not let you change this any more.';
+
+  @override
+  String get presenceMenu => 'Show others where I am';
+
+  @override
+  String hereAt(String name, String sheet) {
+    return '$name: $sheet';
+  }
+
+  @override
+  String hereWrites(String name, String sheet) {
+    return '$name is writing: $sheet';
+  }
+
+  @override
+  String get liveMenu => 'Live updates';
 }

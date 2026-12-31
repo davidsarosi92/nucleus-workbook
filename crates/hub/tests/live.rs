@@ -19,6 +19,7 @@ use nucleus_embedded::Database;
 use workbook_book::{Area, Change, Desk, Entry, Id, Kind, Language, Level, Paper, Rules, Set, Workbook};
 use workbook_hub::{Host, Role};
 use workbook_share::copied;
+use workbook_share::here::Place;
 use workbook_share::live::Live;
 use workbook_share::reach::{Device, Way, join};
 
@@ -615,4 +616,78 @@ fn everybody_does_what_their_role_lets_them_until_it_is_not_shared_any_more() {
     let mut people = people;
     people[3].again();
     until("the end", || people[3].live().state(0, Duration::ZERO).1.trouble.as_deref() == Some("ended"));
+}
+
+/// Who is there and where; that it is not told who does not want it to be; and
+/// that five who move all the time hold up nobody's typing.
+#[test]
+fn five_see_where_the_others_are_and_type_as_before() {
+    let f = folder();
+    let (mine, sheet, c, rows) = goods(200);
+    let host = Host::at(f.0.join("hub")).unwrap();
+    let (book, owner) = host.take_in(mine.engine().database(), "Stock", "Anna").unwrap();
+    let at = host.open("127.0.0.1:0".parse().unwrap()).unwrap();
+    let mut ids = vec![owner];
+    ids.extend(["Bea", "Cili", "Dani", "Edit"].map(|n| host.add(book, n, Role::Editor).unwrap()));
+    let people: Vec<Person> = ids
+        .iter()
+        .enumerate()
+        .map(|(i, p)| Person::come(&host, book, *p, &f.0.join(format!("p{i}"))))
+        .collect();
+    let state = |i: usize| people[i].live().state(0, Duration::ZERO).1;
+    let place = |n: usize, edits| Place { sheet: Some(sheet), row: Some(rows[n]), column: Some(c[0]), edits };
+    let seen = |i: usize| state(i).here.into_iter().map(|o| (o.name, o.at)).collect::<Vec<_>>();
+    until("the hub", || (0..5).all(|i| state(i).online));
+    for (i, p) in people.iter().enumerate().take(4) {
+        p.live().at(Some(place(i, i == 1)));
+    }
+    let names = ["Anna", "Bea", "Cili", "Dani"];
+    // The fifth sees them all, and is seen by nobody, as they did not say where they are.
+    let all: Vec<_> = (0..4).map(|i| (names[i].to_owned(), place(i, i == 1))).collect();
+    until("the four", || seen(4) == all);
+    until("the others", || (0..4).all(|i| seen(i).len() == 3));
+    let colors = |i: usize| state(i).here.into_iter().map(|o| (o.name, o.color)).collect::<Vec<_>>();
+    assert!(colors(0).iter().all(|c| colors(4).contains(c)), "the same for everybody");
+    let start = Instant::now();
+    people[0].live().at(Some(place(50, false)));
+    until("the move", || seen(4)[0].1 == place(50, false));
+    println!("a move is seen after {:?}", start.elapsed());
+
+    // All move as fast as they can, while each types.
+    let going = std::sync::atomic::AtomicBool::new(true);
+    let mut slowest = Duration::ZERO;
+    std::thread::scope(|s| {
+        for p in &people {
+            s.spawn(|| {
+                let mut n = 0;
+                while going.load(std::sync::atomic::Ordering::Relaxed) {
+                    p.live().at(Some(place(n % 200, false)));
+                    n += 1;
+                    std::thread::sleep(Duration::from_millis(5));
+                }
+            });
+        }
+        for n in 0..50 {
+            let start = Instant::now();
+            people[n % 5].with(|b| b.change(&set(sheet, rows[n], c[0], &format!("w{n}"))));
+            slowest = slowest.max(start.elapsed());
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        going.store(false, std::sync::atomic::Ordering::Relaxed);
+    });
+    println!("typing while five move: {slowest:?} at most");
+    even(&people);
+
+    // Not told any more, paused, and closed: gone at once. And without the hub nobody is seen.
+    people[1].live().at(None);
+    people[2].live().pause(&people[2].open.as_ref().unwrap().0, true).unwrap();
+    until("the two", || seen(3).iter().map(|s| s.0.as_str()).eq(["Anna", "Edit"]));
+    until("being alone", || seen(2).is_empty());
+    assert_eq!(seen(1).len(), 3, "who does not tell still sees");
+    host.close();
+    until("nobody", || (0..5).all(|i| seen(i).is_empty()));
+    people[0].with(|b| b.change(&set(sheet, rows[0], c[0], "alone")));
+    host.open(at).unwrap();
+    until("all again", || seen(1).len() == 3);
+    even(&people[..2]);
 }

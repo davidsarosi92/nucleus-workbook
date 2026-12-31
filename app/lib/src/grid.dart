@@ -162,7 +162,14 @@ abstract class GridSource {
 
   /// Something else is selected.
   void chosen();
+
+  /// A cell is being written into, or not any more.
+  void writing(bool on);
 }
+
+/// Somebody else at a cell of the sheet.
+/// Their name is there only at first, as it covers what is above.
+typedef Guest = ({int row, int column, int color, String? name, bool edits});
 
 /// What is selected: cells, or all of some rows, columns or the sheet.
 enum GridPart { cells, rows, column, all }
@@ -182,6 +189,9 @@ class DataGrid extends StatefulWidget {
     this.rowHeight = 26,
     this.autofocus = true,
     this.below = const [],
+    this.guests = const [],
+    this.came = 0,
+    this.whose,
   });
 
   /// Those not there yet too, at the end.
@@ -202,6 +212,13 @@ class DataGrid extends StatefulWidget {
   /// By column; if there is none at all, there is no such line.
   final List<Below?> below;
   final bool autofocus;
+  final List<Guest> guests;
+
+  /// Another number: something came from others. What is not as it was flashes.
+  final int came;
+
+  /// The colour of who was at a cell just now, by its row's id.
+  final int? Function(String row, int column)? whose;
 
   @override
   State<DataGrid> createState() => DataGridState();
@@ -296,6 +313,11 @@ class DataGridState extends State<DataGrid> {
     final m? => (m.top, m.left),
     _ => cell,
   };
+
+  /// How many cells flash now.
+  @visibleForTesting
+  int get flashing => _grid?.flashes.length ?? 0;
+
   bool get editing => _editing != null;
 
   /// A formula is being written.
@@ -474,6 +496,7 @@ class DataGridState extends State<DataGrid> {
       _wrong = null;
       _typedOver = typed != null;
       _editing = (row, column);
+      _source.writing(true);
       _help = null;
       _asked = ('', -1);
     });
@@ -491,11 +514,13 @@ class DataGridState extends State<DataGrid> {
     if (keep && _field.text != _had) {
       // While it is written the rows change; that is not to end it again.
       _editing = null;
+      _source.writing(false);
       final row = _row == null && at.$1 < _source.rows ? _source.rows : at.$1;
       final wrong = _source.write(row, at.$2, _field.text);
       if (wrong != null) {
         setState(() {
           _editing = at;
+          _source.writing(true);
           _wrong = wrong;
           _list = false;
         });
@@ -512,6 +537,7 @@ class DataGridState extends State<DataGrid> {
       }
     }
     _editing = null;
+    _source.writing(false);
     if (mounted) {
       setState(() {});
       _source.chosen();
@@ -886,6 +912,9 @@ class DataGridState extends State<DataGrid> {
                       revision: widget.revision,
                       colors: colors,
                       below: widget.below,
+                      guests: widget.guests,
+                      came: widget.came,
+                      whose: widget.whose,
                       named: {
                         if (writing)
                           for (final m in _field.marks)
@@ -1164,6 +1193,9 @@ class _GridBody extends LeafRenderObjectWidget {
     required this.named,
     required this.merged,
     required this.cells,
+    required this.guests,
+    required this.came,
+    required this.whose,
   });
 
   final ViewportOffset vertical;
@@ -1196,6 +1228,9 @@ class _GridBody extends LeafRenderObjectWidget {
 
   /// The cells such a formula names, and their colour's number.
   final List<(CellRange, int)> cells;
+  final List<Guest> guests;
+  final int came;
+  final int? Function(String row, int column)? whose;
 
   @override
   RenderObject createRenderObject(BuildContext context) => _RenderGrid(this);
@@ -1206,7 +1241,9 @@ class _GridBody extends LeafRenderObjectWidget {
 
 /// A row ready to paint: a paragraph a cell, null for an empty one.
 class _Row {
-  _Row(this.cells, this.looks);
+  _Row(this.id, this.texts, this.cells, this.looks);
+  final String id;
+  final List<String?> texts;
   final List<ui.Paragraph?> cells;
   final List<CellLook>? looks;
   void dispose() {
@@ -1225,6 +1262,12 @@ class _RenderGrid extends RenderBox {
 
   /// Beside each name: its order, that it is filtered, and what opens its menu.
   List<ui.Paragraph> _signs = [];
+
+  /// What others have changed just now: by the row's id and the column, since when and whose.
+  final flashes = <(String, int), (DateTime, int?)>{};
+  static const _flash = Duration(milliseconds: 1500);
+  bool _came = false;
+  Timer? _again;
 
   /// The rows held are of an earlier state: shown until there are others.
   bool _old = false;
@@ -1251,6 +1294,7 @@ class _RenderGrid extends RenderBox {
       _clear();
     } else if (old.revision != w.revision) {
       _old = true;
+      _came |= old.came != w.came;
     }
     final foot = old.below.any((b) => b != null) != w.below.any((b) => b != null);
     if (old.rows != w.rows || foot || widths || old.frozen != w.frozen || old.rowHeight != w.rowHeight) {
@@ -1300,6 +1344,7 @@ class _RenderGrid extends RenderBox {
 
   @override
   void dispose() {
+    _again?.cancel();
     _clear();
     super.dispose();
   }
@@ -1534,8 +1579,22 @@ class _RenderGrid extends RenderBox {
       // Another state: all in view are read again, or stay for now.
       final w = from < to ? _w.source.read(from, to - from) : const <(String, List<String?>, List<CellLook>?)>[];
       if (w == null) return;
+      final had = {
+        if (_came)
+          for (final r in _rows.values) r.id: r.texts,
+      };
+      _came = false;
       _drop();
-      return _keep(from, w);
+      _keep(from, w);
+      final now = DateTime.now();
+      for (final (id, cells, _) in w) {
+        final was = had[id];
+        if (was == null || was.length != cells.length) continue;
+        for (var c = 0; c < cells.length; c++) {
+          if (was[c] != cells[c]) flashes[(id, c)] = (now, _w.whose?.call(id, c));
+        }
+      }
+      return;
     }
     while (from < to && _rows.containsKey(from)) {
       from++;
@@ -1558,9 +1617,9 @@ class _RenderGrid extends RenderBox {
   }
 
   void _keep(int from, Rows rows) {
-    for (final (i, (_, cells, looks)) in rows.indexed) {
+    for (final (i, (id, cells, looks)) in rows.indexed) {
       if (_rows.containsKey(from + i)) continue;
-      _rows[from + i] = _Row([
+      _rows[from + i] = _Row(id, cells, [
         for (var c = 0; c < math.min(cells.length, _w.columns.length); c++)
           if (cells[c] case final v?) _cell(v, c, looks?[c], _wide(from + i, c)) else null,
       ], looks);
@@ -1619,6 +1678,18 @@ class _RenderGrid extends RenderBox {
 
   @override
   void paint(PaintingContext context, Offset offset) {
+    if (flashes.isNotEmpty) {
+      final now = DateTime.now();
+      flashes.removeWhere((_, f) => now.difference(f.$1) > _flash);
+    }
+    _paint(context, offset);
+    // It fades.
+    if (flashes.isNotEmpty && !(_again?.isActive ?? false)) {
+      _again = Timer(const Duration(milliseconds: 50), markNeedsPaint);
+    }
+  }
+
+  void _paint(PaintingContext context, Offset offset) {
     final canvas = context.canvas;
     final c = _w.colors;
     final h = _w.rowHeight;
@@ -1658,6 +1729,16 @@ class _RenderGrid extends RenderBox {
             canvas.drawRect(Rect.fromLTWH(x, y, width, h), Paint()..color = fill);
           }
           if (_w.selected != (r, i) && range.has(r, i)) canvas.drawRect(Rect.fromLTWH(x, y, width, h), chosen);
+          if (flashes.isNotEmpty && row != null) {
+            if (flashes[(row.id, i)] case (final since, final whose)?) {
+              final left = 1 - DateTime.now().difference(since).inMilliseconds / _flash.inMilliseconds;
+              final color = whose == null ? c.tertiary : columnColor(whose, dark: _dark);
+              canvas.drawRect(
+                Rect.fromLTWH(x, y, width, h),
+                Paint()..color = color.withValues(alpha: 0.4 * left.clamp(0, 1)),
+              );
+            }
+          }
           if (row == null) {
             if (r < _w.filled && _w.columns[i].id != null) {
               canvas.drawRRect(
@@ -1759,6 +1840,38 @@ class _RenderGrid extends RenderBox {
       }
     }
 
+    // Others, at theirs: a frame with their name above it.
+    void guests(int from, int to) {
+      for (final g in _w.guests) {
+        if (g.column < from || g.column >= to || g.column >= _w.widths.length) continue;
+        final at = rangeRect(_one(g.row, g.column) ?? CellRange((g.row, g.column), (g.row, g.column)));
+        if (at.bottom < headHeight || at.top > _bottom || at.right < gutter || at.left > size.width) continue;
+        final color = columnColor(g.color, dark: _dark);
+        canvas.drawRect(
+          at.deflate(1),
+          Paint()
+            ..color = color
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = g.edits ? 3 : 1.5,
+        );
+        final name = g.name;
+        if (name == null) continue;
+        final b =
+            ui.ParagraphBuilder(
+                ui.ParagraphStyle(maxLines: 1, ellipsis: '…', fontSize: 11, fontWeight: FontWeight.w600),
+              )
+              ..pushStyle(ui.TextStyle(color: c.surface))
+              ..addText(g.edits ? '$name ✎' : name);
+        final p = b.build()..layout(const ui.ParagraphConstraints(width: 140));
+        final wide = p.longestLine + 8, high = p.height + 2;
+        // Above the cell, or below it in the first row seen.
+        final y = at.top - high >= headHeight ? at.top - high : at.bottom;
+        canvas.drawRect(Rect.fromLTWH(at.left, y, wide, high), Paint()..color = color);
+        canvas.drawParagraph(p, Offset(at.left + 4, y + 1));
+        p.dispose();
+      }
+    }
+
     void marks() {
       if (range.right >= _w.widths.length) return;
       Paint edge(double w) => Paint()
@@ -1837,6 +1950,7 @@ class _RenderGrid extends RenderBox {
     ground(gutter, size.width);
     lines(gutter, size.width);
     columns(frozen, _w.columns.length);
+    guests(frozen, _w.columns.length);
     marks();
     canvas.drawRect(Rect.fromLTWH(0, 0, size.width, headHeight), head);
     heads(frozen, _w.columns.length);
@@ -1846,6 +1960,7 @@ class _RenderGrid extends RenderBox {
       canvas.drawRect(Rect.fromLTRB(gutter, 0, right, headHeight), head);
       lines(gutter, right);
       columns(0, frozen);
+      guests(0, frozen);
       canvas.save();
       canvas.clipRect(Rect.fromLTRB(gutter, headHeight, range.left < frozen ? size.width : gutter, size.height));
       if (range.left < frozen) marks();

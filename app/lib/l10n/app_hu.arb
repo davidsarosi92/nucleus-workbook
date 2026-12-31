@@ -836,5 +836,9 @@
   "didRole": "{name} szerepköre: {was} → {role}",
   "unsentFirstBy": "{who} előbb írta át ezt a cellát ({when}).",
   "unsentLocked": "Időközben zárolták, ezért nem módosult.",
-  "unsentRole": "Ezt az Ön szerepkörével már nem lehet módosítani."
+  "unsentRole": "Ezt az Ön szerepkörével már nem lehet módosítani.",
+  "presenceMenu": "A többiek lássák, hol vagyok",
+  "hereAt": "{name}: {sheet}",
+  "hereWrites": "{name} ír: {sheet}",
+  "liveMenu": "Élő frissítés"
 }
