@@ -220,8 +220,8 @@ where a condition or policy reads another table. *So* policies read the row's ow
 sheet is slow for everybody and past 100,000 rows cannot be copied at all. `sync_changes = whole` makes it the choice D6 asked for.
 
 **5.4 While it waits, a device's own change does not go** on that connection. So a device has **two sessions** at the hub: one waits
-for the others' changes, the other sends its own at once. Breaking the wait off is no way: nucleus 0.5.4 takes the cancellation, but
-`SYNC` does not look at it while it waits. Rounds that meet each other or the typing may fail with `40001` and are run again. An answer that comes late or twice is let go by nucleus since 0.5.3, so it cannot bring old data back.
+for the others' changes, the other sends its own at once. Breaking the wait off for each own change would do with one since nucleus 0.5.5,
+but costs a round more each time. Rounds that meet each other or the typing may fail with `40001` and are run again. An answer that comes late or twice is let go by nucleus since 0.5.3, so it cannot bring old data back.
 
 A rule is set on a table outside a transaction, so **switching sharing on is a list of steps that can be run again**, and no device is let in before the last.
 
@@ -789,7 +789,7 @@ The number before the point is the step of §12. **Size** is relative (S, M, L),
 - **Parts can be added from outside.** A program may take this one as a library and add crates, commands and pages through one registry,
   as nucleus takes its modules. What is here never depends on what is added.
 - **The data model of §§5–8 is whole from 1.1**, also where nothing uses it yet, and has a version number with migrations from the first file.
-- **nucleus is the newest release** (D10), pinned to its tag, `v0.5.4` now; raised soon after each release, with all tests run again. Something missing in it becomes an issue there, not a workaround here.
+- **nucleus is the newest release** (D10), pinned to its tag, `v0.5.5` now; raised soon after each release, with all tests run again. Something missing in it becomes an issue there, not a workaround here.
 - Both languages from the first screen; no text in the code. Keyboard use and screen readers from the first grid.
 - Small commits, each building; the working program is tried at the end of every milestone from step 1 on.
 
@@ -859,7 +859,7 @@ The trial's code is in `trial/` and is thrown away. What 0.2 made stays, in `cra
 - *So far* (2026-12-30): `crates/hub`, tried between macOS and Linux in a container, on networks of their own, 500 changes each and the Linux side cut off twice:
   the same sheet on all three. 600 random runs over TLS with 7,276 broken connections lost nothing. A round over TLS takes 3–4 ms, unoptimised.
   *Still to do:* two machines on a real network, with a lid closed and a Wi-Fi changed (`crates/hub/examples/machine.rs`).
-- *Found:* what the door has to do itself (§4); a waiting session outlives the door until nucleus #86 is out.
+- *Found:* what the door has to do itself (§4); a waiting session outlived the door until nucleus 0.5.5 (#86); now it ends within half a second.
 
 **0.4 File trial**
 - A folder to one file and back: `BACKUP` packed, against the closed folder packed. Password: how the key is made, and whether the embedded edition can encrypt its folder.

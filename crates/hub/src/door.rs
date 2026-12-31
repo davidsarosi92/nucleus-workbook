@@ -26,6 +26,9 @@ use crate::Identity;
 const LOGIN: Duration = Duration::from_secs(10);
 /// How long closing waits for the sessions to end.
 const LEAVING: Duration = Duration::from_secs(2);
+/// How often a waiting session is asked whether its device is still there;
+/// the second time it is not, the session ends.
+const THERE: Duration = Duration::from_millis(200);
 /// Sessions at once: two for each device.
 const SESSIONS: usize = 200;
 
@@ -94,6 +97,7 @@ impl Door {
             auth: Arc::new(Devices),
             max_connections: Some(SESSIONS),
             login_timeout: Some(LOGIN),
+            client_check: Some(THERE),
             ..Config::default().with_registry(nucleus_embedded::registry()).with_tls(Arc::new(tls))
         };
         let listener = TcpListener::bind(at)?;
@@ -134,8 +138,7 @@ impl Door {
         for (stream, _) in sessions.values() {
             let _ = stream.shutdown(Shutdown::Both);
         }
-        // A `SYNC` that waits for changes sees the end of its wait only (nucleus
-        // 0.5.4, #86). It has no connection any more, so it ends by itself.
+        // One that waits in `SYNC` sees it within two looks (`THERE`).
         let start = Instant::now();
         while start.elapsed() < LEAVING && sessions.values().any(|(_, s)| !s.is_finished()) {
             std::thread::sleep(Duration::from_millis(5));

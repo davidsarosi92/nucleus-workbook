@@ -174,9 +174,11 @@ pub enum Step {
     Places { sheet: Id, places: Vec<(Id, Place)> },
 }
 
-/// Up to so many rows are looked up one by one, through the key; more by
-/// reading the table once.
-pub const FEW: usize = 200;
+/// Up to so many rows are written one by one; more by one statement.
+const FEW: usize = 200;
+
+/// Up to so many rows are looked up through the key; more by reading the table once.
+pub const KEYS: usize = 10_000;
 
 /// Rows in one statement.
 const MANY: usize = 200_000;
@@ -194,9 +196,7 @@ pub fn look(
     what: &str,
     ids: &[Id],
 ) -> Result<HashMap<Id, Vec<Option<String>>>, Fault> {
-    // A join reads all of the table: up to some thousand, many short lists are quicker.
-    let (one_by_one, size) = if ids.len() <= 50 * FEW { (true, FEW) } else { (false, MANY) };
-    let sql = if one_by_one {
+    let sql = if ids.len() <= KEYS {
         format!("SELECT t.id::text{what} FROM {table} AS t WHERE t.id = ANY($1::uuid[])")
     } else {
         format!("SELECT t.id::text{what} FROM unnest($1::uuid[]) AS v(id) JOIN {table} AS t ON t.id = v.id")
@@ -213,8 +213,8 @@ pub fn look(
         }
         return Ok(out);
     }
-    for part in ids.chunks(size) {
-        for mut r in e.rows(&sql, &[&list(part.iter().copied())])? {
+    if !ids.is_empty() {
+        for mut r in e.rows(&sql, &[&list(ids.iter().copied())])? {
             let id = r.remove(0).ok_or("a row without an id")?.parse::<Id>()?;
             out.insert(id, r);
         }
@@ -442,11 +442,10 @@ impl Step {
                     let place = place(values.remove(0))?;
                     kept.push(Kept { id, place, values });
                 }
-                // Not `id = ANY(…)`: in nucleus 0.5.4 its time grows with the square of the list.
                 let sql = format!("DELETE FROM {t} USING unnest($1::uuid[]) AS v(id) WHERE {t}.id = v.id");
                 let few = format!("DELETE FROM {t} WHERE id = ANY($1::uuid[])");
                 for part in kept.chunks(MANY) {
-                    let sql = if part.len() <= FEW { &few } else { &sql };
+                    let sql = if part.len() <= KEYS { &few } else { &sql };
                     e.rows(sql, &[&list(part.iter().map(|r| r.id))])?;
                 }
                 Ok(Some(Self::Insert { sheet, fields, rows: kept }))

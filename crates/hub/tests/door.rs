@@ -129,7 +129,7 @@ fn closed_there_is_no_port_and_no_session() {
     let start = Instant::now();
     door.close();
     println!("closed in {:?}", start.elapsed());
-    assert!(start.elapsed() < Duration::from_secs(5));
+    assert!(start.elapsed() < Duration::from_millis(1500), "a session outlives the door");
     waits.join().unwrap();
     drop(idle);
     assert!(TcpStream::connect(at).is_err(), "the port is open");

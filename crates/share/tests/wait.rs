@@ -3,9 +3,6 @@
 
 //! A device waits for the others' changes on one session and sends its own on
 //! another, so neither holds the other up (`PLAN.md` §5.4).
-//!
-//! (Breaking the wait off would do with one, but nucleus 0.5.4's `SYNC` does
-//! not look at a cancellation while it waits.)
 
 mod world;
 

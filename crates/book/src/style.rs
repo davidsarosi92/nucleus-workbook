@@ -247,7 +247,7 @@ fn of_rows(e: &mut Engine, rows: &[Id]) -> Result<HashMap<Target, Style>, Fault>
         return Ok(HashMap::new());
     }
     let mut all = HashMap::new();
-    for part in rows.chunks(step::FEW) {
+    for part in rows.chunks(step::KEYS) {
         all.extend(read(e, "WHERE line = ANY($1::uuid[])", &[&step::list(part.iter().copied())])?);
     }
     Ok(all)

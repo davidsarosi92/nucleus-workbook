@@ -158,8 +158,7 @@ At the end all have the same rows, and each change is in once and over the value
 - Only a device's certificate opens the door: not a password, not an administrator's certificate. Without TLS nothing is answered.
 - **`share::reach::Way`** is what a device needs: where the hub is, the fingerprint of its certificate, and its own certificate and key.
 - `shut_out` takes one device away: its sessions end and it cannot log in.
-- A session that waits in `SYNC` when the door closes loses its connection at once, but its thread ends with the wait
-  ([nucleus #86](https://github.com/davidsarosi92/nucleus/issues/86)).
+- A session that waits in `SYNC` when the door closes loses its connection at once, and ends within half a second.
 
 | Test in `crates/hub/tests` | What it does |
 |---|---|
