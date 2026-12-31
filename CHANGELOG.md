@@ -21,6 +21,8 @@ What a user or a program built on this one will notice. There is no release yet.
 - A formula begins with `=` and is the whole column's, for new rows too: `=Price*Quantity`, in Hungarian or English. A row that cannot be computed says why, and the others have their values. Where values were typed already it is asked first; `=2*350` only writes 700.
 - One cell can have a formula of its own among typed values, and a computed cell another value or formula than its column; the corner marks it. A button makes it the whole column's, or gives the column's formula back. Filling repeats the formula.
 - While a formula is written its names are completed, the parameter one is at is explained, each column has its colour, a click on a column names it, and the result for this row is seen. A mistyped name gets a suggestion. `fx` opens the library of functions.
+- Formulas read other sheets: `Orders[Total]` is a whole column, for `SUM` and its kind, `XLOOKUP`, `SUMIF`, `COUNTIF` and `AVERAGEIF`. A changed value is seen in every sheet that depends on it.
+- A column can take its values from a column of another sheet: they are offered while one types, others are refused, and where one gets another name there, it gets it here too. What else is known there is brought over by one click.
 - Below the rows a line sums the columns: of the rows seen or of every one, by a menu or a formula of one's own.
 - Excel, CSV and JSON files opened as a new workbook or imported into one, after a preview: which sheets, which row has the names, what each column holds, and what does not come over.
 - Before an import it is shown what is out of the ordinary: numbers written as text, dates in two forms, repeated rows, values far from the rest, gaps in a full column.

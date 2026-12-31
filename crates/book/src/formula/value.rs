@@ -141,8 +141,12 @@ impl Val {
         })
     }
 
+    /// A column's value from its one form.
+    pub fn of(kind: Kind, t: &str) -> Option<Self> {
+        Self::read(Type::of(kind), t)
+    }
+
     /// From that form.
-    #[cfg(test)]
     pub fn read(ty: Type, t: &str) -> Option<Self> {
         let day = |t: &str| {
             let p: Vec<i64> = t.split('-').filter_map(|p| p.parse().ok()).collect();

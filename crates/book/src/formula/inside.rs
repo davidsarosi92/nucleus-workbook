@@ -16,10 +16,11 @@ use nucleus_sql::ext::{
 };
 use nucleus_sql::{DataType, Error, Result, Value};
 
+use super::far::{self, List};
 use super::functions::{mean, middle};
 use super::number::Number;
 use super::program::Program;
-use super::run::Cx;
+use super::run::{Cx, Memo};
 use super::syntax::{Dialect, Node, read};
 use super::value::{Val, Why};
 use super::words;
@@ -119,6 +120,8 @@ struct Ready {
     now: i64,
     before: Vec<(Id, Node)>,
     is: Node,
+    far: HashMap<Id, Arc<List>>,
+    memo: Memo,
 }
 
 impl Ready {
@@ -132,7 +135,9 @@ impl Ready {
             .collect::<std::result::Result<_, String>>()?;
         let is = node(&program.is)?;
         let now = moment(&program.now).ok_or("no moment")?;
-        Ok(Self { now, before, is, program })
+        let held = |(id, n): &(Id, i64)| Ok((*id, far::numbered(*n).ok_or("a column let go")?));
+        let far = program.far.iter().map(held).collect::<std::result::Result<_, String>>()?;
+        Ok(Self { now, before, is, far, memo: Memo::default(), program })
     }
 }
 
@@ -152,7 +157,8 @@ fn ready(text: &str) -> Result<Rc<Ready>> {
             return Ok(Rc::clone(r));
         }
         let r = Rc::new(Ready::read(text).map_err(|e| Error::invalid_text(format!("a formula: {e}")))?);
-        if all.len() >= 64 {
+        // A whole column is held no longer than a few statements need it.
+        if all.len() >= 64 || !r.far.is_empty() && all.values().filter(|r| !r.far.is_empty()).count() >= 8 {
             all.clear();
         }
         all.insert(text.to_string(), Rc::clone(&r));
@@ -222,7 +228,8 @@ impl ScalarFunction for Formula {
         };
         let r = ready(program)?;
         let p = &r.program;
-        let mut cx = Cx { language: p.language, now: r.now, values: HashMap::with_capacity(p.columns.len()) };
+        let values = HashMap::with_capacity(p.columns.len());
+        let mut cx = Cx { language: p.language, now: r.now, values, far: &r.far, memo: &r.memo };
         if p.reasons {
             for (c, two) in p.columns.iter().zip(args.chunks(2)) {
                 let v = match two {

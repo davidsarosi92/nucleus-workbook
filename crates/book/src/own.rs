@@ -19,6 +19,7 @@ use crate::computed::now;
 use crate::engine::Engine;
 use crate::fault::Fault;
 use crate::formula::{self, Build, Known, Place, Sql, Type};
+use crate::held::Around;
 use crate::kind::Kind;
 use crate::leave::Outs;
 use crate::place;
@@ -158,11 +159,11 @@ impl Levels<'_> {
 /// Computes the formulas of cells in the rows touched; the steps that undo it.
 pub(crate) fn compute(
     e: &mut Engine,
-    columns: &[Column],
-    outs: &Outs,
+    around: Around<'_>,
     touched: &Touched,
-    language: Language,
+    far: &HashMap<Id, i64>,
 ) -> Result<Vec<Step>, Fault> {
+    let (columns, language) = (around.columns, around.language);
     let mut back = vec![];
     for (sheet, rows) in touched {
         let of = |c: &&Column| c.sheet == *sheet && !c.deleted && c.marks.is_some();
@@ -170,8 +171,7 @@ pub(crate) fn compute(
         if marked.is_empty() || rows.as_ref().is_some_and(HashSet::is_empty) {
             continue;
         }
-        let known: Vec<Known> =
-            columns.iter().filter(|c| c.sheet == *sheet).map(|c| Known::of(c, outs)).collect();
+        let known = around.known(*sheet);
         let table = step::table(*sheet);
         let fields: Vec<&str> = marked.iter().filter_map(|c| c.marks.as_deref()).collect();
         let what: String = fields.iter().map(|m| format!(", t.{m}")).collect();
@@ -217,7 +217,7 @@ pub(crate) fn compute(
             }
         }
         let now = now();
-        let build = Build { known: &known, language, now: &now, table: "t" };
+        let build = Build { known: &known, language, now: &now, table: "t", far };
         for ((_, i, f), rows) in todo {
             let c = marked[i];
             let sql = build.sql(&f, Place::Row).unwrap_or_else(|f| Sql::none(f.code));
@@ -268,10 +268,12 @@ fn fitting(c: &Column, gives: Type, v: String, l: Language) -> Result<String, &'
 
 impl Known {
     /// What formulas know of a column.
-    pub(crate) fn of(c: &Column, outs: &Outs) -> Self {
+    pub(crate) fn of(c: &Column, outs: &Outs, sheet: &str, near: bool) -> Self {
         Self {
             id: c.id,
             name: c.name.clone(),
+            sheet: sheet.into(),
+            near,
             kind: c.kind,
             field: c.field.clone(),
             formula: c.formula.clone(),
@@ -335,6 +337,14 @@ impl Workbook {
         let sheet = c.sheet;
         let known = self.known_columns(sheet);
         let f = formula::accept(text, how.language, Place::Row, None, &known)?;
+        let circle: Vec<Id> = formula::needing(c.id, &known).into_iter().chain([c.id]).collect();
+        if let Some(w) = formula::whole_in(&f.stored).into_iter().find(|w| circle.contains(w)) {
+            let name = |c: &Id| known.iter().find(|k| k.id == *c).map_or("", |k| &k.name[..]);
+            let names = if w == c.id { vec![name(&w); 2] } else { vec![name(&c.id), name(&w), name(&c.id)] };
+            return Err(Fault::new("circle", format!("it needs itself: {}", names.join(" → ")))
+                .with("columns", json!([c.id, w]))
+                .with("names", names));
+        }
         let kind = f.gives.kind();
         let nothing = matches!(f.gives, Type::Nothing);
         if !nothing && c.kind != kind && !matches!(c.kind, Kind::Text | Kind::Choice) {
@@ -435,12 +445,16 @@ impl Workbook {
             }
             touched = with;
         }
-        if touched.is_empty() {
+        // What is held of computed columns can be of yesterday too.
+        let time = |c: &Column| !c.deleted && c.formula.as_deref().is_some_and(formula::tells_time);
+        let again = !same_day || self.columns_all().iter().any(time);
+        if touched.is_empty() && (!again || self.held.numbers.is_empty()) {
             return Ok(());
         }
-        let (columns, language) = (self.all_columns(), self.language);
-        let outs = &self.outs;
-        let mut back = self.engine.together(|e| compute(e, &columns, outs, &touched, language))?;
+        let mut held = self.held.clone();
+        let (engine, around, _) = self.around();
+        let mut back = engine.together(|e| held.follow(e, around, touched, HashSet::new(), again))?;
+        self.held = held;
         back.reverse();
         self.passed_over(back);
         Ok(())

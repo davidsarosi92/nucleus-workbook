@@ -14,6 +14,7 @@ use crate::area::Entry;
 use crate::engine::Engine;
 use crate::fault::Fault;
 use crate::formula::{self, Build, Known, Place, Sql};
+use crate::held;
 use crate::kind::{Kind, Rules};
 use crate::leave::Outs;
 use crate::own;
@@ -52,8 +53,7 @@ pub(crate) fn settle(columns: &mut [Column]) {
         let mut change = vec![];
         for (i, c) in columns.iter().enumerate() {
             let Some(f) = &c.formula else { continue };
-            let known: Vec<Known> =
-                columns.iter().filter(|o| o.sheet == c.sheet).map(|c| Known::of(c, &Outs::new())).collect();
+            let known = held::known(columns, &[], &Outs::new(), c.sheet);
             if let Ok(t) = formula::gives(f, Place::Row, &known)
                 && t.kind() != c.kind
             {
@@ -75,7 +75,7 @@ pub(crate) fn settle(columns: &mut [Column]) {
 impl Workbook {
     /// The columns formulas of a sheet can use, and those deleted.
     pub fn known_columns(&self, sheet: Id) -> Vec<Known> {
-        self.every_column(sheet).map(|c| Known::of(c, &self.outs)).collect()
+        held::known(self.columns_all(), self.sheets_all(), &self.outs, sheet)
     }
 
     /// Whose words numbers and dates have within computed texts: see [`speak`](Self::speak).
@@ -94,7 +94,8 @@ impl Workbook {
         let sheet = columns.iter().find(|c| c.formula.is_some()).map(|c| c.sheet);
         let known = sheet.map(|s| self.known_columns(s)).unwrap_or_default();
         let now = now();
-        let build = Build { known: &known, language: self.language, now: &now, table: "t" };
+        let build =
+            Build { known: &known, language: self.language, now: &now, table: "t", far: &self.held.numbers };
         let of = |c: &Column| {
             let sql = match &c.formula {
                 None => Sql::of_field(&c.field),
@@ -145,8 +146,8 @@ impl Workbook {
         let sheet = self.seen(view)?;
         let columns = self.columns_seen(view)?;
         let known = self.known_columns(sheet);
-        let now = now();
-        let build = Build { known: &known, language: self.language, now: &now, table: "t" };
+        let (now, numbers) = (now(), self.held.numbers.clone());
+        let build = Build { known: &known, language: self.language, now: &now, table: "t", far: &numbers };
         let narrow = !self.how_seen(view)?.filters.is_empty();
         let (mut every, mut seen) = (vec![], vec![]);
         for (i, c) in columns.iter().enumerate() {
@@ -260,8 +261,10 @@ impl Workbook {
         out["result"] = Value::Null;
         // One not finished gives nothing yet, and is not wrong for that.
         let Ok(f) = formula::accept(text, l, Place::Row, column, &known) else { return Ok(out) };
+        self.hold(&[&f.stored])?;
         let now = now();
-        let sql = Build { known: &known, language: l, now: &now, table: "t" }.sql(&f.stored, Place::Row)?;
+        let sql = Build { known: &known, language: l, now: &now, table: "t", far: &self.held.numbers }
+            .sql(&f.stored, Place::Row)?;
         let what = format!("({})::text, {}", sql.value, sql.why);
         let r = match self.ids(view, row, row + 1)?.pop() {
             Some(id) => {
@@ -314,8 +317,8 @@ impl Workbook {
         let f = formula::accept(text, l, Place::Row, column_id, &known)?;
         if !is_computed && formula::is_constant(&f.stored) {
             let now = now();
-            let sql =
-                Build { known: &known, language: l, now: &now, table: "t" }.sql(&f.stored, Place::Row)?;
+            let sql = Build { known: &known, language: l, now: &now, table: "t", far: &self.held.numbers }
+                .sql(&f.stored, Place::Row)?;
             let r = self.engine.rows(&format!("SELECT ({})::text, {}", sql.value, sql.why), &[])?;
             let r = r.into_iter().next().ok_or("a value has a row")?;
             if let Some(w) = &r[1] {

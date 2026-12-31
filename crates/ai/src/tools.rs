@@ -152,7 +152,7 @@ impl Seen {
                 format!("{name:?} is a summary of {of:?}: compute from that."),
             ));
         }
-        Ok(Self { sheet, name, columns: b.columns(sheet).cloned().collect(), withheld: b.withheld(sheet)? })
+        Ok(Self { sheet, name, columns: b.columns(sheet).cloned().collect(), withheld: b.withheld()? })
     }
 
     fn column(&self, name: &str) -> Result<&Column, Fault> {
@@ -186,7 +186,7 @@ pub fn withheld(b: &mut Workbook) -> Result<Vec<Value>, Fault> {
     let sheets: Vec<(Id, String)> = b.sheets().map(|s| (s.id, s.name.clone())).collect();
     let mut out = vec![];
     for (sheet, name) in sheets {
-        let kept = b.withheld(sheet)?;
+        let kept = b.withheld()?;
         let names: Vec<&str> =
             b.columns(sheet).filter(|c| kept.contains(&c.id)).map(|c| &c.name[..]).collect();
         if !names.is_empty() {
@@ -207,7 +207,7 @@ fn describe(b: &mut Workbook, done: &mut Told) -> Result<Value, Fault> {
             out.push(json!({"sheet": name, "summary_of": of}));
             continue;
         }
-        let withheld = b.withheld(sheet)?;
+        let withheld = b.withheld()?;
         let known = b.known_columns(sheet);
         let columns: Vec<Column> = b.columns(sheet).cloned().collect();
         let of = |c: &Column| {

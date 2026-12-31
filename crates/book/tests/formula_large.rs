@@ -25,6 +25,8 @@ fn many_rows_are_computed() {
         .map(|(i, (name, kind))| Known {
             id: Id::new(),
             name: (*name).into(),
+            sheet: String::new(),
+            near: true,
             kind: *kind,
             field: format!("f{i}"),
             formula: None,
@@ -44,7 +46,13 @@ fn many_rows_are_computed() {
         ("=SUM(Price*Quantity)*27%", Place::Summary, "SELECT ({})::text FROM t"),
     ] {
         let f = accept(text, l, place, None, &known).unwrap();
-        let b = Build { known: &known, language: l, now: "2026-12-30 14:05:00", table: "t" };
+        let b = Build {
+            known: &known,
+            language: l,
+            now: "2026-12-30 14:05:00",
+            table: "t",
+            far: &std::collections::HashMap::new(),
+        };
         let sql = how.replace("{}", &b.sql(&f.stored, place).unwrap().value);
         let t = Instant::now();
         e.rows(&sql, &[]).unwrap();

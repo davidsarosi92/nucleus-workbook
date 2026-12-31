@@ -15,6 +15,7 @@ use crate::computed::now;
 use crate::engine::Engine;
 use crate::fault::Fault;
 use crate::formula::{self, Build, Known, Place, Sql};
+use crate::held::Around;
 use crate::own::{self, Touched};
 use crate::step::{self, Column, Step};
 use crate::style::Target;
@@ -318,9 +319,9 @@ impl Workbook {
         let mut known = self.known_columns(sheet);
         known.iter_mut().for_each(|k| k.out = None);
         let now = now();
-        let build = Build { known: &known, language: l, now: &now, table: "t" };
+        let build = Build { known: &known, language: l, now: &now, table: "t", far: &self.held.numbers };
         let sql = build.sql(stored, place).unwrap_or_else(|f| Sql::none(f.code));
-        let columns = self.all_columns();
+        let numbers = self.held.numbers.clone();
         let t = step::table(sheet);
         let (head, from) = match place {
             Place::Row => ("", format!("{t} AS t WHERE t.id = ANY($1::uuid[])")),
@@ -331,9 +332,12 @@ impl Workbook {
         // Cells' own formulas keep what they gave: they are computed anew, and
         // all of it is taken back.
         let mut got = None;
-        let done: Result<(), Fault> = self.engine.together(|e| {
+        let (engine, around, _) = self.around();
+        let none = Outs::new();
+        let around = Around { outs: &none, ..around };
+        let done: Result<(), Fault> = engine.together(|e| {
             let touched = Touched::from([(sheet, None)]);
-            own::compute(e, &columns, &Outs::new(), &touched, l)?;
+            own::compute(e, around, &touched, &numbers)?;
             got = Some(e.rows(&statement, &[&ids])?);
             Err("it was only asked".into())
         });

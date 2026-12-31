@@ -158,6 +158,15 @@ class _KindState extends State<_Kind> {
   }
 }
 
+/// The column of another sheet that has every value of this one.
+String? from(Json column) => column['formula'] == null ? ((column['rules'] as Json?)?['from'] as String?) : null;
+
+/// What can be chosen in such a column.
+List<String> choicesFrom(Book book, String column, String sought) =>
+    ((book.ask('column.choices', {'column': column, 'sought': sought, 'language': book.language}) as Json)['values']
+            as List)
+        .cast();
+
 /// Asks for the rules of a column until they are taken.
 Future<void> askRules(BuildContext context, Book book, Json column) => showDialog<void>(
   context: context,
@@ -180,7 +189,18 @@ class _RulesState extends State<_Rules> {
   late final _min = TextEditingController(text: showValue(widget.book, kind, rules['min'] as String?));
   late final _max = TextEditingController(text: showValue(widget.book, kind, rules['max'] as String?));
   late final _choices = TextEditingController(text: ((rules['choices'] as List?) ?? const []).join('\n'));
+  late String? _from = rules['from'] as String?;
   String? _wrong;
+
+  /// The columns of other sheets it can have its values from.
+  late final List<(String, String)> _others = [
+    if (kind != 'choice' && kind != 'truth')
+      for (final s in widget.book.sheets)
+        if (!(s['columns'] as List).any((c) => (c as Json)['id'] == widget.column['id']))
+          for (final c in (s['columns'] as List).cast<Json>())
+            if (c['kind'] == kind || kind == 'text' && c['kind'] == 'choice')
+              (c['id'] as String, '${s['name']}: ${c['name']}'),
+  ];
 
   @override
   void dispose() {
@@ -206,6 +226,7 @@ class _RulesState extends State<_Rules> {
             'max': readValue(widget.book, kind, _max.text),
           },
           if (kind == 'choice') 'choices': choices.toList(),
+          'from': ?_from,
         },
       });
       Navigator.pop(context);
@@ -236,6 +257,20 @@ class _RulesState extends State<_Rules> {
             maxLines: 12,
             decoration: InputDecoration(labelText: words.ruleChoices, border: const OutlineInputBorder()),
           ),
+        if (_others.isNotEmpty)
+          DropdownMenu<String?>(
+            label: Text(words.ruleFrom),
+            width: 360,
+            menuHeight: 320,
+            initialSelection: _from,
+            requestFocusOnTap: false,
+            onSelected: (v) => setState(() => _from = v),
+            dropdownMenuEntries: [
+              DropdownMenuEntry(value: null, label: words.ruleFromNone),
+              for (final (id, name) in _others) DropdownMenuEntry(value: id, label: name),
+            ],
+          ),
+        if (_from != null) Text(words.ruleFromHint, style: TextTheme.of(context).bodySmall),
         if (_wrong case final w?) Text(w, style: TextStyle(color: ColorScheme.of(context).error)),
         Text(words.rulesFromNow, style: TextTheme.of(context).bodySmall),
       ],

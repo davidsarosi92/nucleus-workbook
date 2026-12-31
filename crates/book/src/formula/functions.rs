@@ -7,11 +7,14 @@
 //! Names and behaviour are those of Excel, which people know; where ours
 //! differs, the entry's text says so.
 
+use super::far::List;
 use super::number::{Number, Round};
 use super::run::{Cx, over_long};
 use super::syntax::Node;
 use super::value::{DAY, Type, Val, Why, civil, day_of, is_day, weekday};
-use super::{Say, pattern};
+use super::{Known, Say, pattern};
+use crate::Id;
+use crate::kind::Kind;
 use crate::typed::Language;
 
 /// Where a function stands in the library.
@@ -27,6 +30,8 @@ pub enum Category {
     Text,
     /// Days and moments.
     Time,
+    /// Other rows and sheets.
+    Lookup,
 }
 
 impl Category {
@@ -38,6 +43,7 @@ impl Category {
             Self::Logic => "logic",
             Self::Text => "text",
             Self::Time => "time",
+            Self::Lookup => "lookup",
         }
     }
 }
@@ -57,6 +63,8 @@ pub enum Takes {
     Text,
     /// Yes or no; an empty one is no.
     Truth,
+    /// All rows of a column.
+    Column,
     /// Anything.
     Any,
 }
@@ -174,6 +182,127 @@ const NUMBER: Gives = Gives::One(Type::Number);
 const TEXT: Gives = Gives::One(Type::Text);
 const TRUTH: Gives = Gives::One(Type::Truth);
 const DATE: Gives = Gives::One(Type::Date);
+
+/// The columns in the examples of functions that look things up.
+pub fn example_columns(l: Language) -> Vec<Known> {
+    let of = |(i, (sheet, name)): (usize, (Say, Say))| Known {
+        id: Id((i as u128 + 1).to_be_bytes()),
+        name: name.of(l).into(),
+        sheet: sheet.of(l).into(),
+        near: false,
+        kind: Kind::Text,
+        field: String::new(),
+        formula: None,
+        marks: None,
+        out: None,
+        deleted: false,
+    };
+    let (goods, orders) = (Say("Áruk", "Goods"), Say("Rendelések", "Orders"));
+    let all = [
+        (goods, Say("Név", "Name")),
+        (goods, Say("Ár", "Price")),
+        (orders, Say("Vevő", "Customer")),
+        (orders, Say("Összeg", "Total")),
+    ];
+    all.into_iter().enumerate().map(of).collect()
+}
+
+/// The rows of a column that a condition holds in: a value, or as a text
+/// `>5`, `<>Anna`, `Bolt*`.
+fn holding(cx: &Cx, list: &List, by: &Val) -> Result<Vec<u32>, Why> {
+    let Val::Text(t) = by else { return Ok(list.rows(by).to_vec()) };
+    let signs = [">=", "<=", "<>", ">", "<", "="];
+    let sign = signs.into_iter().find(|s| t.starts_with(s)).unwrap_or("");
+    let rest = &t[sign.len()..];
+    let all = list.values.iter().enumerate().filter_map(|(i, v)| Some((i as u32, v.as_ref().ok()?)));
+    let Some(first) = all.clone().map(|v| v.1).find(|v| !v.is_empty()) else { return Ok(vec![]) };
+    let kind = match first {
+        Val::Number(_) => Kind::Number,
+        Val::Date(_) => Kind::Date,
+        Val::Moment(_) => Kind::Moment,
+        Val::Truth(_) => Kind::Truth,
+        _ => Kind::Text,
+    };
+    if rest.is_empty() {
+        // `=` finds the empty ones, `<>` the others.
+        return Ok(all.filter(|v| v.1.is_empty() == (sign != "<>")).map(|v| v.0).collect());
+    }
+    if kind == Kind::Text && matches!(sign, "" | "=" | "<>") && rest.contains(['*', '?']) {
+        let like: Vec<char> = rest.to_lowercase().chars().collect();
+        let is =
+            |v: &Val| matches!(v, Val::Text(t) if wild(&like, &t.to_lowercase().chars().collect::<Vec<_>>()));
+        return Ok(all.filter(|v| is(v.1) == (sign != "<>")).map(|v| v.0).collect());
+    }
+    // A date may be meant by a day where the column has moments.
+    let read = |k: Kind| cx.language.read(k, rest).ok().and_then(|t| Val::of(k, &t));
+    let want = read(kind).or_else(|| read(Kind::Date).filter(|_| kind == Kind::Moment));
+    let Some(want) = want else {
+        // As a value it is only not there; compared it makes no sense.
+        return if matches!(sign, "" | "=") { Ok(vec![]) } else { Err(Why::new("bad_condition")) };
+    };
+    if matches!(sign, "" | "=") {
+        return Ok(list.rows(&want).to_vec());
+    }
+    let holds = |v: &Val| {
+        if sign == "<>" {
+            return !v.same(&want);
+        }
+        let is = v.order(&want, cx.language);
+        !v.is_empty()
+            && match sign {
+                ">=" => is.is_ge(),
+                "<=" => is.is_le(),
+                ">" => is.is_gt(),
+                _ => is.is_lt(),
+            }
+    };
+    Ok(all.filter(|v| holds(v.1)).map(|v| v.0).collect())
+}
+
+/// Whether a text is as a pattern says: `*` is anything, `?` one sign.
+fn wild(like: &[char], t: &[char]) -> bool {
+    let (mut p, mut i, mut back) = (0, 0, None);
+    while i < t.len() {
+        match like.get(p) {
+            Some('*') => {
+                back = Some((p, i));
+                p += 1;
+            }
+            Some(c) if *c == '?' || *c == t[i] => {
+                p += 1;
+                i += 1;
+            }
+            _ => match back {
+                Some((star, at)) => {
+                    back = Some((star, at + 1));
+                    p = star + 1;
+                    i = at + 1;
+                }
+                None => return false,
+            },
+        }
+    }
+    like[p..].iter().all(|c| *c == '*')
+}
+
+/// The numbers in the rows a condition holds in.
+fn chosen(cx: &Cx, a: &[Node], by: &Val) -> Result<Vec<Number>, Why> {
+    let of = cx.list(a.get(2).unwrap_or(&a[0]))?;
+    let mut out = vec![];
+    for i in holding(cx, cx.list(&a[0])?, by)? {
+        match of.values.get(i as usize) {
+            Some(Ok(Val::Number(n))) => out.push(*n),
+            Some(Err(w)) if w.code != "empty" => return Err(w.clone()),
+            _ => {}
+        }
+    }
+    Ok(out)
+}
+
+/// A condition's value: without it there is no result.
+fn by(cx: &Cx, n: &Node) -> Result<Val, Why> {
+    cx.there(n)
+}
 
 /// All there are.
 pub static FUNCTIONS: &[Function] = &[
@@ -332,8 +461,8 @@ pub static FUNCTIONS: &[Function] = &[
         rows: Some(Rows::Count),
         example: ("count(1,\"a\",3)", "2"),
         run: |cx, a| {
-            let is = |n: &&Node| matches!(cx.value(n), Ok(Val::Number(_) | Val::Date(_) | Val::Moment(_)));
-            Ok(Val::Number(Number::whole(a.iter().filter(is).count() as i64)))
+            let is = |v: &Result<Val, _>| matches!(v, Ok(Val::Number(_) | Val::Date(_) | Val::Moment(_)));
+            Ok(Val::Number(Number::whole(cx.every(a).iter().filter(|v| is(v)).count() as i64)))
         },
     },
     Function {
@@ -790,6 +919,107 @@ pub static FUNCTIONS: &[Function] = &[
         rows: None,
         example: ("days(date(2026,12,30),date(2026,12,1))", "29"),
         run: |cx, a| Ok(Val::Number(Number::whole(cx.day(&a[0])? - cx.day(&a[1])?))),
+    },
+    Function {
+        id: "xlookup",
+        name: Say("XKERES", "XLOOKUP"),
+        category: Category::Lookup,
+        text: Say(
+            "Megkeres egy értéket egy lap oszlopában, és ugyanannak a sornak egy másik értékét adja. Az elsőt, ha több is van.",
+            "Finds a value in a column of a sheet, and gives another one of the same row. The first, if there are more.",
+        ),
+        params: &[
+            p("keresett érték", "value", Takes::Any),
+            p("miben", "look in", Takes::Column),
+            p("mit ad", "give", Takes::Column),
+            maybe("ha nincs", "if none", Takes::Any),
+        ],
+        repeat: 0,
+        gives: Gives::As(2, 1),
+        rows: None,
+        example: (
+            "xlookup(\"Bolt\",{00000000000000000000000000000001}[],{00000000000000000000000000000002}[])",
+            "25",
+        ),
+        run: |cx, a| {
+            let v = by(cx, &a[0])?;
+            match cx.list(&a[1])?.rows(&v).first() {
+                Some(i) => cx.list(&a[2])?.values.get(*i as usize).cloned().unwrap_or(Ok(Val::Empty)),
+                None => a.get(3).map_or(Err(Why::new("not_found")), |n| cx.value(n)),
+            }
+        },
+    },
+    Function {
+        id: "sum_if",
+        name: Say("SZUMHA", "SUMIF"),
+        category: Category::Lookup,
+        text: Say(
+            "Azokat a számokat adja össze, amelyeknek a sorában teljesül a feltétel. A feltétel egy érték, vagy szövegként például \">5\" vagy \"Cs*\".",
+            "Adds the numbers of the rows a condition holds in. The condition is a value, or a text such as \">5\" or \"Bo*\".",
+        ),
+        params: &[
+            p("miben", "look in", Takes::Column),
+            p("feltétel", "condition", Takes::Any),
+            maybe("mit ad össze", "add", Takes::Column),
+        ],
+        repeat: 0,
+        gives: NUMBER,
+        rows: None,
+        example: (
+            "sum_if({00000000000000000000000000000003}[],\"Anna\",{00000000000000000000000000000004}[])",
+            "1200",
+        ),
+        run: |cx, a| {
+            let v = by(cx, &a[1])?;
+            cx.once(&a[0], Some(&v), || {
+                chosen(cx, a, &v)?.into_iter().try_fold(Number::ZERO, Number::plus).map(Val::Number)
+            })
+        },
+    },
+    Function {
+        id: "count_if",
+        name: Say("DARABTELI", "COUNTIF"),
+        category: Category::Lookup,
+        text: Say(
+            "Hány sorban teljesül a feltétel. A feltétel egy érték, vagy szövegként például \">5\" vagy \"Cs*\".",
+            "In how many rows a condition holds. It is a value, or a text such as \">5\" or \"Bo*\".",
+        ),
+        params: &[p("miben", "look in", Takes::Column), p("feltétel", "condition", Takes::Any)],
+        repeat: 0,
+        gives: NUMBER,
+        rows: None,
+        example: ("count_if({00000000000000000000000000000003}[],\"Anna\")", "3"),
+        run: |cx, a| {
+            let v = by(cx, &a[1])?;
+            cx.once(&a[0], Some(&v), || {
+                Ok(Val::Number(Number::whole(holding(cx, cx.list(&a[0])?, &v)?.len() as i64)))
+            })
+        },
+    },
+    Function {
+        id: "average_if",
+        name: Say("ÁTLAGHA", "AVERAGEIF"),
+        category: Category::Lookup,
+        text: Say(
+            "Azoknak a számoknak az átlaga, amelyeknek a sorában teljesül a feltétel.",
+            "The mean of the numbers of the rows a condition holds in.",
+        ),
+        params: &[
+            p("miben", "look in", Takes::Column),
+            p("feltétel", "condition", Takes::Any),
+            maybe("minek az átlaga", "mean of", Takes::Column),
+        ],
+        repeat: 0,
+        gives: NUMBER,
+        rows: None,
+        example: (
+            "average_if({00000000000000000000000000000003}[],\"Anna\",{00000000000000000000000000000004}[])",
+            "400",
+        ),
+        run: |cx, a| {
+            let v = by(cx, &a[1])?;
+            cx.once(&a[0], Some(&v), || mean(&chosen(cx, a, &v)?).map(Val::Number))
+        },
     },
 ];
 

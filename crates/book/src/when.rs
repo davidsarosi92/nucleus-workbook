@@ -247,7 +247,8 @@ impl Workbook {
         }
         let known = self.known_columns(sheet);
         let now = now();
-        let build = Build { known: &known, language: self.language, now: &now, table: "t" };
+        let build =
+            Build { known: &known, language: self.language, now: &now, table: "t", far: &self.held.numbers };
         let of =
             |c: &Condition| build.sql(&c.formula, Where::Row).unwrap_or_else(|f| Sql::none(f.code)).value;
         let what: String = all.iter().map(|c| format!(", ({})::text", of(c))).collect();

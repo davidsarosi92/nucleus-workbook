@@ -4,7 +4,7 @@
 //! Formulas in both languages, computed by nucleus.
 
 use workbook_book::engine::Engine;
-use workbook_book::formula::functions::FUNCTIONS;
+use workbook_book::formula::functions::{Category, FUNCTIONS};
 use workbook_book::formula::{
     Build, Dialect, Known, Place, Type, accept, describe, from_code, needing, read, reason, show, write,
 };
@@ -29,6 +29,8 @@ impl Sheet {
             .map(|(i, (name, kind))| Known {
                 id: Id::new(),
                 name: (*name).into(),
+                sheet: String::new(),
+                near: true,
                 kind: *kind,
                 field: format!("f{i}"),
                 formula: None,
@@ -51,6 +53,8 @@ impl Sheet {
         self.known.push(Known {
             id: Id::new(),
             name: name.into(),
+            sheet: String::new(),
+            near: true,
             kind: f.gives.kind(),
             field: "none".into(),
             formula: Some(f.stored),
@@ -64,8 +68,15 @@ impl Sheet {
     /// The values, or why there is none.
     fn all(&mut self, text: &str, l: Language, place: Place) -> Vec<String> {
         let f = accept(text, l, place, None, &self.known).unwrap_or_else(|f| panic!("{text}: {f:?}"));
-        let sql =
-            Build { known: &self.known, language: l, now: NOW, table: "t" }.sql(&f.stored, place).unwrap();
+        let sql = Build {
+            known: &self.known,
+            language: l,
+            now: NOW,
+            table: "t",
+            far: &std::collections::HashMap::new(),
+        }
+        .sql(&f.stored, place)
+        .unwrap();
         assert_eq!(sql.gives, f.gives);
         let order = if place == Place::Row { " ORDER BY n" } else { "" };
         let sql = format!("SELECT ({})::text, {} FROM t{order}", sql.value, sql.why);
@@ -97,7 +108,8 @@ impl Sheet {
 #[test]
 fn each_function_passes_in_both_languages() {
     let mut s = Sheet::new(&[("a", Kind::Number)], &["1"]);
-    for f in FUNCTIONS {
+    // Those that look things up need other sheets: `far.rs`.
+    for f in FUNCTIONS.iter().filter(|f| f.category != Category::Lookup) {
         let n = read(f.example.0, Dialect::Stored, &[]).unwrap();
         for (l, other) in [(Hu, En), (En, Hu)] {
             let text = write(&n, Dialect::Of(l), &[]);
@@ -251,7 +263,9 @@ fn a_row_that_cannot_be_computed_stops_no_other() {
     // The engine sorts and filters by what is computed.
     let f = accept("=Total", En, Place::Row, None, &s.known).unwrap();
     let sql =
-        Build { known: &s.known, language: En, now: NOW, table: "t" }.sql(&f.stored, Place::Row).unwrap();
+        Build { known: &s.known, language: En, now: NOW, table: "t", far: &std::collections::HashMap::new() }
+            .sql(&f.stored, Place::Row)
+            .unwrap();
     let sql = format!("SELECT n::text FROM t WHERE {0} > 1 ORDER BY {0} DESC", sql.value);
     assert_eq!(s.e.rows(&sql, &[]).unwrap(), [[Some("4".to_string())], [Some("0".into())]]);
 }
@@ -321,7 +335,8 @@ fn a_circle_is_refused_and_shown() {
     // Two devices have each made a half of one.
     let (a, c) = (id("b"), id("c"));
     s.known[1].formula = Some(format!("{{{}}}", c.plain()));
-    let sql = Build { known: &s.known, language: En, now: NOW, table: "t" };
+    let sql =
+        Build { known: &s.known, language: En, now: NOW, table: "t", far: &std::collections::HashMap::new() };
     assert_eq!(sql.sql(&format!("{{{}}}", a.plain()), Place::Row).unwrap_err().code, "circle");
     // A renamed column keeps its formulas; one that is gone is said.
     s.known[0].name = "Új név".into();
@@ -329,7 +344,8 @@ fn a_circle_is_refused_and_shown() {
     let stored = format!("{{{}}}*2", s.known[0].id.plain());
     assert_eq!(show(&stored, Hu, &s.known).unwrap(), "=Új név * 2");
     s.known[0].deleted = true;
-    let sql = Build { known: &s.known, language: En, now: NOW, table: "t" };
+    let sql =
+        Build { known: &s.known, language: En, now: NOW, table: "t", far: &std::collections::HashMap::new() };
     assert_eq!(sql.sql(&stored, Place::Row).unwrap_err().code, "no_column");
 }
 
@@ -406,8 +422,11 @@ fn any_formula_goes_from_language_to_language() {
             "if" | "ifs" | "if_error" => 9,
             _ => 0,
         };
-        let fit: Vec<_> =
-            FUNCTIONS.iter().filter(|f| gives(f.id) == ty || gives(f.id) == 9 && ty != 2).collect();
+        let fit: Vec<_> = FUNCTIONS
+            .iter()
+            .filter(|f| f.category != Category::Lookup)
+            .filter(|f| gives(f.id) == ty || gives(f.id) == 9 && ty != 2)
+            .collect();
         let f = fit[next(fit.len())];
         let more = (0..9).filter(|n| f.takes(*n)).take(3).collect::<Vec<_>>();
         let n = more[next(more.len())];
@@ -420,7 +439,7 @@ fn any_formula_goes_from_language_to_language() {
                     Takes::Text => 1,
                     Takes::Truth => 3,
                     Takes::Any if gives(f.id) == 9 => ty,
-                    Takes::Any => next(4),
+                    Takes::Any | Takes::Column => next(4),
                 };
                 any(next, t, deep - 1)
             })
@@ -498,7 +517,7 @@ fn offered(h: &serde_json::Value) -> Vec<&str> {
 #[test]
 fn names_are_offered_while_they_are_typed() {
     let h = helped("=atl|", Hu);
-    assert_eq!(offered(&h), ["Átlagos ár", "ÁTLAG()"]);
+    assert_eq!(offered(&h), ["Átlagos ár", "ÁTLAG()", "ÁTLAGHA()"]);
     assert_eq!((h["choose"].as_bool(), h["offers"][1]["back"].as_u64()), (Some(true), Some(1)));
     assert_eq!(h["word"], serde_json::json!({"at": 1, "length": 3}));
     // The English name finds it too.

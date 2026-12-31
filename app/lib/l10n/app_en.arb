@@ -927,7 +927,7 @@
   "typeMoment": "a date and time",
   "typeTruth": "yes or no",
   "errColumnGone": "A column the formula needs is gone.",
-  "errNeedsSum": "Below the column there are many rows: put it into a function such as SUM(…).",
+  "errNeedsSum": "There are many rows here: put it into a function such as SUM(…).",
   "errRowsTwice": "A sum cannot stand within another sum.",
   "errOneColumn": "The function takes a single column here.",
   "errFormulaLong": "The formula is too long.",
@@ -947,7 +947,7 @@
       }
     }
   },
-  "errElsewhere": "Other rows and sheets cannot be used yet.",
+  "errElsewhere": "There is no sheet of this name. A column of another sheet is written as Orders[Total].",
   "errNoSuchFunction": "There is no function “{name}”.",
   "@errNoSuchFunction": {
     "placeholders": {
@@ -1478,5 +1478,42 @@
     }
   },
   "errPageSize": "Labels of that size do not fit on the paper.",
-  "errPageLong": "This is too much for a page."
+  "errPageLong": "This is too much for a page.",
+  "catLookup": "Other sheets and rows",
+  "errNotThere": "“{value}” is not in the column “{name}” of {sheet}.",
+  "@errNotThere": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      },
+      "sheet": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "errNeedsWhole": "A whole column is needed here, such as {example}.",
+  "@errNeedsWhole": {
+    "placeholders": {
+      "example": {
+        "type": "String"
+      }
+    }
+  },
+  "errOtherSheet": "These have to be columns of the same sheet.",
+  "ruleFrom": "Only what is in this column",
+  "ruleFromNone": "Anything",
+  "ruleFromHint": "Where a value gets another name there, it gets it here too.",
+  "bringOver": "Bring over another column…",
+  "bringOverOf": "What to bring over from {sheet}?",
+  "@bringOverOf": {
+    "placeholders": {
+      "sheet": {
+        "type": "String"
+      }
+    }
+  },
+  "choicesShow": "What can be chosen"
 }

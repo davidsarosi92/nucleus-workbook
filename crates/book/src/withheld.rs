@@ -10,16 +10,17 @@ use crate::formula::{self, needing};
 use crate::{Column, Fault, Id, Workbook, own};
 
 impl Workbook {
-    /// The columns of a sheet that no assistant gets: those marked, those
+    /// The columns of every sheet that no assistant gets: those marked, those
     /// computed from them, and those with a cell of its own formula from them.
-    pub fn withheld(&mut self, sheet: Id) -> Result<HashSet<Id>, Fault> {
-        let columns: Vec<Column> = self.columns(sheet).cloned().collect();
-        let is = |c: &&Column| self.above(sheet, c.id).get("not_for_ai") == Some("true");
+    pub fn withheld(&mut self) -> Result<HashSet<Id>, Fault> {
+        let sheets: Vec<Id> = self.sheets().map(|s| s.id).collect();
+        let columns: Vec<Column> = sheets.iter().flat_map(|s| self.columns(*s)).cloned().collect();
+        let is = |c: &&Column| self.above(c.sheet, c.id).get("not_for_ai") == Some("true");
         let mut out: HashSet<Id> = columns.iter().filter(is).map(|c| c.id).collect();
         if out.is_empty() {
             return Ok(out);
         }
-        let known = self.known_columns(sheet);
+        let known = self.known_columns(sheets[0]);
         // Of the cells with a formula of their own: the column, what it reads.
         let mut read: Vec<(Id, Vec<Id>)> = vec![];
         for c in columns.iter().filter(|c| c.marks.is_some()) {

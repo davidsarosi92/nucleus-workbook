@@ -1336,7 +1336,7 @@ class WordsEn extends Words {
 
   @override
   String get errNeedsSum =>
-      'Below the column there are many rows: put it into a function such as SUM(…).';
+      'There are many rows here: put it into a function such as SUM(…).';
 
   @override
   String get errRowsTwice => 'A sum cannot stand within another sum.';
@@ -1377,7 +1377,8 @@ class WordsEn extends Words {
   }
 
   @override
-  String get errElsewhere => 'Other rows and sheets cannot be used yet.';
+  String get errElsewhere =>
+      'There is no sheet of this name. A column of another sheet is written as Orders[Total].';
 
   @override
   String errNoSuchFunction(String name) {
@@ -2167,4 +2168,41 @@ class WordsEn extends Words {
 
   @override
   String get errPageLong => 'This is too much for a page.';
+
+  @override
+  String get catLookup => 'Other sheets and rows';
+
+  @override
+  String errNotThere(String value, String sheet, String name) {
+    return '“$value” is not in the column “$name” of $sheet.';
+  }
+
+  @override
+  String errNeedsWhole(String example) {
+    return 'A whole column is needed here, such as $example.';
+  }
+
+  @override
+  String get errOtherSheet => 'These have to be columns of the same sheet.';
+
+  @override
+  String get ruleFrom => 'Only what is in this column';
+
+  @override
+  String get ruleFromNone => 'Anything';
+
+  @override
+  String get ruleFromHint =>
+      'Where a value gets another name there, it gets it here too.';
+
+  @override
+  String get bringOver => 'Bring over another column…';
+
+  @override
+  String bringOverOf(String sheet) {
+    return 'What to bring over from $sheet?';
+  }
+
+  @override
+  String get choicesShow => 'What can be chosen';
 }

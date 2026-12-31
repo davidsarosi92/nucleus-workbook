@@ -494,6 +494,7 @@ impl Workbook {
             min: limit(&c.rules.min),
             max: limit(&c.rules.max),
             choices,
+            from: None,
         };
         // The old values stay in their own field, for taking it back.
         let field = format!("c_{}", Id::new().plain());

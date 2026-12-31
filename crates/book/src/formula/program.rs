@@ -33,6 +33,9 @@ pub struct Program {
     /// Those of them after whose value comes the cell's mark, if it has one (`own`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub own: Vec<Id>,
+    /// Columns it reads whole, by the number of what is held of each.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub far: Vec<(Id, i64)>,
     /// After each value comes the reason why there is none.
     pub reasons: bool,
     /// The formulas of the columns it needs, each after those it needs itself.
@@ -93,7 +96,27 @@ pub fn has_rows(n: &Node) -> bool {
     }
 }
 
-/// The columns a formula names.
+/// The columns a formula reads whole.
+pub fn whole(n: &Node) -> Vec<Id> {
+    let mut out = vec![];
+    n.each(&mut |n| {
+        if let What::All(id) = n.what
+            && !out.contains(&id)
+        {
+            out.push(id);
+        }
+    });
+    out
+}
+
+/// The columns a formula reads, in its row or whole.
+pub fn reads(n: &Node) -> Vec<Id> {
+    let mut out = names(n);
+    out.extend(whole(n).into_iter().filter(|c| !names(n).contains(c)));
+    out
+}
+
+/// The columns whose value in the row a formula names.
 pub fn names(n: &Node) -> Vec<Id> {
     let mut out = vec![];
     n.each(&mut |n| {
@@ -116,7 +139,7 @@ fn formulas(known: &[Known]) -> HashMap<Id, Result<Node, Fault>> {
 pub fn circle(column: Id, n: &Node, known: &[Known]) -> Option<Vec<Id>> {
     let of = formulas(known);
     let mut from: HashMap<Id, Id> = HashMap::new();
-    let mut left: Vec<(Id, Id)> = names(n).into_iter().map(|c| (c, column)).collect();
+    let mut left: Vec<(Id, Id)> = reads(n).into_iter().map(|c| (c, column)).collect();
     while let Some((c, by)) = left.pop() {
         if c == column {
             let mut way = vec![column, by];
@@ -131,7 +154,7 @@ pub fn circle(column: Id, n: &Node, known: &[Known]) -> Option<Vec<Id>> {
         }
         from.insert(c, by);
         if let Some(Ok(n)) = of.get(&c) {
-            left.extend(names(n).into_iter().map(|d| (d, c)));
+            left.extend(reads(n).into_iter().map(|d| (d, c)));
         }
     }
     None
@@ -145,7 +168,7 @@ pub fn needing(column: Id, known: &[Known]) -> Vec<Id> {
     while at < out.len() {
         let is = out[at];
         for k in known {
-            let needs = matches!(of.get(&k.id), Some(Ok(n)) if names(n).contains(&is));
+            let needs = matches!(of.get(&k.id), Some(Ok(n)) if reads(n).contains(&is));
             if needs && !out.contains(&k.id) {
                 out.push(k.id);
             }
@@ -160,6 +183,8 @@ pub fn needing(column: Id, known: &[Known]) -> Vec<Id> {
 pub struct Build<'a> {
     /// The columns of the sheet.
     pub known: &'a [Known],
+    /// What is held of columns that are read whole, by a number.
+    pub far: &'a HashMap<Id, i64>,
     /// Whose words numbers and dates have within texts.
     pub language: Language,
     /// `2026-12-30 14:05:00`.
@@ -244,7 +269,7 @@ impl Build<'_> {
             }
         }
         let (ids, fields): (Vec<_>, Vec<_>) = columns.into_iter().unzip();
-        Ok(self.call((ids, own), before, false, n, gives, &fields))
+        self.call((ids, own), before, false, n, gives, &fields)
     }
 
     fn call(
@@ -255,13 +280,23 @@ impl Build<'_> {
         n: &Node,
         gives: Type,
         fields: &[String],
-    ) -> Sql {
+    ) -> Result<Sql, Fault> {
+        let mut far: Vec<Id> = whole(n);
+        far.extend(before.iter().flat_map(|b| super::whole_in(&b.1)));
+        far.sort();
+        far.dedup();
+        let of = |c: Id| {
+            let gone = || Fault::new("no_column", "a column that is gone".into());
+            self.far.get(&c).map(|n| (c, *n)).ok_or_else(gone)
+        };
+        let far = far.into_iter().map(of).collect::<Result<Vec<_>, _>>()?;
         let is = write(n, Dialect::Stored, self.known);
-        let p = Program { language: self.language, now: self.now.into(), columns, own, reasons, before, is };
+        let p =
+            Program { language: self.language, now: self.now.into(), columns, own, far, reasons, before, is };
         let p = serde_json::to_string(&p).unwrap_or_default().replace('\'', "''");
         let with: String = fields.iter().map(|f| format!(", {f}")).collect();
         let gives_by = function(gives);
-        Sql { value: format!("{gives_by}('{p}'{with})"), why: format!("wb_why('{p}'{with})"), gives }
+        Ok(Sql { value: format!("{gives_by}('{p}'{with})"), why: format!("wb_why('{p}'{with})"), gives })
     }
 
     fn summary(&self, n: &Node, gives: Type) -> Result<Sql, Fault> {
@@ -269,7 +304,7 @@ impl Build<'_> {
         let n = self.taken(n, &mut taken)?;
         let ids = (0..taken.len()).map(slot).collect();
         let fields: Vec<String> = taken.into_iter().flat_map(|t: [String; 2]| t).collect();
-        Ok(self.call((ids, vec![]), vec![], true, &n, gives, &fields))
+        self.call((ids, vec![]), vec![], true, &n, gives, &fields)
     }
 
     /// The formula with a name in the place of each sum over the rows.

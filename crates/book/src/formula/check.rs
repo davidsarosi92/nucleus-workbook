@@ -69,6 +69,10 @@ impl Check<'_> {
                 let k = k.ok_or_else(|| self.fault(n, "no_column", "a column that is gone".into()))?;
                 Type::of(k.kind)
             }
+            What::All(_) => {
+                let words = "all rows of a column need a `SUM` or the like";
+                return Err(self.fault(n, "needs_sum", words.into()));
+            }
             What::Within(n) => self.of(n)?,
             What::Negative(n) | What::PerCent(n) => match self.of(n)? {
                 Type::Number | Type::Nothing => Type::Number,
@@ -114,20 +118,52 @@ impl Check<'_> {
 
     fn call(&self, n: &Node, f: &Function, all: &[Node]) -> Result<Type, Fault> {
         let mut types = vec![];
+        let mut sheet: Option<&String> = None;
         for (i, a) in all.iter().enumerate() {
-            let t = self.of(a)?;
             let takes = f.param(i).map_or(Takes::Any, |p| p.takes);
+            let t = match &a.what {
+                What::All(id) if f.rows.is_some() || takes == Takes::Column => {
+                    let k = self.known.iter().find(|k| k.id == *id && !k.deleted);
+                    let k = k.ok_or_else(|| self.fault(a, "no_column", "a column that is gone".into()))?;
+                    if *sheet.get_or_insert(&k.sheet) != &k.sheet && f.rows.is_none() {
+                        return Err(self.fault(a, "other_sheet", "they are to be of one sheet".into()));
+                    }
+                    Type::of(k.kind)
+                }
+                _ if takes == Takes::Column => {
+                    let words = "a whole column is needed: `Orders[Total]`";
+                    return Err(self.fault(a, "needs_whole", words.into()));
+                }
+                _ => self.of(a)?,
+            };
             let (fits, needs) = match takes {
                 Takes::Number | Takes::Numbers => (t == Type::Number, "number"),
                 Takes::Ordered => (matches!(t, Type::Number | Type::Date | Type::Moment), "number"),
                 Takes::Day => (matches!(t, Type::Date | Type::Moment), "date"),
                 Takes::Truth => (t == Type::Truth, "truth"),
-                Takes::Text | Takes::Any => (true, ""),
+                Takes::Text | Takes::Any | Takes::Column => (true, ""),
             };
             if !fits && t != Type::Nothing {
                 return Err(self.wrong(a, t, needs));
             }
             types.push(t);
+        }
+        match f.id {
+            "xlookup" => {
+                let time = |t| matches!(t, Type::Date | Type::Moment);
+                let (a, b) = (types[0], types[1]);
+                if a != b && a != Type::Nothing && !(time(a) && time(b)) {
+                    return Err(self.mixed(&all[0], a, b));
+                }
+            }
+            "sum_if" | "average_if" => {
+                let last = all.len().min(3) - 1;
+                let at = if last == 2 { 2 } else { 0 };
+                if types[at] != Type::Number {
+                    return Err(self.wrong(&all[at], types[at], "number"));
+                }
+            }
+            _ => {}
         }
         match f.gives {
             Gives::One(t) => Ok(t),

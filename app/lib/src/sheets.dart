@@ -480,6 +480,7 @@ class SheetViewState extends State<SheetView> implements GridSource {
           'truth' => [showValue(book, 'truth', 'true'), showValue(book, 'truth', 'false')],
           _ => const [],
         },
+        search: from(c) == null ? null : (typed) => choicesFrom(book, c['id'] as String, typed),
         down: switch (_sort.where((s) => s['column'] == c['id']).firstOrNull) {
           null => null,
           final s => s['down'] == true,
@@ -489,6 +490,27 @@ class SheetViewState extends State<SheetView> implements GridSource {
       ),
     for (var i = 0; i < math.max(4, 12 - columns.length); i++) const GridColumn(null, ''),
   ];
+
+  /// A new column with what another one there holds, by a formula.
+  Future<void> _bringOver(Json c) async {
+    final all = (book.ask('column.beside', {'column': c['id']}) as List).cast<Json>();
+    final sheet = book.sheets.firstWhere((s) => (s['columns'] as List).any((o) => (o as Json)['id'] == from(c)));
+    final other = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text(Words.of(context).bringOverOf(sheet['name'] as String)),
+        children: [
+          for (final o in all)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, o['id'] as String),
+              child: Text(o['name'] as String),
+            ),
+        ],
+      ),
+    );
+    if (other == null || !mounted) return;
+    await _do('column.bring_over', {'column': c['id'], 'other': other, 'language': book.language}, rows);
+  }
 
   /// Something in the workbook is not as it was.
   void _changed() {
@@ -1095,6 +1117,7 @@ class SheetViewState extends State<SheetView> implements GridSource {
         if (c['formula'] == null) ...[
           (words.kind, () => _kind(c)),
           (words.rules, () => askRules(context, book, c)),
+          if (from(c) != null) (words.bringOver, () => _bringOver(c)),
         ] else
           (
             words.keepValues,

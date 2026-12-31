@@ -727,6 +727,77 @@ void main() {
 
   String written(WidgetTester t) => t.widget<TextField>(cell).controller!.text;
 
+  testWidgets('a column has its values from another sheet, and brings others over', (t) async {
+    var s = await goods(t);
+    final book = s.book;
+    book.change({'what': 'rename_sheet', 'sheet': s.now['id'], 'name': 'Goods'});
+    final orders = book.change({'what': 'add_sheet', 'name': 'Orders'}).first;
+    final ids = [
+      for (final (name, kind) in const [('Customer', 'text'), ('Item', 'text'), ('Pieces', 'number')])
+        book.change({'what': 'add_column', 'sheet': orders, 'name': name, 'kind': kind}).first,
+    ];
+    book.change({
+      'what': 'add_rows',
+      'sheet': orders,
+      'rows': [
+        for (final (who, what, n) in const [
+          ('Anna', 'Bolt M8', '40'),
+          ('Béla', 'Hinge', '2'),
+          ('Anna', 'Nut M8', '60'),
+        ])
+          {ids[0]: who, ids[1]: what, ids[2]: n},
+        {ids[0]: 'Cili', ids[2]: '5'},
+      ],
+    });
+    await settle(t);
+    await tap(t, 'Orders');
+    await until(t, () {
+      s = t.state(find.byType(SheetView).first);
+      return s.columns.length == 3 && s.rows == 4;
+    }, 'the orders');
+    await head(t, s, 1);
+    await tap(t, 'Rules…');
+    await see(t, 'Rules for “Item”');
+    await tap(t, 'Anything');
+    await tap(t, 'Goods: Product');
+    await picture(t, 'relation-rule');
+    await tap(t, 'OK');
+    await until(t, () => (s.columns[1]['rules'] as Map)['from'] != null, 'the rule');
+    // Chosen from what is there; what is not there is refused.
+    s.grid.go(3, 1);
+    await press(t, LogicalKeyboardKey.f2);
+    await see(t, 'Washer');
+    await write(t, 'was');
+    expect(find.text('Hinge'), findsNothing);
+    await picture(t, 'relation-choice');
+    await write(t, 'Hammer');
+    await press(t, LogicalKeyboardKey.enter);
+    await see(t, '“Hammer” is not in the column “Product” of Goods.');
+    await write(t, 'washer');
+    await press(t, LogicalKeyboardKey.enter);
+    expect(s.grid.editing, isFalse);
+    // Its price comes with it, by a formula that is seen.
+    await head(t, s, 1);
+    await tap(t, 'Bring over another column…');
+    await see(t, 'What to bring over from Goods?');
+    await tap(t, 'Price');
+    await until(t, () => s.columns.length == 4, 'the price');
+    expect(s.columns[2]['formula'], '=XLOOKUP(Item, Goods[Product], Goods[Price])');
+    s.grid.go(0, 4);
+    await t.sendKeyEvent(LogicalKeyboardKey.equal, character: '=');
+    await settle(t);
+    await write(t, '=SUMIF(Orders[Customer], Customer, pie');
+    await see(t, 'Orders[Pieces]');
+    await picture(t, 'relation-formula');
+    await write(t, '=SUMIF(Orders[Customer], Customer, Orders[Pieces])');
+    await press(t, LogicalKeyboardKey.enter);
+    expect(s.grid.editing, isFalse);
+    book.change({'what': 'rename_column', 'column': s.columns[4]['id'], 'name': 'All of theirs'});
+    await settle(t);
+    await picture(t, 'relation');
+    expect(t.takeException(), isNull);
+  });
+
   for (final (name, brightness) in const [('writing', Brightness.light), ('writing-dark', Brightness.dark)]) {
     testWidgets('a formula is written without the mouse: $name', (t) async {
       final s = await goods(t, brightness: brightness);

@@ -1948,7 +1948,7 @@ abstract class Words {
   /// No description provided for @errNeedsSum.
   ///
   /// In en, this message translates to:
-  /// **'Below the column there are many rows: put it into a function such as SUM(…).'**
+  /// **'There are many rows here: put it into a function such as SUM(…).'**
   String get errNeedsSum;
 
   /// No description provided for @errRowsTwice.
@@ -2026,7 +2026,7 @@ abstract class Words {
   /// No description provided for @errElsewhere.
   ///
   /// In en, this message translates to:
-  /// **'Other rows and sheets cannot be used yet.'**
+  /// **'There is no sheet of this name. A column of another sheet is written as Orders[Total].'**
   String get errElsewhere;
 
   /// No description provided for @errNoSuchFunction.
@@ -3378,6 +3378,66 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'This is too much for a page.'**
   String get errPageLong;
+
+  /// No description provided for @catLookup.
+  ///
+  /// In en, this message translates to:
+  /// **'Other sheets and rows'**
+  String get catLookup;
+
+  /// No description provided for @errNotThere.
+  ///
+  /// In en, this message translates to:
+  /// **'“{value}” is not in the column “{name}” of {sheet}.'**
+  String errNotThere(String value, String sheet, String name);
+
+  /// No description provided for @errNeedsWhole.
+  ///
+  /// In en, this message translates to:
+  /// **'A whole column is needed here, such as {example}.'**
+  String errNeedsWhole(String example);
+
+  /// No description provided for @errOtherSheet.
+  ///
+  /// In en, this message translates to:
+  /// **'These have to be columns of the same sheet.'**
+  String get errOtherSheet;
+
+  /// No description provided for @ruleFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'Only what is in this column'**
+  String get ruleFrom;
+
+  /// No description provided for @ruleFromNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Anything'**
+  String get ruleFromNone;
+
+  /// No description provided for @ruleFromHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Where a value gets another name there, it gets it here too.'**
+  String get ruleFromHint;
+
+  /// No description provided for @bringOver.
+  ///
+  /// In en, this message translates to:
+  /// **'Bring over another column…'**
+  String get bringOver;
+
+  /// No description provided for @bringOverOf.
+  ///
+  /// In en, this message translates to:
+  /// **'What to bring over from {sheet}?'**
+  String bringOverOf(String sheet);
+
+  /// No description provided for @choicesShow.
+  ///
+  /// In en, this message translates to:
+  /// **'What can be chosen'**
+  String get choicesShow;
 }
 
 class _WordsDelegate extends LocalizationsDelegate<Words> {

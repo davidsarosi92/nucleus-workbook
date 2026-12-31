@@ -174,6 +174,9 @@ pub struct Rules {
     /// What can be chosen, in order.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub choices: Vec<String>,
+    /// The column of another sheet that has every value of this one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub from: Option<crate::Id>,
 }
 
 impl Rules {
@@ -188,6 +191,9 @@ impl Rules {
         }
         if kind != Kind::Choice && !self.choices.is_empty() {
             return Err(Fault::new("rule_does_not_fit", "only a choice has a list".into()));
+        }
+        if kind == Kind::Choice && self.from.is_some() {
+            return Err(Fault::new("rule_does_not_fit", "a choice has a list of its own".into()));
         }
         for v in [&mut self.min, &mut self.max].into_iter().flatten() {
             *v = kind.check(v)?;

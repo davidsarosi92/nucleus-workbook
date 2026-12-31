@@ -8,6 +8,7 @@
 //! have theirs. What a formula needs goes there as one text, a [`Program`].
 
 mod check;
+pub(crate) mod far;
 pub mod functions;
 mod help;
 pub(crate) mod inside;
@@ -23,6 +24,7 @@ pub use check::Place;
 pub use help::help;
 pub use program::{Build, Sql, needing};
 pub use syntax::{Dialect, Node, read, write};
+pub(crate) use value::Val;
 pub use value::{Type, Why};
 pub use words::{from_code, reason};
 
@@ -51,6 +53,10 @@ pub struct Known {
     pub id: Id,
     /// As shown.
     pub name: String,
+    /// The name of its sheet.
+    pub sheet: String,
+    /// It is of the formula's own sheet: it has a value in the row.
+    pub near: bool,
     /// What it holds.
     pub kind: Kind,
     /// The table's column its values are in.
@@ -130,15 +136,15 @@ pub fn name_of(column: Id, l: Language, known: &[Known]) -> String {
     write(&Node::new(syntax::What::Column(column)), Dialect::Of(l), known)
 }
 
-/// The columns a stored formula names.
+/// The columns a stored formula reads, in its row or whole.
 pub fn columns_in(stored: &str) -> Vec<Id> {
-    read(stored, Dialect::Stored, &[]).map(|n| program::names(&n)).unwrap_or_default()
+    read(stored, Dialect::Stored, &[]).map(|n| program::reads(&n)).unwrap_or_default()
 }
 
 /// Whether a stored formula gives the same in every row and at any time.
 pub fn is_constant(stored: &str) -> bool {
     let Ok(n) = read(stored, Dialect::Stored, &[]) else { return false };
-    let mut is = program::names(&n).is_empty();
+    let mut is = program::reads(&n).is_empty();
     n.each(&mut |n| {
         if let syntax::What::Call(f, _) = &n.what {
             is &= !matches!(f.id, "today" | "now");
@@ -147,9 +153,14 @@ pub fn is_constant(stored: &str) -> bool {
     is
 }
 
-/// The columns a stored formula names.
+/// The columns whose value in the row a stored formula needs.
 pub(crate) fn needs(stored: &str) -> Vec<Id> {
     read(stored, Dialect::Stored, &[]).map(|n| program::names(&n)).unwrap_or_default()
+}
+
+/// The columns a stored formula reads whole.
+pub(crate) fn whole_in(stored: &str) -> Vec<Id> {
+    read(stored, Dialect::Stored, &[]).map(|n| program::whole(&n)).unwrap_or_default()
 }
 
 /// Whether the hour matters to a stored formula, not only the day.
@@ -174,7 +185,8 @@ fn damaged(f: Fault) -> Fault {
 /// The register, for the library, the completion and the help.
 pub fn describe(l: Language) -> Value {
     let all = functions::FUNCTIONS.iter().map(|f| {
-        let example = read(f.example.0, Dialect::Stored, &[]).map(|n| write(&n, Dialect::Of(l), &[]));
+        let known = functions::example_columns(l);
+        let example = read(f.example.0, Dialect::Stored, &known).map(|n| write(&n, Dialect::Of(l), &known));
         let params = f.params.iter().map(
             |p| json!({"name": p.name.of(l), "takes": words::takes(p.takes).of(l), "optional": p.optional}),
         );

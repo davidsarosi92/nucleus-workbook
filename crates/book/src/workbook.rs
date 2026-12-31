@@ -15,6 +15,7 @@ use crate::again::Source;
 use crate::computed::{computed, settle};
 use crate::engine::{Engine, Key, Row, encrypt};
 use crate::fault::Fault;
+use crate::held::{self, Around, Held};
 use crate::kind::{Kind, Rules};
 use crate::leave::{self, Outs};
 use crate::look::Look;
@@ -323,6 +324,7 @@ pub struct Workbook {
     sources: HashMap<Id, Source>,
     shapes: HashMap<Id, Shape>,
     pages: Vec<Page>,
+    pub(crate) held: Held,
     /// The looks of the workbook, the sheets and the columns.
     styles: HashMap<Target, Style>,
     views: HashMap<u64, Window>,
@@ -389,7 +391,7 @@ impl Workbook {
         let pages = page::pages(&mut engine)?;
         let outs = leave::read(&mut engine, &columns)?;
         let (named, conditions) = (when::named(&mut engine)?, when::conditions(&mut engine)?);
-        Ok(Self {
+        let mut b = Self {
             engine,
             sheets,
             columns,
@@ -400,6 +402,7 @@ impl Workbook {
             sources,
             shapes,
             pages,
+            held: Held::default(),
             styles,
             views: HashMap::new(),
             next_view: 1,
@@ -408,7 +411,9 @@ impl Workbook {
             outs,
             named,
             conditions,
-        })
+        };
+        b.hold_all()?;
+        Ok(b)
     }
 
     /// Its database.
@@ -418,6 +423,28 @@ impl Workbook {
 
     pub(crate) fn engine_mut(&mut self) -> &mut Engine {
         &mut self.engine
+    }
+
+    /// What single parts of it need at once.
+    pub(crate) fn around(&mut self) -> (&mut Engine, Around<'_>, &mut Held) {
+        let around = Around {
+            columns: &self.columns,
+            sheets: &self.sheets,
+            conditions: &self.conditions,
+            outs: &self.outs,
+            language: self.language,
+        };
+        (&mut self.engine, around, &mut self.held)
+    }
+
+    /// The columns of every sheet, those deleted too.
+    pub(crate) fn columns_all(&self) -> &[Column] {
+        &self.columns
+    }
+
+    /// Every sheet, those deleted too.
+    pub(crate) fn sheets_all(&self) -> &[Sheet] {
+        &self.sheets
     }
 
     pub(crate) fn every_page(&self) -> &[Page] {
@@ -461,10 +488,6 @@ impl Workbook {
 
     pub(crate) fn every_marked(&self) -> impl Iterator<Item = &Column> {
         self.columns.iter().filter(|c| c.marks.is_some())
-    }
-
-    pub(crate) fn all_columns(&self) -> Vec<Column> {
-        self.columns.clone()
     }
 
     /// What was done beside the user's changes is taken back with the last of
@@ -521,6 +544,7 @@ impl Workbook {
 
     /// Does steps as one change, which can be taken back.
     pub(crate) fn done(&mut self, what: &'static str, steps: Vec<Step>) -> Result<(), Fault> {
+        let steps = self.related(steps)?;
         self.check_locks(&steps)?;
         let steps = self.unmarked(steps);
         let back = self.go(steps)?;
@@ -604,7 +628,10 @@ impl Workbook {
             })
             .collect();
         let mut touched = own::touched(&steps, &self.columns);
-        let (columns, language) = (&self.columns, self.language);
+        let dirty = held::changed(&steps, &self.columns);
+        let mut held = self.held.clone();
+        let (columns, sheets, language) = (&self.columns, &self.sheets, self.language);
+        let conditions = &self.conditions;
         let mut outs = self.outs.clone();
         let back = self.engine.together(|e| {
             let mut back = vec![];
@@ -612,7 +639,19 @@ impl Workbook {
                 back.extend(s.go(e)?);
             }
             // Formulas of single cells are computed in the same change.
-            let now;
+            let (now, sheets_now, conditions_now);
+            let sheets = if described {
+                sheets_now = step::sheets(e)?;
+                &sheets_now
+            } else {
+                sheets
+            };
+            let conditions = if dressed {
+                conditions_now = when::conditions(e)?;
+                &conditions_now
+            } else {
+                conditions
+            };
             let columns = if described {
                 let mut c = step::columns(e)?;
                 settle(&mut c);
@@ -628,7 +667,8 @@ impl Workbook {
             if left {
                 touched.extend(columns.iter().map(|c| (c.sheet, None)));
             }
-            back.extend(own::compute(e, columns, &outs, &touched, language)?);
+            let around = Around { columns, sheets, conditions, outs: &outs, language };
+            back.extend(held.follow(e, around, touched, dirty, described || left)?);
             back.retain(|b| match b {
                 Step::Cells { cells, .. } => !cells.is_empty(),
                 Step::Insert { rows, .. } => !rows.is_empty(),
@@ -653,6 +693,7 @@ impl Workbook {
             self.pages = page::pages(&mut self.engine)?;
         }
         self.outs = outs;
+        self.held = held;
         if dressed {
             self.named = when::named(&mut self.engine)?;
             self.conditions = when::conditions(&mut self.engine)?;
@@ -670,7 +711,7 @@ impl Workbook {
         self.sheets().find(|s| s.id == id).ok_or_else(|| Fault::new("no_sheet", format!("no sheet {id}")))
     }
 
-    fn column(&self, id: Id) -> Result<&Column, Fault> {
+    pub(crate) fn column(&self, id: Id) -> Result<&Column, Fault> {
         let c = self.columns.iter().find(|c| c.id == id && !c.deleted);
         let c = c.ok_or_else(|| Fault::new("no_column", format!("no column {id}")))?;
         self.sheet(c.sheet)?;
@@ -798,6 +839,7 @@ impl Workbook {
                     below: None,
                     marks: None,
                 };
+                self.check_from(&c, &c.rules)?;
                 let f = Step::Field { sheet: *sheet, field: c.field.clone(), kind: *kind };
                 let mut steps = vec![f];
                 steps.extend(self.put_column(c, *before)?);
@@ -821,6 +863,7 @@ impl Workbook {
                     return Err(computed().with("name", c.name));
                 }
                 let rules = rules.clone().checked(c.kind)?;
+                self.check_from(&c, &rules)?;
                 (vec![Step::Column(Column { rules, ..c })], vec![])
             }
             Change::SetFormula { column, text, language } => {

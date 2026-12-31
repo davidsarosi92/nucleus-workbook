@@ -54,6 +54,7 @@ class GridColumn {
     this.name, {
     this.right = false,
     this.choices = const [],
+    this.search,
     this.down,
     this.filtered = false,
     this.computed = false,
@@ -69,6 +70,9 @@ class GridColumn {
   /// What can be chosen while a cell is changed.
   final List<String> choices;
 
+  /// What can be chosen that has this in it, where it is too much to hold.
+  final List<String> Function(String typed)? search;
+
   /// The rows are in its order, the greatest first or last; null: not in its.
   final bool? down;
 
@@ -80,6 +84,7 @@ class GridColumn {
 
   bool same(GridColumn o) =>
       (id, name, right, down, filtered, computed) == (o.id, o.name, o.right, o.down, o.filtered, o.computed) &&
+      (search == null) == (o.search == null) &&
       listEquals(choices, o.choices);
 }
 
@@ -935,8 +940,16 @@ class DataGridState extends State<DataGrid> {
                   ),
                   if (_help case final h? when _wrong == null && writing)
                     FormulaHelp(help: h, open: _list, chosen: _chosen, take: _take),
-                  if (_wrong == null && !writing && widget.columns[column].choices.isNotEmpty)
-                    _choices(widget.columns[column].choices, at.width, colors),
+                  if (_wrong == null && !writing)
+                    if (widget.columns[column] case final c when c.choices.isNotEmpty || c.search != null)
+                      _Choices(
+                        key: ValueKey(_editing),
+                        column: c,
+                        field: _field,
+                        had: _had,
+                        width: at.width,
+                        chosen: () => _next(1, 0),
+                      ),
                   if (_wrong case final w?)
                     TextFieldTapRegion(
                       child: Material(
@@ -966,56 +979,103 @@ class DataGridState extends State<DataGrid> {
     );
   }
 
-  /// What can be chosen: all of it, or what goes with what was typed.
-  Widget _choices(List<String> all, double width, ColorScheme colors) => ListenableBuilder(
-    listenable: _field,
-    builder: (context, _) {
-      final typed = _field.text.toLowerCase();
-      final some = _field.text == _had
-          ? all
-          : [
-              for (final c in all)
-                if (c.toLowerCase().contains(typed)) c,
-            ];
-      // What is chosen is still the text's: it does not end the typing.
-      return TextFieldTapRegion(
-        child: Material(
-          elevation: 4,
-          color: colors.surfaceContainerLow,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxHeight: 208, minWidth: width, maxWidth: math.max(width, 280)),
-            child: SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: .start,
-                children: [
-                  for (final c in some.take(200))
-                    InkWell(
-                      onTap: () {
-                        _field.text = c;
-                        _next(1, 0);
-                      },
-                      child: Container(
-                        constraints: BoxConstraints(minWidth: width),
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        color: c == _field.text ? colors.primaryContainer : null,
-                        child: Text(c, style: const TextStyle(fontSize: 13)),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      );
-    },
-  );
-
   void _newLine() {
     final s = _field.selection;
     if (!s.isValid) return;
     _field.value = TextEditingValue(
       text: _field.text.replaceRange(s.start, s.end, '\n'),
       selection: TextSelection.collapsed(offset: s.start + 1),
+    );
+  }
+}
+
+/// What can be chosen in a cell: all of it, or what goes with what was typed.
+class _Choices extends StatefulWidget {
+  const _Choices({
+    super.key,
+    required this.column,
+    required this.field,
+    required this.had,
+    required this.width,
+    required this.chosen,
+  });
+  final GridColumn column;
+  final TextEditingController field;
+
+  /// What the cell held.
+  final String had;
+  final double width;
+  final VoidCallback chosen;
+
+  @override
+  State<_Choices> createState() => _ChoicesState();
+}
+
+class _ChoicesState extends State<_Choices> {
+  late String _typed = widget.field.text;
+  late List<String> _some = _find();
+
+  @override
+  void initState() {
+    super.initState();
+    widget.field.addListener(_look);
+  }
+
+  @override
+  void dispose() {
+    widget.field.removeListener(_look);
+    super.dispose();
+  }
+
+  void _look() {
+    if (widget.field.text == _typed) return;
+    setState(() {
+      _typed = widget.field.text;
+      _some = _find();
+    });
+  }
+
+  List<String> _find() {
+    final typed = _typed == widget.had ? '' : _typed;
+    if (widget.column.search case final search?) return search(typed);
+    return [
+      for (final c in widget.column.choices)
+        if (c.toLowerCase().contains(typed.toLowerCase())) c,
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = ColorScheme.of(context);
+    // What is chosen is still the text's: it does not end the typing.
+    return TextFieldTapRegion(
+      child: Material(
+        elevation: 4,
+        color: colors.surfaceContainerLow,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: 208, minWidth: widget.width, maxWidth: math.max(widget.width, 280)),
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: .start,
+              children: [
+                for (final c in _some.take(200))
+                  InkWell(
+                    onTap: () {
+                      widget.field.text = c;
+                      widget.chosen();
+                    },
+                    child: Container(
+                      constraints: BoxConstraints(minWidth: widget.width),
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      color: c == _typed ? colors.primaryContainer : null,
+                      child: Text(c, style: const TextStyle(fontSize: 13)),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

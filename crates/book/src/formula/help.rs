@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 
 use super::functions::{FUNCTIONS, Function, Takes, by_name};
 use super::program::needing;
-use super::syntax::{Dialect, Node, What, begins, in_word, write};
+use super::syntax::{Dialect, Node, What, begins, in_word, sheet_at, write};
 use super::{Known, words};
 use crate::Id;
 use crate::alphabet::plain;
@@ -41,8 +41,41 @@ struct Part {
     to: usize,
 }
 
+/// How long a name in brackets is, and it.
+fn in_brackets(text: &str) -> Option<(usize, String)> {
+    let mut i = 1;
+    while let Some(n) = text.get(i..)?.find(']') {
+        i += n + 1;
+        if !text[i..].starts_with(']') {
+            return Some((i, text[1..i - 1].replace("]]", "]")));
+        }
+        i += 1;
+    }
+    None
+}
+
+/// `Orders[Total]` where a sheet's name begins, also one not finished.
+fn far_at(text: &str, known: &[Known]) -> Option<(Is, usize)> {
+    let (from, sheet) = if text.starts_with('[') {
+        in_brackets(text).filter(|(n, _)| text[*n..].starts_with('['))?
+    } else {
+        sheet_at(text, known)?
+    };
+    let (sheet, rest) = (sheet.to_lowercase(), &text[from..]);
+    let there = known.iter().filter(|k| !k.deleted && k.sheet.to_lowercase() == sheet);
+    Some(match in_brackets(rest) {
+        None => (Is::Word, text.len()),
+        Some((n, name)) => {
+            let name = name.trim().to_lowercase();
+            let k = there.into_iter().find(|k| k.name.to_lowercase() == name);
+            (k.map_or(Is::Word, |k| Is::Column(k.id)), from + n)
+        }
+    })
+}
+
 /// The parts of a formula, whatever is missing.
 fn parts(text: &str, l: Language, known: &[Known]) -> Vec<Part> {
+    let far = |rest: &str| far_at(rest, known);
     let mut out = vec![];
     let mut at = text.find('=').filter(|i| text[..*i].trim().is_empty()).map_or(0, |i| i + 1);
     while let Some(c) = text[at..].chars().next() {
@@ -66,11 +99,12 @@ fn parts(text: &str, l: Language, known: &[Known]) -> Vec<Part> {
                 continue;
             }
             '"' => (Is::Text, closed('"').unwrap_or(rest.len())),
+            '[' if far(rest).is_some() => far(rest).unwrap_or((Is::Word, 1)),
             '[' => match closed(']') {
                 None => (Is::Word, rest.len()),
                 Some(n) => {
                     let name = rest[1..n - 1].replace("]]", "]").to_lowercase();
-                    let k = known.iter().find(|k| !k.deleted && k.name.to_lowercase() == name);
+                    let k = known.iter().find(|k| k.near && !k.deleted && k.name.to_lowercase() == name);
                     (k.map_or(Is::Word, |k| Is::Column(k.id)), n)
                 }
             },
@@ -82,13 +116,15 @@ fn parts(text: &str, l: Language, known: &[Known]) -> Vec<Part> {
             ')' => (Is::Close, 1),
             ';' => (Is::Next, 1),
             ',' if l == Language::En => (Is::Next, 1),
+            c if in_word(c) && far(rest).is_some() => far(rest).unwrap_or((Is::Word, 1)),
             c if in_word(c) => {
                 let word = rest.find(|c: char| !in_word(c) && c != '.').unwrap_or(rest.len());
                 if rest[word..].trim_start().starts_with('(') {
                     (Is::Function(by_name(l, &rest[..word]).map(|f| f.id)), word)
                 } else {
                     let of = |k: &Known| Some((begins(rest, &k.name)?, k.id));
-                    let name = known.iter().filter(|k| !k.deleted).filter_map(of).max_by_key(|f| f.0);
+                    let name =
+                        known.iter().filter(|k| k.near && !k.deleted).filter_map(of).max_by_key(|f| f.0);
                     name.map_or((Is::Word, word), |(n, id)| (Is::Column(id), n))
                 }
             }
@@ -108,6 +144,7 @@ fn fits(t: Takes, k: Kind) -> bool {
         Takes::Day => ordered,
         Takes::Text => matches!(k, Kind::Text | Kind::Choice),
         Takes::Truth => k == Kind::Truth,
+        Takes::Column => false,
         Takes::Any => true,
     }
 }
@@ -178,6 +215,9 @@ pub fn help(text: &str, caret: usize, l: Language, column: Option<Id>, known: &[
     }
     let call = open.iter().rev().find_map(|(f, n)| Some(((*f)?, *n)));
     let takes = call.and_then(|(f, n)| Some(f.params[parameter(f, n)?].takes));
+    // Where all rows of a column may stand, and where only they may.
+    let only_whole = takes == Some(Takes::Column);
+    let whole_too = only_whole || call.is_some_and(|c| c.0.rows.is_some());
 
     // The word at the caret; or nothing, where a value could begin.
     let here = parts.iter().find(|p| p.from < caret && caret <= p.to);
@@ -209,8 +249,20 @@ pub fn help(text: &str, caret: usize, l: Language, column: Option<Id>, known: &[
             }
         };
         let mut all: Vec<((u8, bool, u8), Value)> = vec![];
-        let whole = known.iter().any(|k| !k.deleted && plain(&k.name) == typed);
-        for k in known.iter().filter(|k| !k.deleted && !not.contains(&k.id)) {
+        let whole = known.iter().any(|k| k.near && !k.deleted && plain(&k.name) == typed);
+        let usable = |k: &&Known| !k.deleted && !not.contains(&k.id);
+        for k in known.iter().filter(usable).filter(|_| whole_too) {
+            let insert = write(&Node::new(What::All(k.id)), Dialect::Of(l), known);
+            // By the column's name alone it is found too.
+            let by = rank(&insert).or_else(|| rank(&k.name).map(|r| r + 1));
+            let Some(r) = by.filter(|_| plain(&insert) != typed) else { continue };
+            let fit = takes.is_none_or(|t| t == Takes::Column || fits(t, k.kind));
+            all.push((
+                (r, !fit || k.near, u8::from(!only_whole)),
+                json!({"is": "column", "name": insert, "kind": k.kind, "insert": insert, "back": 0}),
+            ));
+        }
+        for k in known.iter().filter(|k| k.near && !only_whole).filter(usable) {
             let Some(r) = rank(&k.name).filter(|_| plain(&k.name) != typed) else { continue };
             let fit = takes.is_none_or(|t| fits(t, k.kind));
             let insert = write(&Node::new(What::Column(k.id)), Dialect::Of(l), known);
@@ -303,5 +355,5 @@ pub fn function_like(name: &str, l: Language) -> Option<&'static str> {
 
 /// A column's name like this one.
 pub fn column_like(name: &str, known: &[Known]) -> Option<String> {
-    nearest(name, known.iter().filter(|k| !k.deleted).map(|k| &k.name[..])).map(String::from)
+    nearest(name, known.iter().filter(|k| k.near && !k.deleted).map(|k| &k.name[..])).map(String::from)
 }

@@ -288,7 +288,7 @@ A data sheet has no `B3`: after sorting it would mean another row.
 - A name and its column have the same colour.
 - The result for this row is seen before Enter.
 - Hungarian: `HA`, `SZUM`, `;` and a decimal comma. English: `IF`, `SUM`, `,`.
-- Another row reads as `Quantity[Bolt M8]`; the row's id is what is stored.
+- Another row is found by `XLOOKUP`; a whole column, of any sheet, reads as `Orders[Total]`. (`Quantity[Bolt M8]` for one row was planned: it would name a row by a text that can change or be there twice.)
 - A reason instead of `#VALUE!`: "Quantity is empty in this row".
 - A circular formula is refused, and the circle shown.
 
@@ -1054,6 +1054,9 @@ The trial's code is in `trial/` and is thrown away. What 0.2 made stays, in `cra
 ### Step 3: linked sheets, sources, AI
 
 **3.1 Relations and lookups** — relations, `XLOOKUP`, `SUMIF` and its kind, cell formulas over other rows. *Done when* a changed input is seen in every sheet that depends on it.
+- **Done** (2026-12-31): after each of 120 random changes, undone and done again among them, every value in both sheets was what a model gave. 200,000 rows looked up among 20,000 take 1.5 s, 50 of them seen 0.6 ms, and a changed price 0.15 s.
+- *Decided:* a relation is a rule of a column, not a kind of value: the cell holds the text one reads, so that sorting, filtering, export and Excel need nothing new. A value renamed where it is from is renamed here in the same change.
+- *Decided:* what is brought over is an ordinary `XLOOKUP` that can be read and changed, not something hidden.
 
 **3.2 Calculation sheet** — first the choice of §7 (our own small engine or IronCalc), by a trial with the same formulas on both; then free cells, references moved with rows, merged cells, frames. *Done when* a formula gives the same on both kinds of sheet.
 

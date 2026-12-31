@@ -1306,7 +1306,7 @@ class WordsHu extends Words {
 
   @override
   String get errNeedsSum =>
-      'Az oszlop alatt sok sor van: tedd egy összegző függvénybe, például SZUM(…).';
+      'Itt sok sor van: tegye egy függvénybe, például SZUM(…).';
 
   @override
   String get errRowsTwice => 'Egy összegzésen belül nem lehet másik összegzés.';
@@ -1349,7 +1349,7 @@ class WordsHu extends Words {
 
   @override
   String get errElsewhere =>
-      'Más sorokra és munkalapokra még nem lehet hivatkozni.';
+      'Nincs ilyen nevű lap. Egy másik lap oszlopa így írható: Rendelések[Összeg].';
 
   @override
   String errNoSuchFunction(String name) {
@@ -2126,4 +2126,41 @@ class WordsHu extends Words {
 
   @override
   String get errPageLong => 'Ez túl sok egy oldalnak.';
+
+  @override
+  String get catLookup => 'Más lapok és sorok';
+
+  @override
+  String errNotThere(String value, String sheet, String name) {
+    return '„$value” nincs a(z) $sheet lap „$name” oszlopában.';
+  }
+
+  @override
+  String errNeedsWhole(String example) {
+    return 'Itt egy teljes oszlop kell, például $example.';
+  }
+
+  @override
+  String get errOtherSheet =>
+      'Ezeknek ugyanannak a lapnak az oszlopai kell lenniük.';
+
+  @override
+  String get ruleFrom => 'Csak ami ebben az oszlopban szerepel';
+
+  @override
+  String get ruleFromNone => 'Bármi lehet';
+
+  @override
+  String get ruleFromHint => 'Ha ott egy érték új nevet kap, itt is azt kapja.';
+
+  @override
+  String get bringOver => 'Másik oszlop áthozása…';
+
+  @override
+  String bringOverOf(String sheet) {
+    return 'Mit hozzunk át innen: $sheet?';
+  }
+
+  @override
+  String get choicesShow => 'Választható értékek';
 }

@@ -288,6 +288,7 @@ String categoryName(Words words, String category) => switch (category) {
   'logic' => words.catLogic,
   'text' => words.catText,
   'time' => words.catTime,
+  'lookup' => words.catLookup,
   _ => category,
 };
 

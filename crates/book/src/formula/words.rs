@@ -19,6 +19,14 @@ pub const REASONS: &[(&str, Say)] = &[
         "no_values",
         Say("Nincs egyetlen érték sem, amiből számolni lehetne.", "There is no value to count with."),
     ),
+    (
+        "not_found",
+        Say("Nincs ilyen érték a keresett oszlopban.", "There is no such value in the column looked in."),
+    ),
+    (
+        "bad_condition",
+        Say("A feltétel nem illik az oszlop értékeihez.", "The condition does not fit the column's values."),
+    ),
     ("none_holds", Say("Egyik feltétel sem teljesül.", "None of the conditions holds.")),
     ("no_date", Say("Nincs ilyen dátum.", "There is no such date.")),
     ("bad_length", Say("A hossz nem lehet negatív.", "A length cannot be negative.")),
@@ -64,6 +72,9 @@ pub fn takes(t: Takes) -> Say {
         Takes::Day => Say("Dátum; üresen nincs eredmény.", "A date; if empty there is no result."),
         Takes::Text => Say("Szöveg; ami más, szöveggé válik.", "A text; anything else becomes one."),
         Takes::Truth => Say("Feltétel; az üres nem teljesül.", "A condition; an empty one does not hold."),
+        Takes::Column => {
+            Say("Egy lap teljes oszlopa: Rendelések[Összeg].", "A whole column of a sheet: Orders[Total].")
+        }
         Takes::Any => Say("Bármilyen érték.", "Any value."),
     }
 }

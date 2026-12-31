@@ -245,6 +245,34 @@ pub fn register(r: &mut Registry) -> Result<(), Taken> {
         now.with(|a| then.with(|b| crate::compare(a, b, l, limit)))
     })?;
     let o = Arc::clone(&open);
+    r.command("column.choices", {
+        let o = Arc::clone(&open);
+        move |q| {
+            o.get(q)?.with(|b| {
+                b.speak(arg(q, "language")?);
+                b.choices_from(arg(q, "column")?, q["sought"].as_str().unwrap_or(""), 200)
+            })
+        }
+    })?;
+    r.command("column.bring_over", {
+        let o = Arc::clone(&open);
+        move |q| {
+            let paper = o.get(q)?;
+            paper.writable()?;
+            paper.with(|b| {
+                Ok(json!(b.bring_over(arg(q, "column")?, arg(q, "other")?, arg(q, "language")?)?))
+            })
+        }
+    })?;
+    r.command("column.beside", {
+        let o = Arc::clone(&open);
+        move |q| {
+            o.get(q)?.with(|b| {
+                let all = b.beside_from(arg(q, "column")?)?;
+                Ok(all.iter().map(|c| json!({"id": c.id, "name": c.name})).collect())
+            })
+        }
+    })?;
     r.command("states.take_back", move |q| {
         let (now, then) = both(&o, q)?;
         let what = arg(q, "what")?;

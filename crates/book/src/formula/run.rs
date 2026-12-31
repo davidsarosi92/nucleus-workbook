@@ -3,8 +3,11 @@
 
 //! One row computed.
 
+use std::cell::RefCell;
 use std::collections::HashMap;
+use std::sync::Arc;
 
+use super::far::{List, alike};
 use super::functions::later;
 use super::number::Number;
 use super::syntax::{Node, Op, What};
@@ -12,13 +15,23 @@ use super::value::{DAY, LONGEST, Val, Why, is_day};
 use crate::Id;
 use crate::typed::Language;
 
+/// What was computed already and is the same in other rows: by the part, and
+/// by the value it depends on.
+pub type Memo = RefCell<HashMap<(usize, String), Result<Val, Why>>>;
+
+/// What is remembered at most.
+const REMEMBERED: usize = 200_000;
+
 /// What a formula knows of its row.
-pub struct Cx {
+pub struct Cx<'a> {
     pub language: Language,
     /// The moment it is, for the user.
     pub now: i64,
     /// The columns it needs, computed ones too.
     pub values: HashMap<Id, Result<Val, Why>>,
+    /// The columns it reads whole.
+    pub far: &'a HashMap<Id, Arc<List>>,
+    pub memo: &'a Memo,
 }
 
 /// Whether a text of so many bytes can be too long.
@@ -39,7 +52,28 @@ fn missing(n: &Node) -> Why {
     }
 }
 
-impl Cx {
+impl Cx<'_> {
+    /// Computes a part once for each value it depends on.
+    pub fn once(&self, n: &Node, by: Option<&Val>, f: impl FnOnce() -> Result<Val, Why>) -> Result<Val, Why> {
+        let key = (std::ptr::from_ref(n) as usize, by.map(alike).unwrap_or_default());
+        if let Some(v) = self.memo.borrow().get(&key) {
+            return v.clone();
+        }
+        let v = f();
+        let mut memo = self.memo.borrow_mut();
+        if memo.len() >= REMEMBERED {
+            memo.clear();
+        }
+        memo.insert(key, v.clone());
+        v
+    }
+
+    /// A column read whole.
+    pub fn list(&self, n: &Node) -> Result<&List, Why> {
+        let What::All(id) = &n.what else { return Err(Why::new("no_result")) };
+        self.far.get(id).map(|l| &**l).ok_or(Why::new("no_column"))
+    }
+
     /// Of a part of the formula.
     pub fn value(&self, n: &Node) -> Result<Val, Why> {
         Ok(match &n.what {
@@ -47,15 +81,21 @@ impl Cx {
             What::Text(t) => Val::Text(t.clone()),
             What::Truth(b) => Val::Truth(*b),
             What::Column(id) => return self.values.get(id).cloned().unwrap_or(Err(Why::new("no_column"))),
+            What::All(_) => return Err(Why::new("no_result")),
             What::Within(n) => self.value(n)?,
             What::Negative(n) => Val::Number(self.number(n)?.minus()),
             What::PerCent(n) => Val::Number(self.number(n)?.over(Number::whole(100))?),
-            What::Call(f, all) => match (f.run)(self, all)? {
-                Val::Text(t) if t.chars().count() > LONGEST => return Err(Why::new("text_long")),
-                v => v,
-            },
+            What::Call(f, all) if n.still => self.once(n, None, || self.called(f, all))?,
+            What::Call(f, all) => self.called(f, all)?,
             What::Two(op, a, b) => self.two(*op, a, b)?,
         })
+    }
+
+    fn called(&self, f: &super::functions::Function, all: &[Node]) -> Result<Val, Why> {
+        match (f.run)(self, all)? {
+            Val::Text(t) if t.chars().count() > LONGEST => Err(Why::new("text_long")),
+            v => Ok(v),
+        }
     }
 
     fn two(&self, op: Op, a: &Node, b: &Node) -> Result<Val, Why> {
@@ -86,7 +126,7 @@ impl Cx {
         })
     }
 
-    fn there(&self, n: &Node) -> Result<Val, Why> {
+    pub fn there(&self, n: &Node) -> Result<Val, Why> {
         let v = self.value(n)?;
         if v.is_empty() { Err(missing(n)) } else { Ok(v) }
     }
@@ -124,11 +164,28 @@ impl Cx {
         Ok(all.filter_map(|v| if let Val::Number(n) = v { Some(n) } else { None }).collect())
     }
 
+    /// Each value, those of whole columns one by one; of an error, whether it
+    /// is of such a column.
+    pub fn every(&self, all: &[Node]) -> Vec<Result<Val, (Why, bool)>> {
+        let mut out = vec![];
+        for n in all {
+            match self.list(n) {
+                Ok(l) => out.extend(l.values.iter().cloned().map(|v| v.map_err(|w| (w, true)))),
+                Err(_) => out.push(self.value(n).map_err(|w| (w, false))),
+            }
+        }
+        out
+    }
+
     /// The values that are not empty.
     pub fn all(&self, all: &[Node]) -> Result<Vec<Val>, Why> {
         let mut out = vec![];
-        for n in all {
-            let v = self.value(n)?;
+        for v in self.every(all) {
+            let v = match v {
+                // As below the rows: one that has none as something is empty is left out.
+                Err((w, true)) if w.code == "empty" => continue,
+                v => v.map_err(|w| w.0)?,
+            };
             if !v.is_empty() {
                 out.push(v);
             }

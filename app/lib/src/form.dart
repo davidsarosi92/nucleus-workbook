@@ -8,7 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/words.dart';
-import 'columns.dart' show showValue;
+import 'columns.dart' show choicesFrom, from, showValue;
 import 'core.dart';
 import 'dialogs.dart';
 import 'sheets.dart';
@@ -140,6 +140,18 @@ class _RowFormState extends State<RowForm> {
       helperText: rules['required'] == true ? words.formRequired : null,
       errorText: _wrong[id],
       errorMaxLines: 3,
+      suffixIcon: from(c) == null || s.book.readOnly
+          ? null
+          : PopupMenuButton<String>(
+              tooltip: words.choicesShow,
+              icon: const Icon(Icons.arrow_drop_down),
+              constraints: const BoxConstraints(maxHeight: 320),
+              onSelected: (v) => text.text = v,
+              itemBuilder: (_) => [
+                for (final v in choicesFrom(s.book, id, text.text == _had[id] ? '' : text.text))
+                  PopupMenuItem(value: v, height: 36, child: Text(v)),
+              ],
+            ),
     );
     final choices = (rules['choices'] as List?)?.cast<String>() ?? const [];
     if (kind == 'truth' || choices.isNotEmpty) {

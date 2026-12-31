@@ -446,7 +446,10 @@ impl Workbook {
             .unzip();
         let known = self.known_columns(sheet);
         let now = now();
-        let build = Build { known: &known, language, now: &now, table: "t" };
+        if let Some(f) = &s.only {
+            self.hold(&[f])?;
+        }
+        let build = Build { known: &known, language, now: &now, table: "t", far: &self.held.numbers };
         let numbers =
             s.values.iter().map(|m| self.measured(sheet, m, &build)).collect::<Result<Vec<_>, _>>()?;
         let only = match &s.only {
@@ -602,7 +605,8 @@ impl Workbook {
         let sheet = self.sheet_of(view)?;
         let known = self.known_columns(sheet);
         let now = now();
-        let build = Build { known: &known, language: self.language, now: &now, table: "t" };
+        let build =
+            Build { known: &known, language: self.language, now: &now, table: "t", far: &self.held.numbers };
         let truth = build.truth(stored)?;
         let sql = format!("SELECT t.id::text FROM {} AS t WHERE ({truth}) IS TRUE", step::table(sheet));
         let mut pass = std::collections::HashSet::new();

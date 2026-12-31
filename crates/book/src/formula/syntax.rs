@@ -69,7 +69,10 @@ pub enum What {
     Number(Number),
     Text(String),
     Truth(bool),
+    /// Its value in the row.
     Column(Id),
+    /// All its values.
+    All(Id),
     Call(&'static Function, Vec<Node>),
     Negative(Box<Node>),
     PerCent(Box<Node>),
@@ -87,6 +90,8 @@ pub struct Node {
     /// The byte after its last.
     pub to: usize,
     deep: usize,
+    /// It is the same in every row.
+    pub still: bool,
 }
 
 impl Node {
@@ -98,7 +103,14 @@ impl Node {
             What::Two(_, a, b) => a.deep.max(b.deep),
             _ => 0,
         };
-        Self { what, from: 0, to: 0, deep }
+        let still = match &what {
+            What::Column(_) => false,
+            What::Call(_, a) => a.iter().all(|n| n.still),
+            What::Negative(n) | What::PerCent(n) | What::Within(n) => n.still,
+            What::Two(_, a, b) => a.still && b.still,
+            _ => true,
+        };
+        Self { what, from: 0, to: 0, deep, still }
     }
 
     /// Itself and every part of it.
@@ -275,19 +287,9 @@ impl Reader<'_> {
                 self.node(What::Text(out), from)
             }
             '[' if self.d != Dialect::Stored => {
-                let mut name = String::new();
-                self.at += 1;
-                loop {
-                    let Some(end) = self.rest().find(']') else {
-                        let all = self.text.len();
-                        return Err(self.fault(from, all, "open_name", "a name is not closed"));
-                    };
-                    name.push_str(&self.text[self.at..self.at + end]);
-                    self.at += end + 1;
-                    if !self.take("]") {
-                        break;
-                    }
-                    name.push(']');
+                let name = self.bracketed(from)?;
+                if self.rest().starts_with('[') {
+                    return self.all(from, name.trim());
                 }
                 self.column(from, name.trim())
             }
@@ -296,12 +298,51 @@ impl Reader<'_> {
                 let id = self.text[from + 1..from + end].parse::<Id>();
                 self.at += end + 1;
                 let id = id.map_err(|e| self.fault(from, self.at, "unexpected", &e))?;
-                self.node(What::Column(id), from)
+                let what = if self.take("[]") { What::All(id) } else { What::Column(id) };
+                self.node(what, from)
             }
             c if c.is_ascii_digit() || matches!(c, '.' | ',') => self.number(from),
             c if in_word(c) => self.word(from),
             _ => Err(self.unexpected()),
         }
+    }
+
+    /// A name in brackets, where one opens; `]]` in it is one `]`.
+    fn bracketed(&mut self, from: usize) -> Result<String, Fault> {
+        let mut name = String::new();
+        self.at += 1;
+        loop {
+            let Some(end) = self.rest().find(']') else {
+                let all = self.text.len();
+                return Err(self.fault(from, all, "open_name", "a name is not closed"));
+            };
+            name.push_str(&self.text[self.at..self.at + end]);
+            self.at += end + 1;
+            if !self.take("]") {
+                return Ok(name);
+            }
+            name.push(']');
+        }
+    }
+
+    /// `Orders[Total]`: after the sheet's name, where the column's begins.
+    fn all(&mut self, from: usize, sheet: &str) -> Result<Node, Fault> {
+        let small = sheet.to_lowercase();
+        let there: Vec<&Known> =
+            self.known.iter().filter(|k| !k.deleted && k.sheet.to_lowercase() == small).collect();
+        if there.is_empty() {
+            return Err(self.elsewhere(from).with("name", sheet));
+        }
+        let at = self.at;
+        let name = self.bracketed(at)?;
+        let name = name.trim().to_lowercase();
+        let Some(k) = there.iter().find(|k| k.name.to_lowercase() == name) else {
+            let what = self.text[at + 1..self.at - 1].to_string();
+            let f = self.fault(at, self.at, "no_such_name", &format!("no column `{what}` in `{sheet}`"));
+            return Err(f.with("name", what));
+        };
+        let id = k.id;
+        self.node(What::All(id), from)
     }
 
     fn open(&self, from: usize) -> Fault {
@@ -332,6 +373,12 @@ impl Reader<'_> {
 
     /// A function, a truth, or a column by its bare name.
     fn word(&mut self, from: usize) -> Result<Node, Fault> {
+        if self.d != Dialect::Stored
+            && let Some((len, sheet)) = sheet_at(self.rest(), self.known)
+        {
+            self.at += len;
+            return self.all(from, &sheet);
+        }
         let end = |t: &str| t.find(|c: char| !in_word(c) && c != '.').unwrap_or(t.len());
         let word = self.rest()[..end(self.rest())].to_string();
         let after = &self.text[from + word.len()..];
@@ -350,7 +397,7 @@ impl Reader<'_> {
             return Err(self.fault(from, from + word.len(), "unexpected", "no such word"));
         }
         // The longest name that stands here.
-        let found = self.known.iter().filter(|k| !k.deleted).filter_map(|k| {
+        let found = self.known.iter().filter(|k| k.near && !k.deleted).filter_map(|k| {
             let len = begins(self.rest(), &k.name)?;
             Some((len, k.id))
         });
@@ -370,14 +417,14 @@ impl Reader<'_> {
         Err(self.fault(from, to, "no_such_name", &format!("no column `{what}`")).with("name", what))
     }
 
-    /// `Orders[Total]`, `Quantity[Bolt M8]`.
+    /// `Quantity[Bolt M8]`, or a sheet there is not.
     fn elsewhere(&self, from: usize) -> Fault {
-        self.fault(from, self.at, "elsewhere", "other rows and sheets cannot be used yet")
+        self.fault(from, self.at, "elsewhere", "no such sheet; one row of a column is found by `XLOOKUP`")
     }
 
     fn column(&mut self, from: usize, name: &str) -> Result<Node, Fault> {
         let small = name.to_lowercase();
-        let is = self.known.iter().find(|k| !k.deleted && k.name.to_lowercase() == small);
+        let is = self.known.iter().find(|k| k.near && !k.deleted && k.name.to_lowercase() == small);
         let Some(is) = is else {
             let f = self.fault(from, self.at, "no_such_name", &format!("no column `{name}`"));
             return Err(f.with("name", name));
@@ -424,6 +471,16 @@ impl Reader<'_> {
         }
         self.node(What::Call(f, all), from)
     }
+}
+
+/// The sheet whose name stands here with a column's in brackets after it, and
+/// how long it is.
+pub(super) fn sheet_at(text: &str, known: &[Known]) -> Option<(usize, String)> {
+    let of = |k: &Known| {
+        let len = begins(text, &k.sheet).filter(|n| text[*n..].starts_with('['))?;
+        Some((len, k.sheet.clone()))
+    };
+    known.iter().filter(|k| !k.deleted).find_map(of)
 }
 
 /// 0 for true, 1 for false: in the language or in English.
@@ -499,6 +556,17 @@ fn put(out: &mut String, n: &Node, d: Dialect, known: &[Known]) {
                     out.push_str(&format!("[{}]", name.unwrap_or("?").replace(']', "]]")));
                 }
             }
+        }
+        What::All(id) => {
+            if d == Dialect::Stored {
+                out.push_str(&format!("{{{}}}[]", id.plain()));
+                return;
+            }
+            let k = known.iter().find(|k| k.id == *id);
+            let (sheet, name) = k.map_or(("?", "?"), |k| (&k.sheet[..], &k.name[..]));
+            let within = |t: &str| format!("[{}]", t.replace(']', "]]"));
+            out.push_str(&if is_simple(sheet) { sheet.into() } else { within(sheet) });
+            out.push_str(&within(name));
         }
         What::Call(f, all) => {
             out.push_str(match d {

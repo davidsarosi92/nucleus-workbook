@@ -77,6 +77,9 @@ in `with`, what the window needs besides to say it in the user's language.
 | `summary.likely` of `columns` of a `view` | the summary one likely wants of what is seen: for `add_summary` |
 | `summary.read` of a `sheet` that is a summary, `limit` | its numbers as they are now: `values`, the columns `across`, `lines` with their `keys` and `cells` (by the columns across, then of all), `total`, and the `count` of lines. Each key has the `filter` that lets its rows through |
 | `states.compare` of a `book` `with` another open one, in a `language`, with a `limit` of rows | for each sheet its `state` (`new`, `gone`, `changed`, `same`), and in `of` how many rows are `new`, `gone`, `changed`, `same`, the `columns` that differ and the `rows`, with their `cells` as each `is` and `was`; `by` what rows were matched: `id`, a `column` (the `key`), or `whole` |
+| `column.choices` of a `column` whose rules have a `from`, in a `language`, with `sought` in them | the `values` of the column it is from, each once, and whether that is `all` within 200 |
+| `column.beside` of such a `column` | the other columns of that sheet |
+| `column.bring_over` of such a `column`, the `other`, in a `language` | a new column after it, with an `XLOOKUP`; its id |
 | `states.take_back` of a `book` `with` another, `what` | makes something of it as it is in the other, in one change: a `sheet`, a `column`, or `rows` (`changed` with the columns, `new`, `gone`). Code `cannot_come_back`: it is not there any more |
 | `page.fill` of a `view` by a `form`, `from`, `count`, in a `language` | for each row the text of each block, `null` where a line has only empty places |
 | `book.compare` of a `path`, `how`, its sheet `at` | how it differs from the sheet it goes `into`: how many are `new`, `changed`, `same`, `gone`, the first of them, and by which `key` |
@@ -159,6 +162,16 @@ A column kept from assistants takes with it those computed from it, and those wi
 
 A change becomes steps (`step.rs`), and each step gives the one that undoes it. `BOOK_RUNS=150 cargo test --release -p workbook-book --test workbook` makes random changes and
 undoes them; a failure names its `BOOK_SEED`. How quick it is: `cargo run --release -p workbook-book --example book -- 1000000`.
+
+### Whole columns
+
+nucleus computes row by row, so a column that a formula reads whole, `{column}[]` as it is stored, is held in memory (`held.rs`, `formula/far.rs`) with an
+index by value. A program names it by a number, as it does with what is left out. After a change the columns it touches, and all computed from them, are let
+go and read again if anything needs them; then single cells' formulas that read them are computed, until nothing changes. A formula that would need itself
+round another sheet is refused when it is written.
+
+A rule's `from` names the column that has every value of this one. What is written is checked against it in `relation.rs`, whichever way it comes, and the
+steps that follow a renamed value are part of the same change, so that one undo takes back both.
 
 ## A workbook as one file
 
