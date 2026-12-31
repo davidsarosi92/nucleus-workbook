@@ -11,8 +11,8 @@ What is built. What is to be built is in `PLAN.md`.
 | `crates/ai` | assistants: the gate those from outside come in by (`gate`), what any can ask (`tools`), what they propose (`propose`), the one in the program (`talk`) and who answers in it (`provider`), and `workbook-mcp`, for those that start a program |
 | `crates/keys` | the system's keychain, for passwords and keys |
 | `crates/sources` | sheets that show another workbook's or a database's table: where from (`place`), reading a database (`database`) |
-| `crates/share` | working together: so far the rule by which two people's changes of one row meet (`merge`), a device's way to its hub (`reach`), and invitations (`link`) |
-| `crates/hub` | the hub (`Host`): the workbooks shared, with whom, its port (`Door`), certificates (`Identity`) and backups; nothing in the program opens it yet |
+| `crates/share` | working together: so far the rule by which two people's changes of one row meet (`merge`), a device's way to its hub (`reach`), invitations (`link`), and a device's copy of a workbook (`copy`) |
+| `crates/hub` | the hub (`Host`): the workbooks shared, with whom, its port (`Door`), certificates (`Identity`) and backups; run by a window or as a service (`run`, the program `nucleus-workbook-hub`) |
 | `crates/ffi` | the C interface, and `library!`, which makes a program's library |
 | `crates/library` | this program's library: the parts above. `--no-default-features` leaves working together, assistants and data sources out |
 | `app` | the window, in Flutter. `hook/build.dart` builds the library and puts it into the app |
@@ -269,7 +269,9 @@ At the end all have the same rows, and each change is in once and over the value
 `Host::at(folder)` is a hub: its certificate (`identity.json`, for this user's eyes only), each shared workbook as a database of its own (`books/<id>/db`,
 with 30 days of history), and backups (`backups/<id>/<day>.ncwb`, the last 14). One program at a time has it.
 
-- **`take_in`** copies a workbook to the hub as it is at that moment. What was not finished is thrown away at the next start.
+- **`to_share`** gives a link by which somebody brings one workbook here and becomes its owner (`share::reach::bring`): its file is sent over the same port, and refused if it
+  is more than a workbook's data. What was not finished is thrown away at the next start.
+- **An owner manages it from their own device** (`Way::manage`), wherever the hub is: `people`, `add`, `invite`, `drop_person`, `drop_device`. The last owner's last device stays.
 - **`add`, `invite`, `people`, `drop_device`, `drop_person`** are who it is shared with. `invite` gives a link for one more device of a person's; it works once, for 7 days,
   and an earlier one not used yet stops working. The hub keeps only the SHA-256 of its code.
 - **`share::reach::join`** uses a link. The device makes its private key itself and sends only the public half; the hub's answer is a certificate for it. If the answer is
@@ -279,7 +281,32 @@ with 30 days of history), and backups (`backups/<id>/<day>.ncwb`, the last 14). 
 ### Its door
 
 `Door::open(rooms, &identity, address)` lets devices in to the hub's workbooks, all by one port; `close` ends it: the port, and every connection.
-A connection begins with a line in clear, `NCWB1 <workbook>` or `NCWB1 join`, and goes on with TLS.
+A connection begins with a line in clear and goes on with TLS: `NCWB1 <workbook>` for a session, `NCWB1 join`, `NCWB1 new` or `NCWB1 manage <workbook>` for one question in JSON.
+
+### Who runs it
+
+Each window is a program of its own, and only one can be the hub. Whoever asks first runs it (`run::ask`); the others ask that one over a connection within this computer, by
+the key in `control.json`. When the one that ran it ends, another window takes over within 10 seconds. `hub.json` says whether the port is to be open, which one (7474), and by
+what other addresses the hub is reached. A backup is made each day while it runs.
+
+On a computer that is always on, `nucleus-workbook-hub` does it without a window: `open`, then `install` to start at login, then `link` for whoever wants to share a workbook there.
+`nucleus-workbook-hub help` tells the rest. It runs from the source for now: `cargo run --release -p workbook-hub -- help`.
+
+### On a device
+
+A shared workbook has no file: it is in `shared/<id>` of the program's folder, with `shared.json`, which holds the device's private key. All tables are kept by sync but
+`wb_meta`, `wb_waits` and `wb_made`, which are each device's own. Save as writes a copy that has nothing to do with the shared one. So far it is copied when one
+joins; changes go to and fro from 4.2 on (`PLAN.md`).
+
+| Command | |
+|---|---|
+| `share.link` | what a `link` is for: `join` or `share`; code `not_a_link` |
+| `share.join` | by a `link`, as `person` on `machine`: the number of the workbook opened |
+| `share.bring` | shares a copy of `book` at the hub of `link`, called `name`; the number of the shared one |
+| `share.list`, `share.open`, `share.forget` | those on this computer, by `id` |
+| `share.manage` | an owner's question, `ask`, as above; an invitation comes back as a link |
+| `hub.ask` | this computer's hub: `state`, `set` (`open`, `port`, `also`), `link`, `end`, `backups`, `go_back` |
+| `hub.wake` | runs it here if it is to be open and nobody does |
 
 - **`Identity`** is a certificate the hub makes for itself. It signs one for each device, whose name (CN) is the device's role at the hub.
 - Only a device's certificate opens the door: not a password, not an administrator's certificate. Without TLS nothing is answered.
@@ -290,6 +317,7 @@ A connection begins with a line in clear, `NCWB1 <workbook>` or `NCWB1 join`, an
 | Test in `crates/hub/tests` | What it does |
 |---|---|
 | `join` | joining by a link alone, once; a lost answer; another workbook, another hub; shutting out a device and a person; the hub opened again, its backups |
+| `run` | the service and a window on one computer: sharing, joining, one taking over from the other, a day's backup |
 | `door` | who is let in and who is not; closing; a lost device; silence |
 | `bad_network` | devices sync over TLS through connections that break after some bytes, and a hub closed now and then. `NET_RUNS=300 cargo test --release -p workbook-hub --test bad_network`; a failure names its `NET_SEED` |
 

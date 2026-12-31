@@ -32,7 +32,7 @@ None yet. Later, the newest release.
 
 ## Scope
 
-There is no release yet. The program speaks to no network but this computer's own, unless its user adds a data source in a database elsewhere. In scope today:
+There is no release yet. The program speaks to no network but this computer's own, unless its user adds a data source in a database elsewhere, lets an assistant answer, or shares or joins a workbook. In scope today:
 
 - **Opening a workbook** (`crates/book/src/file.rs`, `only_data.rs`), also one that is only compared with: a file from elsewhere is
   looked at before anything in it can run, and is refused if it holds more than a workbook's data.
@@ -72,11 +72,16 @@ There is no release yet. The program speaks to no network but this computer's ow
   the user chooses otherwise. Only of a table that its user has opened to work on are cells written, one by one, with that user's own login; the program's locks and
   hidden cells do not hold for whoever reaches the database another way; on this computer itself a connection may be unencrypted. The place is in the workbook for anyone who has its file; a password never is: it is in the
   system's keychain if the user asks for that, else in memory until the program ends. What was read is in the workbook like any other data.
+- **Sharing** (`crates/hub`, `crates/share`): no port is open until the user shares a workbook from this computer. Then one is (7474), for TLS 1.3 alone and for devices the hub
+  gave a certificate to; which workbook a connection is about, an id, is said before its encryption. Everybody invited sees the whole workbook. An invitation lets in
+  whoever has it, once, within 7 days; the hub keeps its hash. Who brings a workbook has a link too, and its file is looked at like any other from elsewhere.
+  The hub's files, its certificate's key and the backups are not encrypted, nor are a shared workbook's copy and its device's key (`shared.json`): only their user's account keeps
+  them from others on that computer. On Windows that is as far as the folder's own rights go. The one who runs the hub on a computer is asked by the user's other windows
+  over a port of this computer only, by a key in `control.json`.
 - **A password** seals the file and that folder. Names of files and when they were worked on are not secret: `about.json`, `recent.json`.
 
 Also in scope: the C interface between the window and the core
-(`crates/ffi`), the rule that merges what devices send (`crates/share/src/merge.rs`), the hub's port, certificates, users and
-invitations (`crates/hub`), a device's connection to it and how it joins (`crates/share/src/reach.rs`, `link.rs`), none of which the window uses yet, what is built in ([THIRD_PARTY.md](THIRD_PARTY.md)), and this
+(`crates/ffi`), the rule that merges what devices send (`crates/share/src/merge.rs`), what is built in ([THIRD_PARTY.md](THIRD_PARTY.md)), and this
 repository's own workflows. What is opened, stored, sent or received is added
 here with the change that brings it.
 

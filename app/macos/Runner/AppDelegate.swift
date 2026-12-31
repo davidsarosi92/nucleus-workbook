@@ -19,7 +19,8 @@ class AppDelegate: FlutterAppDelegate {
   }
 
   override func application(_ application: NSApplication, open urls: [URL]) {
-    for path in urls.filter({ $0.isFileURL }).map({ $0.path }) {
+    // Files by their paths; an invitation as the link it is.
+    for path in urls.map({ $0.isFileURL ? $0.path : $0.absoluteString }) {
       if let files { files.invokeMethod("open", arguments: path) } else { waiting.append(path) }
     }
   }

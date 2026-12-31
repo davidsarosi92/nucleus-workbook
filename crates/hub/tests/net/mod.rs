@@ -34,6 +34,17 @@ impl Rooms for One {
     fn join(&self, _: &Value) -> Value {
         Value::Null
     }
+    fn bring(
+        &self,
+        _: &Value,
+        _: &mut dyn FnMut() -> std::io::Result<()>,
+        _: &mut dyn std::io::Read,
+    ) -> Value {
+        Value::Null
+    }
+    fn manage(&self, _: &str, _: &str, _: &Value) -> Value {
+        Value::Null
+    }
 }
 
 pub fn rooms(db: &Database) -> Arc<dyn Rooms> {

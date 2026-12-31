@@ -22,6 +22,7 @@ import 'exchange.dart';
 import 'files.dart';
 import 'paper.dart' show sheetPdf;
 import 'print.dart';
+import 'share.dart';
 import 'states.dart';
 import 'sheets.dart';
 
@@ -43,6 +44,8 @@ class _DeskPageState extends State<DeskPage> {
   bool busy = false;
   List<String> recent = const [], templates = const [];
   List<Map<String, dynamic>> left = const [];
+  List<Map<String, dynamic>> shared = const [];
+  Timer? hub;
   late final AppLifecycleListener life;
 
   Words get words => Words.of(context);
@@ -56,6 +59,7 @@ class _DeskPageState extends State<DeskPage> {
     );
     Handed.later((path) => book == null && !busy ? open(path) : Files.of.window(path));
     if (Assistants.there) Assistants.begin();
+    hub = Sharing.watch();
     look();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       final files = await Handed.atStart(widget.args);
@@ -68,6 +72,7 @@ class _DeskPageState extends State<DeskPage> {
   @override
   void dispose() {
     life.dispose();
+    hub?.cancel();
     book?.dispose();
     present?.dispose();
     super.dispose();
@@ -77,6 +82,7 @@ class _DeskPageState extends State<DeskPage> {
   Future<void> look() async {
     recent = (Core.ask('desk.recent') as List).cast<String>().where((p) => File(p).existsSync()).toList();
     templates = Book.templates.where((p) => File(p).existsSync()).toList();
+    shared = Sharing.all;
     final all = (await Core.later('desk.left') as List).cast<Map<String, dynamic>>();
     if (mounted) setState(() => left = all);
   }
@@ -118,12 +124,59 @@ class _DeskPageState extends State<DeskPage> {
     path ??= await Files.of.toOpen(words.workbookFiles);
     if (path == null || !mounted) return;
     if (book != null) return Files.of.window(path);
+    if (Sharing.isLink(path)) return join(path);
     if (isTemplate(path)) {
       await run(() => withPassword(nameOf(path!), (p) => Book.from(path!, password: p)));
       return;
     }
     if (!isOurs(path)) return bring(path);
     await run(() => withPassword(nameOf(path!), (p) => Book.open(path!, password: p)));
+  }
+
+  Future<void> join([String link = '']) async {
+    if (!Sharing.there) return;
+    final how = await askJoin(context, link);
+    if (how == null) return;
+    await run(() async {
+      Sharing.name = how.$2;
+      take(await Book.join(how.$1, person: how.$2, machine: Sharing.machine));
+    });
+  }
+
+  /// The workbook goes on as a shared one; its file stays as it is.
+  Future<void> share() async {
+    final b = book!;
+    if (sheets.currentState?.sheet?.grid.finish() == false) return;
+    final how = await askShare(context, title(b));
+    if (how == null || !mounted) return;
+    if (b.unsaved && b.path != null && !await save()) return;
+    await run(() async {
+      Sharing.name = how.person;
+      var link = how.link;
+      if (link == null) {
+        await Sharing.hub({'do': 'set', 'open': true});
+        link = await Sharing.hub({'do': 'link', 'own': true}) as String;
+      }
+      final now = await b.share(link, name: how.name, person: how.person, machine: Sharing.machine);
+      take(now, keep: true);
+      await WidgetsBinding.instance.endOfFrame;
+      await b.close(lose: true);
+      b.dispose();
+    });
+    if (mounted && book?.sharedAs != null) await people();
+  }
+
+  Future<void> people() async {
+    await showPeople(context, book!);
+  }
+
+  Future<void> forgetShared(Map<String, dynamic> one) async {
+    final sure = await choose(context, words.sharedForgetTitle(one['name'] as String), words.sharedForgetText, [
+      (words.sharedForget, true),
+    ]);
+    if (sure != true) return;
+    await run(() async => Core.ask('share.forget', {'id': one['id']}));
+    await look();
   }
 
   /// Takes another program's file into the workbook, or into a new one. The
@@ -255,7 +308,7 @@ class _DeskPageState extends State<DeskPage> {
 
   String title(Book b) => switch (b.earlierOf?.$1 ?? b.path) {
     final String p => nameOf(p),
-    _ => words.untitled,
+    _ => b.sharedAs ?? words.untitled,
   };
 
   Future<void> export() async {
@@ -330,9 +383,11 @@ class _DeskPageState extends State<DeskPage> {
 
   Future<bool> save({bool under = false}) async {
     final b = book!;
+    // Every change of a shared one is kept as it is made.
+    if (b.sharedAs != null && !under) return true;
     String? to;
     if (under || b.path == null || b.readOnly) {
-      to = await Files.of.toSave(b.path == null ? words.untitled : nameOf(b.path!));
+      to = await Files.of.toSave(title(b));
       if (to == null) return false;
     }
     var over = false;
@@ -445,16 +500,20 @@ class _DeskPageState extends State<DeskPage> {
                     ? words.readOnly
                     : b.saving
                     ? words.saving
+                    : b.sharedAs != null
+                    ? words.sharedState
                     : b.unsaved || b.path == null
                     ? words.notSaved
                     : words.saved,
                 menu: [
                   MenuItemButton(onPressed: can ? create : null, shortcut: key(.keyN), child: Text(words.create)),
                   MenuItemButton(onPressed: can ? open : null, shortcut: key(.keyO), child: Text(words.open)),
+                  if (b == null && Sharing.there)
+                    MenuItemButton(onPressed: can ? join : null, child: Text(words.joinMenu)),
                   if (b != null) ...[
                     const Divider(height: 8),
                     MenuItemButton(
-                      onPressed: can && !b.readOnly ? save : null,
+                      onPressed: can && !b.readOnly && b.sharedAs == null ? save : null,
                       shortcut: key(.keyS),
                       child: Text(words.save),
                     ),
@@ -468,6 +527,10 @@ class _DeskPageState extends State<DeskPage> {
                       onPressed: can && b.path != null && !b.readOnly ? earlier : null,
                       child: Text(words.statesMenu),
                     ),
+                    if (Sharing.there && b.sharedAs != null)
+                      MenuItemButton(onPressed: can ? people : null, child: Text(words.peopleMenu))
+                    else if (Sharing.there)
+                      MenuItemButton(onPressed: can && !b.readOnly ? share : null, child: Text(words.shareMenu)),
                     MenuItemButton(onPressed: can ? compare : null, child: Text(words.diffMenu)),
                     CheckboxMenuButton(
                       value: Book.savesItself,
@@ -477,7 +540,10 @@ class _DeskPageState extends State<DeskPage> {
                       },
                       child: Text(words.saveItself),
                     ),
-                    MenuItemButton(onPressed: can && !b.readOnly ? password : null, child: Text(words.passwordMenu)),
+                    MenuItemButton(
+                      onPressed: can && !b.readOnly && b.sharedAs == null ? password : null,
+                      child: Text(words.passwordMenu),
+                    ),
                     if (Assistants.there && b.earlierOf == null)
                       MenuItemButton(
                         onPressed: can ? () => showAssistants(context, b) : null,
@@ -542,6 +608,12 @@ class _DeskPageState extends State<DeskPage> {
                   icon: const Icon(Icons.folder_open),
                   label: Text(words.open),
                 ),
+                if (Sharing.there)
+                  OutlinedButton.icon(
+                    onPressed: busy ? null : join,
+                    icon: const Icon(Icons.group_add_outlined),
+                    label: Text(words.join),
+                  ),
               ],
             ),
             const SizedBox(height: 12),
@@ -575,6 +647,22 @@ class _DeskPageState extends State<DeskPage> {
                   ),
               ],
             ),
+            if (shared.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Text(words.sharedTitle, style: TextTheme.of(context).titleMedium),
+              for (final one in shared)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.group_outlined),
+                  title: Text(one['name'] as String),
+                  trailing: IconButton(
+                    onPressed: busy ? null : () => forgetShared(one),
+                    icon: const Icon(Icons.close, size: 18),
+                    tooltip: words.sharedForget,
+                  ),
+                  onTap: busy ? null : () => run(() async => take(await Book.shared(one['id'] as String))),
+                ),
+            ],
             if (left.isNotEmpty) ...[
               const SizedBox(height: 12),
               Text(words.leftTitle, style: TextTheme.of(context).titleMedium),

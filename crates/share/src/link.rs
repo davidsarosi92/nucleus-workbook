@@ -3,16 +3,28 @@
 
 //! An invitation: where the hub is, which certificate is its, and a code that
 //! works once. All of it is in one link, so that nothing has to be typed in.
+//! There is one to join a workbook, and one to bring a new workbook to a hub.
 
 use std::fmt;
 use std::str::FromStr;
 
 /// What a link begins with. The system hands such links to the program.
-pub const SCHEME: &str = "nucleus-workbook://join/";
+pub const SCHEME: &str = "nucleus-workbook://";
 
-/// An invitation to one workbook.
+/// What a link is for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum For {
+    /// Joining a workbook.
+    Join,
+    /// Sharing one of one's own at the hub.
+    Share,
+}
+
+/// An invitation.
 #[derive(Clone, PartialEq, Eq)]
 pub struct Link {
+    /// What it is for.
+    pub what: For,
     /// Where the hub may be found, the likeliest first: names or addresses, with their ports.
     pub at: Vec<(String, u16)>,
     /// The SHA-256 of the hub's certificate.
@@ -51,7 +63,11 @@ impl fmt::Display for Link {
                 false => format!("{host}:{port}"),
             })
             .collect();
-        write!(f, "{SCHEME}{}/{}/{}", at.join(","), hex(&self.fingerprint), hex(&self.code))
+        let what = match self.what {
+            For::Join => "join",
+            For::Share => "share",
+        };
+        write!(f, "{SCHEME}{what}/{}/{}/{}", at.join(","), hex(&self.fingerprint), hex(&self.code))
     }
 }
 
@@ -79,10 +95,16 @@ impl FromStr for Link {
         let s: String = s.chars().filter(|c| !c.is_whitespace()).collect();
         let rest = s.strip_prefix(SCHEME).ok_or(())?;
         let parts: Vec<&str> = rest.trim_end_matches('/').split('/').collect();
-        let [at, fingerprint, code] = parts[..] else { return Err(()) };
+        let [what, at, fingerprint, code] = parts[..] else { return Err(()) };
+        let what = match what {
+            "join" => For::Join,
+            "share" => For::Share,
+            _ => return Err(()),
+        };
         let at: Vec<_> = at.split(',').map(place).collect::<Option<_>>().ok_or(())?;
         let bytes = |s: &str| unhex(s).ok_or(());
         Ok(Self {
+            what,
             at,
             fingerprint: bytes(fingerprint)?.try_into().map_err(|_| ())?,
             code: bytes(code)?.try_into().map_err(|_| ())?,
@@ -97,6 +119,7 @@ mod tests {
     #[test]
     fn a_link_is_read_as_it_was_written() {
         let link = Link {
+            what: For::Join,
             at: vec![("192.168.0.10".into(), 7474), ("fe80::1".into(), 7474), ("office.example".into(), 1)],
             fingerprint: [0xab; 32],
             code: [7; 16],
@@ -118,6 +141,7 @@ mod tests {
             &text.replace("office", "of%20fice"),
             &text.replace("/abab", "/xyab"),
             &text.replace("[fe80::1]", "fe80::1"),
+            &text.replace("join", "jump"),
         ] {
             assert_eq!(bad.parse::<Link>(), Err(()), "{bad}");
         }

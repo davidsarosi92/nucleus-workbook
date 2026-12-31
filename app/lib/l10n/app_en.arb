@@ -1971,5 +1971,90 @@
       }
     }
   },
-  "errNeedsAnother": "It builds on one that is not accepted."
+  "errNeedsAnother": "It builds on one that is not accepted.",
+  "share": "Share",
+  "shareMenu": "Share…",
+  "peopleMenu": "People and devices…",
+  "shareTitle": "Share this workbook",
+  "shareText": "Others can work in this workbook, each on their own computer. Whoever you invite sees all of it. Your file stays as it is; the shared workbook goes on separately from it.",
+  "shareName": "Name of the workbook",
+  "sharePerson": "Your name, as others see it",
+  "shareHere": "From this computer",
+  "shareHereText": "The others reach it while this computer is on and the program is open.",
+  "shareThere": "From a computer that is always on",
+  "shareThereText": "You need a link from whoever runs that computer.",
+  "shareLink": "Link",
+  "sharedState": "Shared",
+  "sharedTitle": "Shared workbooks",
+  "sharedForget": "Remove from this computer",
+  "sharedForgetTitle": "Remove {name} from this computer?",
+  "@sharedForgetTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "sharedForgetText": "The others keep it. Whatever has not reached them from here is lost. To come back you need a new invitation.",
+  "join": "Join",
+  "joinMenu": "Join by a link…",
+  "joinTitle": "Join a shared workbook",
+  "joinText": "Paste the link you were given. The workbook is copied to this computer.",
+  "peopleTitle": "People and devices",
+  "roleOwner": "Owner",
+  "roleEditor": "Editor",
+  "personInvited": "Invited, not here yet",
+  "invite": "Invite",
+  "inviteWhom": "Whom do you invite?",
+  "inviteText": "Whoever is invited sees all of the workbook and can change it. What they have seen cannot be taken back later.",
+  "inviteDevice": "A link for one more device",
+  "inviteMade": "Send this link to {name}. It works once, for 7 days, and lets in whoever has it.",
+  "@inviteMade": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "inviteCopy": "Copy the link",
+  "drop": "Shut out",
+  "dropPerson": "Shut out {name}?",
+  "@dropPerson": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "dropText": "They get nothing more, and what they change does not arrive. What is on their device already stays there.",
+  "hubHere": "This workbook is shared from this computer (port {port}).",
+  "@hubHere": {
+    "placeholders": {
+      "port": {
+        "type": "int"
+      }
+    }
+  },
+  "end": "Stop sharing",
+  "endTitle": "Stop sharing?",
+  "endText": "Nobody gets changes any more. The copies there are stay with everyone, and with you.",
+  "errNotALink": "That is not a link for this.",
+  "errInvitationUsed": "This invitation was already used. Ask for another.",
+  "errInvitationLate": "This invitation is too old. Ask for another.",
+  "errInvitationUnknown": "This invitation is not valid. There may be a newer one in its place.",
+  "errHubUnreachable": "The computer it is shared from cannot be reached. See that it is on, the program is open there, and both are on the same network.",
+  "errNotOwner": "Only an owner of the workbook can do this.",
+  "errLastOwner": "There has to be an owner.",
+  "errPort": "Another program is using the port, so others cannot reach the workbook now.",
+  "errHub": "The computer it is shared from had a problem: {why}",
+  "@errHub": {
+    "placeholders": {
+      "why": {
+        "type": "String"
+      }
+    }
+  },
+  "errHubDisk": "The computer it is shared from has a problem with its disk; it may be full.",
+  "errShared": "This cannot be done with a shared workbook. Save a copy of it.",
+  "inviteCopied": "Copied"
 }

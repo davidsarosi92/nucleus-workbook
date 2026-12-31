@@ -6,27 +6,35 @@
 //! and how it gets that, [`join`].
 
 use std::fmt;
-use std::io::{self, Read, Write};
+use std::fs::File;
+use std::io::{self, Write};
 use std::net::{TcpStream, ToSocketAddrs};
+use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
-use nucleus_client::{Client, Config, Error, Secured, Tls};
+use nucleus_client::{Client, Config, Error, Secured, Stream, Tls};
 use nucleus_tls_client::ClientTls;
 use rcgen::{KeyPair, PKCS_ECDSA_P384_SHA384};
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 use workbook_book::Fault;
 
-use crate::link::{Link, hex};
+use crate::link::{For, Link, hex, unhex};
 
 /// The first words of a connection, before its TLS: which workbook it is
 /// about, as one hub has several behind one port. A line of at most 64 bytes.
 pub const HELLO: &str = "NCWB1 ";
 /// Said in the place of a workbook by one that has an invitation only.
 pub const JOIN: &str = "join";
-/// The longest answer to one that joins.
-const LONGEST: u64 = 64 << 10;
+/// Said by one that brings a new workbook.
+pub const NEW: &str = "new";
+/// Said before a workbook by an owner who asks who it is shared with.
+pub const MANAGE: &str = "manage ";
+/// The longest answer.
+const LONGEST: usize = 1 << 20;
+/// How long the hub may take to take a workbook in.
+const TAKING_IN: Duration = Duration::from_secs(600);
 
 /// Says what it comes for, then goes on as `tls`.
 struct Named {
@@ -84,12 +92,7 @@ impl Way {
     /// A session at the hub. Nothing heard for `silence` is taken for a lost
     /// connection, so a round's wait has to be shorter.
     pub fn connect(&self, silence: Duration) -> Result<Client, Error> {
-        let tls = || -> io::Result<ClientTls> {
-            ClientTls::pinned(self.fingerprint)
-                .with_client_certificate(self.certificate.as_bytes(), self.key.as_bytes())?
-                .latest_only()
-        };
-        let tls = to_book(tls()?, &self.book);
+        let tls = to_book(self.tls()?, &self.book);
         let mut last = Error::Io(io::ErrorKind::NotFound.into());
         for (host, port) in &self.at {
             let there = Client::connect(Config {
@@ -125,17 +128,46 @@ impl Device {
     }
 }
 
-/// Uses an invitation: `person` is who comes, `machine` what their device is
-/// called. The answer is the way in from then on, and the workbook's name.
-/// Asked again with the same `device`, the hub answers the same.
-pub fn join(link: &Link, device: &Device, person: &str, machine: &str) -> Result<(Way, String), Fault> {
+/// The codes a hub may answer with, as the window knows them.
+fn known(code: &str) -> &'static str {
+    match code {
+        "used" => "invitation_used",
+        "late" => "invitation_late",
+        "unknown" => "invitation_unknown",
+        "not_owner" => "not_owner",
+        "last_owner" => "last_owner",
+        "no_person" => "no_person",
+        "no_device" => "no_device",
+        "not_a_workbook" => "not_a_workbook",
+        "not_only_data" => "not_only_data",
+        "newer" => "newer",
+        "disk" => "hub_disk",
+        _ => "hub",
+    }
+}
+
+/// A line of JSON.
+fn line(s: &mut dyn Stream) -> io::Result<Value> {
+    let (mut line, mut byte) = (Vec::new(), [0]);
+    while line.len() < LONGEST && s.read(&mut byte)? == 1 && byte[0] != b'\n' {
+        line.push(byte[0]);
+    }
+    if line.is_empty() {
+        return Err(io::ErrorKind::UnexpectedEof.into());
+    }
+    Ok(serde_json::from_slice(&line)?)
+}
+
+/// Asks the hub one thing, wherever of `at` it answers, and sends it `file` if
+/// it is ready for that. Which of `at` it was, and the answer.
+fn ask(
+    at: &[(String, u16)],
+    tls: &Named,
+    q: &Value,
+    file: Option<&Path>,
+) -> Result<(usize, Map<String, Value>), Fault> {
     let wait = Duration::from_secs(10);
-    let tls = ClientTls::pinned(link.fingerprint).latest_only().map_err(|e| e.to_string())?;
-    let tls = Named { tls, to: JOIN.into() };
-    let ask = json!({"code": hex(&link.code), "key": hex(device.key.public_key_raw()),
-                     "person": person, "machine": machine});
-    let mut why = String::new();
-    let asked = |host: &str, port: u16| -> io::Result<Value> {
+    let one = |host: &str, port: u16| -> io::Result<Value> {
         let mut last = io::Error::from(io::ErrorKind::NotFound);
         for at in (host, port).to_socket_addrs()? {
             let tcp = match TcpStream::connect_timeout(&at, wait) {
@@ -145,51 +177,113 @@ pub fn join(link: &Link, device: &Device, person: &str, machine: &str) -> Result
                     continue;
                 }
             };
-            tcp.set_read_timeout(Some(wait))?;
+            // Taking a large workbook in takes the hub a while.
+            tcp.set_read_timeout(Some(if file.is_some() { TAKING_IN } else { wait }))?;
             tcp.set_write_timeout(Some(wait))?;
             let mut s = tls.connect(tcp, host)?.stream;
-            s.write_all(format!("{ask}\n").as_bytes())?;
+            s.write_all(format!("{q}\n").as_bytes())?;
             s.flush()?;
-            let mut line = Vec::new();
-            let mut byte = [0];
-            while line.len() < LONGEST as usize && s.read(&mut byte)? == 1 && byte[0] != b'\n' {
-                line.push(byte[0]);
+            let mut is = line(&mut *s)?;
+            if let (Some(file), true) = (file, is["go"] == true) {
+                io::copy(&mut File::open(file)?, &mut s)?;
+                s.flush()?;
+                is = line(&mut *s)?;
             }
-            return Ok(serde_json::from_slice(&line)?);
+            return Ok(is);
         }
         Err(last)
     };
-    for (i, (host, port)) in link.at.iter().enumerate() {
-        let is = match asked(host, *port) {
-            Ok(is) => is,
-            Err(e) => {
-                why = e.to_string();
-                continue;
+    let mut why = String::new();
+    for (i, (host, port)) in at.iter().enumerate() {
+        match one(host, *port) {
+            Ok(Value::Object(is)) => {
+                return match is.get("error").and_then(Value::as_str) {
+                    Some(code) => {
+                        let text = is.get("text").and_then(Value::as_str).unwrap_or("the hub said no");
+                        Err(Fault::new(known(code), text.into()))
+                    }
+                    None => Ok((i, is)),
+                };
             }
-        };
-        if let Some(code) = is["error"].as_str() {
-            let code = match code {
-                "used" => "invitation_used",
-                "late" => "invitation_late",
-                "failed" => "hub",
-                _ => "invitation_unknown",
-            };
-            return Err(Fault::new(code, "the hub did not accept the invitation".into()));
+            Ok(_) => why = "the hub's answer is none".into(),
+            Err(e) => why = e.to_string(),
         }
-        let text = |name: &str| {
-            is[name].as_str().map(str::to_owned).ok_or_else(|| Fault::from(format!("the hub gave no {name}")))
-        };
-        let mut at = link.at.clone();
-        at.swap(0, i);
-        let way = Way {
-            at,
-            fingerprint: link.fingerprint,
-            book: text("book")?,
-            device: text("device")?,
-            certificate: text("certificate")?,
-            key: device.key.serialize_pem(),
-        };
-        return Ok((way, text("name")?));
     }
     Err(Fault::new("hub_unreachable", why))
+}
+
+/// The way in that the hub gave, and the workbook's name.
+fn way(link: &Link, device: &Device, i: usize, is: &Map<String, Value>) -> Result<(Way, String), Fault> {
+    let text = |name: &str| {
+        let is = is.get(name).and_then(Value::as_str).map(str::to_owned);
+        is.ok_or_else(|| Fault::from(format!("the hub gave no {name}")))
+    };
+    let mut at = link.at.clone();
+    at.swap(0, i);
+    let way = Way {
+        at,
+        fingerprint: link.fingerprint,
+        book: text("book")?,
+        device: text("device")?,
+        certificate: text("certificate")?,
+        key: device.key.serialize_pem(),
+    };
+    Ok((way, text("name")?))
+}
+
+fn pinned(link: &Link, to: &str) -> Result<Named, Fault> {
+    let tls = ClientTls::pinned(link.fingerprint).latest_only().map_err(|e| e.to_string())?;
+    Ok(Named { tls, to: to.into() })
+}
+
+/// Uses an invitation: `person` is who comes, `machine` what their device is
+/// called. The answer is the way in from then on, and the workbook's name.
+/// Asked again with the same `device`, the hub answers the same.
+pub fn join(link: &Link, device: &Device, person: &str, machine: &str) -> Result<(Way, String), Fault> {
+    let q = json!({"code": hex(&link.code), "key": hex(device.key.public_key_raw()),
+                   "person": person, "machine": machine});
+    let (i, is) = ask(&link.at, &pinned(link, JOIN)?, &q, None)?;
+    way(link, device, i, &is)
+}
+
+/// Brings a workbook to the hub, from `file`, which has no password: from then
+/// on it is shared there as `name`, and `person` is its owner. Else as [`join`].
+pub fn bring(
+    link: &Link,
+    device: &Device,
+    file: &Path,
+    name: &str,
+    person: &str,
+    machine: &str,
+) -> Result<(Way, String), Fault> {
+    let size = file.metadata().map_err(|e| Fault::new("disk", e.to_string()))?.len();
+    let q = json!({"code": hex(&link.code), "key": hex(device.key.public_key_raw()), "name": name,
+                   "person": person, "machine": machine, "size": size});
+    let (i, is) = ask(&link.at, &pinned(link, NEW)?, &q, Some(file))?;
+    way(link, device, i, &is)
+}
+
+impl Way {
+    fn tls(&self) -> io::Result<ClientTls> {
+        ClientTls::pinned(self.fingerprint)
+            .with_client_certificate(self.certificate.as_bytes(), self.key.as_bytes())?
+            .latest_only()
+    }
+
+    /// The link for somebody invited by this `code`, as the hub gave it.
+    pub fn link(&self, code: &str) -> Option<Link> {
+        let code = unhex(code)?.try_into().ok()?;
+        // An address of this very computer is nothing to anybody else.
+        let mut at = self.at.clone();
+        at.retain(|(h, _)| h != "127.0.0.1" || self.at.len() == 1);
+        Some(Link { what: For::Join, at, fingerprint: self.fingerprint, code })
+    }
+
+    /// Asks the hub about whom the workbook is shared with, or changes that:
+    /// for its owners alone. What may be asked is in the hub's `Host::manage`.
+    pub fn manage(&self, q: &Value) -> Result<Value, Fault> {
+        let tls = Named { tls: self.tls().map_err(|e| e.to_string())?, to: format!("{MANAGE}{}", self.book) };
+        let (_, mut is) = ask(&self.at, &tls, q, None)?;
+        Ok(is.remove("ok").unwrap_or_default())
+    }
 }

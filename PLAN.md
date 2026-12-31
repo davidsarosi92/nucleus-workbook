@@ -484,7 +484,7 @@ In shared workbooks only. Alone, there is no login.
 - TLS 1.3 only on a network; the invitation fixes the certificate's fingerprint. The hub's one certificate, made by itself, signs the devices'.
 - A device makes its private key itself and never sends it: joining (4.1) sends the public one with the code. (0.3's trial carries it in a file.)
 - The change log is written by the hub's own right, not by the user's, or a device could write into it (4.3).
-- Passwords and keys only in the system's keychain.
+- Passwords and keys only in the system's keychain. (But a shared workbook's device key, and the hub's: 4.1.)
 - Changes of membership and roles are logged.
 - A backup every day by itself, at the hub and of workbooks not shared.
 
@@ -1088,7 +1088,10 @@ The trial's code is in `trial/` and is thrown away. What 0.2 made stays, in `cra
 
 **4.1 Hub, invitations, devices** — the hub in the app and as a service (macOS, Windows, Linux), its backups; uploading a workbook; invitation, users, devices, shutting one out. *Done when* a second machine joins by a link alone, without a setting typed in.
 
-- *So far* (2026-12-31): the hub itself in `crates/hub` (`Host`, `people`) and joining (`crates/share`, `link` and `reach`), with their tests on one machine. *Still to do:* the window, the service, a daily backup by itself, and that the owner's own workbook goes on as a device.
+- **Done** (2026-12-31), tried on one computer between separate programs: sharing from the window, joining by a link alone, people and devices, the hub without a window, a backup each day. *Still to do:* a real second computer; starting the hub at login, tried on no system yet; on Windows and Linux the installer has to teach the system our links (6.1).
+- **Whoever asks first runs the hub**, as each window is a program of its own; the service is the same code without a window.
+- **Sharing makes another workbook.** The file one had stays as it was, and is not kept up to date.
+- **A device's key is in a file** only its user can read, not in the keychain as §10 says: the workbook's whole copy lies beside it in the same way, so the keychain alone would protect little. To be looked at again with the outside review (6.2).
 - One hub has several workbooks behind one port, so a connection says in clear, before its TLS, which one it is for: an id that means nothing elsewhere.
 - A code works once and for 7 days, and only its hash is kept. The device makes its own private key, which never leaves it.
 

@@ -15,7 +15,7 @@ use workbook_book::{Fault, Id};
 use crate::Identity;
 
 /// How long an invitation can be used.
-const DAYS: u32 = 7;
+pub(crate) const DAYS: u32 = 7;
 /// The longest name of a person or a machine that is taken.
 const LONGEST: usize = 100;
 
@@ -129,15 +129,21 @@ fn together<T>(c: &mut Client, f: impl FnOnce(&mut Client) -> Result<T, Fault>) 
     done
 }
 
-fn hash(code: &[u8]) -> String {
+pub(crate) fn hash(code: &[u8]) -> String {
     nucleus_crypto::sha256(code).iter().map(|b| format!("{b:02x}")).collect()
 }
 
 /// A name as it is shown: one line, not too long, never empty.
-fn tidy(name: &str) -> String {
+pub(crate) fn tidy(name: &str) -> String {
     let one: String = name.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
     let one: String = one.trim().chars().take(LONGEST).collect();
     if one.is_empty() { "?".into() } else { one }
+}
+
+/// This day, `2026-12-31`.
+pub fn today(c: &mut Client) -> Result<String, Fault> {
+    let r = rows(c, "SELECT current_date::text", &[])?;
+    r.into_iter().next().and_then(|mut r| r.remove(0)).ok_or_else(|| "no date".into())
 }
 
 /// Makes the tables; again it does nothing. `c` is a session inside the hub.
@@ -165,8 +171,20 @@ pub fn add(c: &mut Client, name: &str, role: Role) -> Result<Id, Fault> {
 
 /// A code that lets one more device of theirs in. Those given before and not used stop working.
 pub fn invite(c: &mut Client, person: Id) -> Result<[u8; 16], Fault> {
+    let code = code()?;
+    invite_by(c, person, &code)?;
+    Ok(code)
+}
+
+/// One that nobody guesses.
+pub fn code() -> Result<[u8; 16], Fault> {
     let mut code = [0; 16];
     getrandom::fill(&mut code).map_err(|e| e.to_string())?;
+    Ok(code)
+}
+
+/// The same, by a code there is.
+pub fn invite_by(c: &mut Client, person: Id, code: &[u8]) -> Result<(), Fault> {
     let id = person.to_string();
     together(c, |c| {
         if rows(c, "SELECT id::text FROM wb_user WHERE id = $1::uuid AND state <> 'out'", &[&id])?.is_empty()
@@ -177,9 +195,16 @@ pub fn invite(c: &mut Client, person: Id) -> Result<[u8; 16], Fault> {
         let sql = format!(
             "INSERT INTO wb_invite (code, person, until) VALUES ($1, $2::uuid, now() + interval '{DAYS} days')"
         );
-        rows(c, &sql, &[&hash(&code), &id]).map(drop)
-    })?;
-    Ok(code)
+        rows(c, &sql, &[&hash(code), &id]).map(drop)
+    })
+}
+
+/// Whose device it is and what they are, if it was not shut out.
+pub fn whose(c: &mut Client, device: &str) -> Result<Option<(Id, Role)>, Fault> {
+    let sql = "SELECT u.id::text, u.role FROM wb_device d JOIN wb_user u ON u.id = d.person \
+               WHERE d.id = $1 AND NOT d.out AND u.state = 'active'";
+    let r = rows(c, sql, &[device])?;
+    Ok(r.first().and_then(|r| r[0].as_ref()?.parse().ok().zip(Role::named(r[1].as_ref()?))))
 }
 
 /// Lets in a device that has `code`: its name at the hub, and the certificate
@@ -252,8 +277,14 @@ pub fn all(c: &mut Client) -> Result<Vec<Person>, Fault> {
     Ok(all)
 }
 
-/// Shuts out one device: see [`crate::shut_out`].
+/// Shuts out one device: see [`crate::shut_out`]. The last one of all owners
+/// stays, or nobody could invite any more.
 pub fn drop_device(c: &mut Client, device: &str) -> Result<(), Fault> {
+    let owners = all(c)?.into_iter().filter(|p| p.role == Role::Owner);
+    let theirs: Vec<_> = owners.flat_map(|p| p.devices).filter(|d| !d.out).collect();
+    if theirs.len() == 1 && theirs[0].id == device {
+        return Err(Fault::new("last_owner", "there has to be a device of an owner's".into()));
+    }
     if rows(c, "UPDATE wb_device SET out = true WHERE id = $1 RETURNING id", &[device])?.is_empty() {
         return Err(Fault::new("no_device", "no device is called so".into()));
     }

@@ -6,10 +6,11 @@
 
 use std::collections::BTreeMap;
 use std::fs::File;
-use std::io;
+use std::io::{self, Read};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, UdpSocket};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use nucleus_client::{Client, Config};
 use nucleus_embedded::Database;
@@ -18,7 +19,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use workbook_book::file::{self, Mark};
 use workbook_book::{Fault, Id};
-use workbook_share::link::{Link, unhex};
+use workbook_share::copy;
+use workbook_share::link::{For, Link, hex, unhex};
 
 use crate::door::{Door, Rooms};
 use crate::people::{self, Person, Role};
@@ -29,6 +31,8 @@ use crate::{Identity, shut_out_all};
 const OPTIONS: &str = "cache=128MB; history=30d";
 /// The port a hub opens if nothing else is said.
 pub const PORT: u16 = 7474;
+/// The largest file that is taken.
+const LARGEST: u64 = 16 << 30;
 /// How many daily backups of a workbook are kept.
 const BACKUPS: usize = 14;
 
@@ -36,7 +40,7 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-fn io(e: io::Error) -> Fault {
+pub(crate) fn io(e: io::Error) -> Fault {
     Fault::new("disk", e.to_string())
 }
 
@@ -54,7 +58,7 @@ fn folder(path: &Path) -> io::Result<()> {
 }
 
 /// A file only this user reads, whole or not at all.
-fn secret(path: &Path, text: &str) -> io::Result<()> {
+pub(crate) fn secret(path: &Path, text: &str) -> io::Result<()> {
     let new = path.with_extension("new");
     let _ = std::fs::remove_file(&new);
     let mut o = std::fs::OpenOptions::new();
@@ -114,8 +118,26 @@ fn session(db: &Database) -> Result<Client, Fault> {
 #[derive(Default)]
 struct Books(Mutex<BTreeMap<String, Arc<Room>>>);
 
+/// A code by which somebody may bring a workbook: its hash, and until when.
+#[derive(Clone, Serialize, Deserialize)]
+struct Brings {
+    code: String,
+    until: u64,
+}
+
+fn now() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs())
+}
+
+fn no(f: &Fault) -> Value {
+    json!({"error": f.code, "text": f.text})
+}
+
 /// What the door asks.
 struct Inside {
+    root: PathBuf,
+    /// Held over what changes them, in their file too.
+    brings: Mutex<Vec<Brings>>,
     books: Books,
     identity: Identity,
 }
@@ -132,31 +154,164 @@ impl Rooms for Inside {
     }
 
     fn join(&self, ask: &Value) -> Value {
-        let text = |n: &str| ask[n].as_str().unwrap_or_default();
-        let (Some(code), Some(key)) = (unhex(text("code")), unhex(text("key"))) else {
-            return json!({"error": "unknown"});
+        match self.join_by(ask) {
+            Ok(Some(is)) => is,
+            Ok(None) => json!({"error": "unknown"}),
+            // Its own trouble, not the invitation's: that may be used again.
+            Err(e) => json!({"error": "failed", "text": e.text}),
+        }
+    }
+
+    fn bring(&self, ask: &Value, go: &mut dyn FnMut() -> io::Result<()>, file: &mut dyn Read) -> Value {
+        self.bring_by(ask, go, file).unwrap_or_else(|e| no(&e))
+    }
+
+    fn manage(&self, name: &str, who: &str, ask: &Value) -> Value {
+        let done = || {
+            let room =
+                self.get(name).ok_or_else(|| Fault::new("not_shared", "it is not shared here".into()))?;
+            let id: Id = name.parse().map_err(|_| "no id")?;
+            let is = people::whose(&mut lock(&room.inside), who)?;
+            if is.is_none_or(|(_, r)| r != Role::Owner) {
+                return Err(Fault::new("not_owner", "only an owner may".into()));
+            }
+            self.managed(id, &room, ask)
         };
+        done().map_or_else(|e| no(&e), |v| json!({"ok": v}))
+    }
+}
+
+fn code_and_key(ask: &Value) -> Option<(Vec<u8>, Vec<u8>)> {
+    let of = |n: &str| ask[n].as_str().and_then(unhex);
+    of("code").zip(of("key"))
+}
+
+impl Inside {
+    /// None: there is no such invitation.
+    fn join_by(&self, ask: &Value) -> Result<Option<Value>, Fault> {
+        let text = |n: &str| ask[n].as_str().unwrap_or_default();
+        let Some((code, key)) = code_and_key(ask) else { return Ok(None) };
         // The code does not say which workbook it is for: that is asked of each.
         let all: Vec<_> = lock(&self.books.0).iter().map(|(n, r)| (n.clone(), Arc::clone(r))).collect();
         for (book, room) in all {
             let mut c = lock(&room.inside);
-            match people::join(&mut c, &self.identity, &code, &key, text("person"), text("machine")) {
-                Ok(Err(people::No::Unknown)) => {}
-                Ok(is) => return people::answer(is, &book, &room.name),
-                // Its own trouble, not the invitation's: that may be used again.
-                Err(e) => {
-                    eprintln!("joining: {}", e.text);
-                    return json!({"error": "failed"});
-                }
+            match people::join(&mut c, &self.identity, &code, &key, text("person"), text("machine"))? {
+                Err(people::No::Unknown) => {}
+                is => return Ok(Some(people::answer(is, &book, &room.name))),
             }
         }
-        json!({"error": "unknown"})
+        Ok(None)
     }
+
+    fn bring_by(
+        &self,
+        ask: &Value,
+        go: &mut dyn FnMut() -> io::Result<()>,
+        file: &mut dyn Read,
+    ) -> Result<Value, Fault> {
+        // Asked again after an answer was lost: it is here by now.
+        if let Some(is) = self.join_by(ask)? {
+            return Ok(is);
+        }
+        let unknown = || Fault::new("unknown", "no such invitation".into());
+        let (code, _) = code_and_key(ask).ok_or_else(unknown)?;
+        let mut brings = lock(&self.brings);
+        let hash = people::hash(&code);
+        let one = brings.iter().find(|b| b.code == hash).ok_or_else(unknown)?;
+        if one.until < now() {
+            return Err(Fault::new("late", "it is too old".into()));
+        }
+        let size = ask["size"].as_u64().filter(|s| *s <= LARGEST).ok_or("no size, or too large")?;
+        let got = self.root.join(format!("in-{}", Id::new()));
+        let done = (|| {
+            go().map_err(io)?;
+            let mut o = std::fs::OpenOptions::new();
+            o.write(true).create_new(true);
+            #[cfg(unix)]
+            std::os::unix::fs::OpenOptionsExt::mode(&mut o, 0o600);
+            let mut f = o.open(&got).map_err(io)?;
+            if io::copy(&mut file.take(size), &mut f).map_err(io)? != size {
+                return Err("it did not come whole".into());
+            }
+            drop(f);
+            let text = |n: &str| ask[n].as_str().unwrap_or_default();
+            let (id, person) = self.take_in(&got, text("name"), text("person"))?;
+            people::invite_by(&mut lock(&self.room(id)?.inside), person, &code)?;
+            self.join_by(ask)?.ok_or_else(unknown)
+        })();
+        let _ = std::fs::remove_file(&got);
+        let done = done?;
+        brings.retain(|b| b.code != hash);
+        self.keep(&brings)?;
+        Ok(done)
+    }
+
+    fn keep(&self, brings: &[Brings]) -> Result<(), Fault> {
+        secret(&self.root.join("codes.json"), &json!(brings).to_string()).map_err(io)
+    }
+
+    fn room(&self, book: Id) -> Result<Arc<Room>, Fault> {
+        self.get(&book.to_string())
+            .ok_or_else(|| Fault::new("not_shared", "no such workbook is shared here".into()))
+    }
+
+    /// Takes a workbook in from its file, called `name`, whose owner is called
+    /// `owner`. Nobody comes in before all of it is done.
+    fn take_in(&self, file: &Path, name: &str, owner: &str) -> Result<(Id, Id), Fault> {
+        let id = Id::new();
+        let at = self.root.join("books").join(id.to_string());
+        folder(&at).map_err(io)?;
+        match fill(&at, file, name, owner) {
+            Ok((room, person)) => {
+                lock(&self.books.0).insert(id.to_string(), Arc::new(room));
+                Ok((id, person))
+            }
+            Err(e) => {
+                let _ = std::fs::remove_dir_all(&at);
+                Err(e)
+            }
+        }
+    }
+
+    /// What an owner may ask: `people`; `add` with a `name` and a `role`;
+    /// `invite` a `person`, whose answer is a code; `drop_person`, `drop_device`.
+    fn managed(&self, book: Id, room: &Room, ask: &Value) -> Result<Value, Fault> {
+        let c = &mut lock(&room.inside);
+        let person = || ask["person"].as_str().and_then(|p| p.parse::<Id>().ok()).ok_or("which person?");
+        match ask["do"].as_str().unwrap_or_default() {
+            "people" => Ok(json!({"book": book, "name": room.name, "people": people::all(c)?})),
+            "add" => {
+                let role = ask["role"].as_str().and_then(Role::named).ok_or("which role?")?;
+                Ok(json!(people::add(c, ask["name"].as_str().unwrap_or_default(), role)?))
+            }
+            "invite" => Ok(json!(hex(&people::invite(c, person()?)?))),
+            "drop_person" => people::drop_person(c, person()?).map(|()| Value::Null),
+            "drop_device" => {
+                people::drop_device(c, ask["device"].as_str().unwrap_or_default()).map(|()| Value::Null)
+            }
+            other => Err(format!("no `{other}`").into()),
+        }
+    }
+}
+
+fn fill(at: &Path, from: &Path, name: &str, owner: &str) -> Result<(Room, Id), Fault> {
+    let person = {
+        let db = Database::open(at.join("db").to_str().ok_or("the folder's name is no text")?, OPTIONS)
+            .map_err(hub)?;
+        file::load(from, None, &db)?;
+        // It may come from anybody who was given a code.
+        file::check(&db)?;
+        let mut c = session(&db)?;
+        people::prepare(&mut c)?;
+        copy::make_ready(&mut c, &["wb_owner", "wb_editor"], &["wb_contributor", "wb_reader"])?;
+        people::add(&mut c, owner, Role::Owner)?
+    };
+    secret(&at.join("name"), &people::tidy(name)).map_err(io)?;
+    Ok((Room::open(at)?, person))
 }
 
 /// The hub on this computer.
 pub struct Host {
-    root: PathBuf,
     inside: Arc<Inside>,
     door: Mutex<Option<Door>>,
     /// One program at a time.
@@ -200,14 +355,15 @@ impl Host {
                 std::fs::remove_dir_all(&at).map_err(io)?;
             }
         }
-        let inside = Arc::new(Inside { books: Books(Mutex::new(books)), identity });
-        Ok(Self { root, inside, door: Mutex::default(), _held: held })
+        let brings = std::fs::read(root.join("codes.json")).ok();
+        let brings = brings.and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+        let inside =
+            Arc::new(Inside { root, brings: Mutex::new(brings), books: Books(Mutex::new(books)), identity });
+        Ok(Self { inside, door: Mutex::default(), _held: held })
     }
 
     fn room(&self, book: Id) -> Result<Arc<Room>, Fault> {
-        self.inside
-            .get(&book.to_string())
-            .ok_or_else(|| Fault::new("not_shared", "no such workbook is shared here".into()))
+        self.inside.room(book)
     }
 
     /// The workbooks here, by name.
@@ -217,38 +373,34 @@ impl Host {
     }
 
     /// Takes a workbook in: a copy of `from` as it is now, called `name`, whose
-    /// owner is called `owner`. Nobody comes in before all of it is done.
+    /// owner is called `owner`. From elsewhere, a link brings one ([`to_share`](Self::to_share)).
     pub fn take_in(&self, from: &Database, name: &str, owner: &str) -> Result<(Id, Id), Fault> {
-        let id = Id::new();
-        let at = self.root.join("books").join(id.to_string());
-        folder(&at).map_err(io)?;
-        let done = self.fill(&at, from, name, owner);
-        match done {
-            Ok((room, person)) => {
-                lock(&self.inside.books.0).insert(id.to_string(), Arc::new(room));
-                Ok((id, person))
-            }
-            Err(e) => {
-                let _ = std::fs::remove_dir_all(&at);
-                Err(e)
-            }
-        }
+        let copy = self.inside.root.join(format!("in-{}", Id::new()));
+        file::save(from, &copy, None, Mark::default())?;
+        let done = self.inside.take_in(&copy, name, owner);
+        let _ = std::fs::remove_file(&copy);
+        done
     }
 
-    fn fill(&self, at: &Path, from: &Database, name: &str, owner: &str) -> Result<(Room, Id), Fault> {
-        let copy = at.join("copy");
-        file::save(from, &copy, None, Mark::default())?;
-        let person = {
-            let db = Database::open(at.join("db").to_str().ok_or("the folder's name is no text")?, OPTIONS)
-                .map_err(hub)?;
-            file::load(&copy, None, &db)?;
-            let mut c = session(&db)?;
-            people::prepare(&mut c)?;
-            people::add(&mut c, owner, Role::Owner)?
-        };
-        std::fs::remove_file(&copy).map_err(io)?;
-        secret(&at.join("name"), name).map_err(io)?;
-        Ok((Room::open(at)?, person))
+    /// A link by which somebody may bring one workbook here and own it.
+    pub fn to_share(&self, also: &[(String, u16)]) -> Result<Link, Fault> {
+        let code = people::code()?;
+        let at = self.places(also)?;
+        let mut all = lock(&self.inside.brings);
+        let mut new: Vec<_> = all.iter().filter(|b| b.until > now()).cloned().collect();
+        new.push(Brings { code: people::hash(&code), until: now() + u64::from(people::DAYS) * 86_400 });
+        self.inside.keep(&new)?;
+        *all = new;
+        Ok(Link { what: For::Share, at, fingerprint: self.inside.identity.fingerprint(), code })
+    }
+
+    /// Where it is reached: `also`, and its own address in this network.
+    fn places(&self, also: &[(String, u16)]) -> Result<Vec<(String, u16)>, Fault> {
+        let at = self.open_at().ok_or_else(|| Fault::new("port", "the hub is closed".into()))?;
+        let mut all = also.to_vec();
+        let own = if at.ip().is_unspecified() { address() } else { Some(at.ip()) };
+        all.extend(own.map(|a| (a.to_string(), at.port())));
+        Ok(all)
     }
 
     /// Stops sharing a workbook: every session of it ends, and it is deleted
@@ -258,7 +410,7 @@ impl Host {
         lock(&self.inside.books.0).remove(&book.to_string());
         shut_out_all(&mut lock(&room.inside)).map_err(hub)?;
         end(room);
-        let at = self.root.join("books").join(book.to_string());
+        let at = self.inside.root.join("books").join(book.to_string());
         // Without its name it is not a workbook any more, whatever happens next.
         std::fs::remove_file(at.join("name")).map_err(io)?;
         let _ = std::fs::remove_dir_all(&at);
@@ -302,12 +454,9 @@ impl Host {
     /// A link by which one more device of a person's joins, once. `also` are
     /// places the hub is reached at from elsewhere, which it cannot know.
     pub fn invite(&self, book: Id, person: Id, also: &[(String, u16)]) -> Result<Link, Fault> {
-        let at = self.open_at().ok_or_else(|| Fault::new("port", "the hub is closed".into()))?;
+        let at = self.places(also)?;
         let code = people::invite(&mut lock(&self.room(book)?.inside), person)?;
-        let mut all = also.to_vec();
-        let own = if at.ip().is_unspecified() { address() } else { Some(at.ip()) };
-        all.extend(own.map(|a| (a.to_string(), at.port())));
-        Ok(Link { at: all, fingerprint: self.inside.identity.fingerprint(), code })
+        Ok(Link { what: For::Join, at, fingerprint: self.inside.identity.fingerprint(), code })
     }
 
     /// Shuts out one device.
@@ -324,7 +473,7 @@ impl Host {
     /// one is kept, of days the last [`BACKUPS`].
     pub fn back_up(&self, book: Id, day: &str) -> Result<PathBuf, Fault> {
         let room = self.room(book)?;
-        let at = self.root.join("backups").join(book.to_string());
+        let at = self.backups_of(book);
         folder(&at).map_err(io)?;
         let to = at.join(format!("{day}.ncwb"));
         file::save(&room.db, &to, None, Mark::default())?;
@@ -340,10 +489,42 @@ impl Host {
         Ok(to)
     }
 
-    /// Puts a backup in the place of a workbook. Its devices go on with it.
-    pub fn go_back(&self, book: Id, backup: &Path) -> Result<(), Fault> {
+    /// Backs up every workbook that has no backup of this day yet. What fails
+    /// is tried again the next time.
+    pub(crate) fn back_up_today(&self) {
+        for (book, _) in self.books() {
+            let Ok(room) = self.room(book) else { continue };
+            let Ok(day) = people::today(&mut lock(&room.inside)) else { continue };
+            drop(room);
+            if self.backups(book).is_ok_and(|all| all.first() != Some(&day)) {
+                let _ = self.back_up(book, &day);
+            }
+        }
+    }
+
+    /// The days there is a backup of, the latest first.
+    pub fn backups(&self, book: Id) -> Result<Vec<String>, Fault> {
+        self.room(book)?;
+        let Ok(all) = std::fs::read_dir(self.backups_of(book)) else { return Ok(vec![]) };
+        let mut all: Vec<_> = all
+            .filter_map(|e| Some(e.ok()?.file_name().to_str()?.strip_suffix(".ncwb")?.to_owned()))
+            .collect();
+        all.sort_by(|a, b| b.cmp(a));
+        Ok(all)
+    }
+
+    fn backups_of(&self, book: Id) -> PathBuf {
+        self.inside.root.join("backups").join(book.to_string())
+    }
+
+    /// Puts the backup of a day in the place of a workbook. Its devices go on with it.
+    pub fn go_back(&self, book: Id, day: &str) -> Result<(), Fault> {
+        if !self.backups(book)?.iter().any(|d| d == day) {
+            return Err(Fault::new("no_backup", format!("there is none of {day}")));
+        }
+        let backup = self.backups_of(book).join(format!("{day}.ncwb"));
         let room = self.room(book)?;
-        let at = self.root.join("books").join(book.to_string());
+        let at = self.inside.root.join("books").join(book.to_string());
         let (new, old) = (at.join("new"), at.join("old"));
         for f in [&new, &old] {
             if f.exists() {
@@ -353,7 +534,7 @@ impl Host {
         {
             let db =
                 Database::open(new.to_str().ok_or("the folder's name is no text")?, OPTIONS).map_err(hub)?;
-            file::load(backup, None, &db)?;
+            file::load(&backup, None, &db)?;
         }
         lock(&self.inside.books.0).remove(&book.to_string());
         shut_out_all(&mut lock(&room.inside)).map_err(hub)?;

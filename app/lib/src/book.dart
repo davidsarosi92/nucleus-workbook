@@ -37,6 +37,17 @@ class Book extends ChangeNotifier {
     await Core.later('earlier.open', {'path': of.path, 'at': at, 'password': password, 'book': of._number}) as int,
   );
 
+  /// A shared workbook on this computer.
+  static Future<Book> shared(String id) async => Book._(await Core.later('share.open', {'id': id}) as int);
+
+  /// Joins one by an invitation.
+  static Future<Book> join(String link, {required String person, required String machine}) async =>
+      Book._(await Core.later('share.join', {'link': link, 'person': person, 'machine': machine}) as int);
+
+  /// This one shared at the hub that gave [link]: another workbook, this stays.
+  Future<Book> share(String link, {required String name, required String person, required String machine}) async =>
+      Book._(await askLater('share.bring', {'link': link, 'name': name, 'person': person, 'machine': machine}) as int);
+
   static bool get keepsEarlier => (Core.ask('desk.settings') as Map)['earlier'] != false;
   static set keepsEarlier(bool on) => Core.ask('desk.set', {'name': 'earlier', 'value': on ? null : false});
 
@@ -83,6 +94,9 @@ class Book extends ChangeNotifier {
     {'path': final String path, 'at': final int at} => (path, at),
     _ => null,
   };
+
+  /// What it is called, if it is shared: then it has no file.
+  String? get sharedAs => (_file['shared'] as Map?)?['name'] as String?;
   bool get readOnly => _file['read_only'] as bool;
   bool get unsaved => _file['unsaved'] as bool;
   bool get hasPassword => _file['password'] as bool;

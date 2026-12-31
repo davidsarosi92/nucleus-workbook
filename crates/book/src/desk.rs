@@ -34,6 +34,7 @@ use crate::engine::{self, Key};
 use crate::fault::Fault;
 use crate::file::{self, Lock, Mark, Whole};
 use crate::only_data;
+use crate::shared::Shared;
 use crate::workbook::Workbook;
 
 /// Files remembered as opened lately.
@@ -49,7 +50,7 @@ pub(crate) fn io(e: io::Error) -> Fault {
 
 /// What `about.json` says.
 #[derive(Clone, Default, Serialize, Deserialize)]
-struct About {
+pub(crate) struct About {
     /// None: never saved.
     path: Option<PathBuf>,
     /// Another has the file open: this one is only looked at.
@@ -278,6 +279,8 @@ impl Desk {
         Ok(Paper {
             desk: self.clone(),
             id,
+            folder: self.folder(id),
+            shared: None,
             recovered,
             saving: Mutex::new(()),
             first: AtomicBool::new(true),
@@ -555,29 +558,33 @@ fn unsaved(book: &mut Workbook, about: &About, id: Id) -> Result<bool, Fault> {
 }
 
 /// What an open workbook has to do with a file.
-struct State {
-    about: About,
+pub(crate) struct State {
+    pub(crate) about: About,
     /// What it is saved with.
-    lock: Option<Lock>,
+    pub(crate) lock: Option<Lock>,
     /// What its file, and its earlier states, are sealed with.
-    sealed: Option<Lock>,
+    pub(crate) sealed: Option<Lock>,
     /// What its working copy is encrypted with.
-    key: Option<Key>,
+    pub(crate) key: Option<Key>,
 }
 
 /// An open workbook.
 pub struct Paper {
-    desk: Desk,
-    id: Id,
-    recovered: bool,
+    pub(crate) desk: Desk,
+    pub(crate) id: Id,
+    /// Where its working copy is.
+    pub(crate) folder: PathBuf,
+    /// It is shared: it has no file, and its working copy is all there is here.
+    pub(crate) shared: Option<Shared>,
+    pub(crate) recovered: bool,
     /// Held over a whole save; the workbook can be changed meanwhile.
-    saving: Mutex<()>,
+    pub(crate) saving: Mutex<()>,
     /// It was not saved yet since it was opened.
-    first: AtomicBool,
-    state: Mutex<State>,
+    pub(crate) first: AtomicBool,
+    pub(crate) state: Mutex<State>,
     /// None once it is closed.
-    book: Mutex<Option<Workbook>>,
-    held: Option<File>,
+    pub(crate) book: Mutex<Option<Workbook>>,
+    pub(crate) held: Option<File>,
 }
 
 impl Paper {
@@ -615,6 +622,9 @@ impl Paper {
 
     /// Whether there is anything its file does not have.
     pub fn unsaved(&self) -> Result<bool, Fault> {
+        if self.shared.is_some() {
+            return Ok(false);
+        }
         let about = lock(&self.state).about.clone();
         Ok(!about.read_only && (about.unsaved || self.with(Workbook::changes)? > about.saved))
     }
@@ -629,6 +639,7 @@ impl Paper {
             "password": s.about.check.is_some(),
             "unsaved": unsaved,
             "recovered": self.recovered,
+            "shared": self.shared.as_ref().map(|s| json!({"id": self.id, "name": s.name})),
             "earlier": s.about.earlier.as_ref().map(|(path, at)| json!({"path": path, "at": at})),
         }))
     }
@@ -637,6 +648,10 @@ impl Paper {
     /// A file somebody else wrote meanwhile is written over only if `over`.
     pub fn save(&self, to: Option<&Path>, over: bool) -> Result<(), Fault> {
         let _one = lock(&self.saving);
+        if self.shared.is_some() {
+            // Every change is kept as it is made.
+            return to.map_or(Ok(()), |to| self.save_copy(&canonical(to)?));
+        }
         let (about, with) = {
             let s = lock(&self.state);
             (s.about.clone(), s.lock.clone())
@@ -687,7 +702,7 @@ impl Paper {
                 unsaved: false,
                 ..about
             };
-            s.about.write(&self.desk.folder(self.id))?;
+            s.about.write(&self.folder)?;
             let had = std::mem::replace(&mut s.sealed, with.clone());
             drop(s);
             // Else what the password is to keep could be read in them.
@@ -724,10 +739,13 @@ impl Paper {
     /// work up a moment: 0.1 s for a million short rows.
     pub fn set_password(&self, password: Option<&str>) -> Result<(), Fault> {
         self.writable()?;
+        if self.shared.is_some() {
+            return Err(Fault::new("shared", "a shared workbook has no file to seal".into()));
+        }
         let with = password.map(Lock::new).transpose().map_err(io)?;
         // Never within a save, which has the database open.
         let _one = lock(&self.saving);
-        let folder = self.desk.folder(self.id);
+        let folder = self.folder.clone();
         let (before, had) = {
             let s = lock(&self.state);
             (s.about.clone(), s.key.clone())
@@ -766,9 +784,12 @@ impl Paper {
         }
         let _turn = self.desk.turn()?;
         lock(&self.book).take();
+        if self.shared.is_some() {
+            return Ok(());
+        }
         // First what says that it is a workbook: with that gone, the rest is
         // cleared away sooner or later.
-        let folder = self.desk.folder(self.id);
+        let folder = self.folder.clone();
         std::fs::remove_file(folder.join("about.json")).map_err(io)
     }
 }
@@ -776,10 +797,9 @@ impl Paper {
 impl Drop for Paper {
     fn drop(&mut self) {
         lock(&self.book).take();
-        let folder = self.desk.folder(self.id);
         self.held.take();
-        if !folder.join("about.json").exists() {
-            let _ = std::fs::remove_dir_all(folder);
+        if self.shared.is_none() && !self.folder.join("about.json").exists() {
+            let _ = std::fs::remove_dir_all(&self.folder);
         }
     }
 }

@@ -4470,6 +4470,306 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'It builds on one that is not accepted.'**
   String get errNeedsAnother;
+
+  /// No description provided for @share.
+  ///
+  /// In en, this message translates to:
+  /// **'Share'**
+  String get share;
+
+  /// No description provided for @shareMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'Share…'**
+  String get shareMenu;
+
+  /// No description provided for @peopleMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'People and devices…'**
+  String get peopleMenu;
+
+  /// No description provided for @shareTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Share this workbook'**
+  String get shareTitle;
+
+  /// No description provided for @shareText.
+  ///
+  /// In en, this message translates to:
+  /// **'Others can work in this workbook, each on their own computer. Whoever you invite sees all of it. Your file stays as it is; the shared workbook goes on separately from it.'**
+  String get shareText;
+
+  /// No description provided for @shareName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name of the workbook'**
+  String get shareName;
+
+  /// No description provided for @sharePerson.
+  ///
+  /// In en, this message translates to:
+  /// **'Your name, as others see it'**
+  String get sharePerson;
+
+  /// No description provided for @shareHere.
+  ///
+  /// In en, this message translates to:
+  /// **'From this computer'**
+  String get shareHere;
+
+  /// No description provided for @shareHereText.
+  ///
+  /// In en, this message translates to:
+  /// **'The others reach it while this computer is on and the program is open.'**
+  String get shareHereText;
+
+  /// No description provided for @shareThere.
+  ///
+  /// In en, this message translates to:
+  /// **'From a computer that is always on'**
+  String get shareThere;
+
+  /// No description provided for @shareThereText.
+  ///
+  /// In en, this message translates to:
+  /// **'You need a link from whoever runs that computer.'**
+  String get shareThereText;
+
+  /// No description provided for @shareLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Link'**
+  String get shareLink;
+
+  /// No description provided for @sharedState.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared'**
+  String get sharedState;
+
+  /// No description provided for @sharedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared workbooks'**
+  String get sharedTitle;
+
+  /// No description provided for @sharedForget.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from this computer'**
+  String get sharedForget;
+
+  /// No description provided for @sharedForgetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove {name} from this computer?'**
+  String sharedForgetTitle(String name);
+
+  /// No description provided for @sharedForgetText.
+  ///
+  /// In en, this message translates to:
+  /// **'The others keep it. Whatever has not reached them from here is lost. To come back you need a new invitation.'**
+  String get sharedForgetText;
+
+  /// No description provided for @join.
+  ///
+  /// In en, this message translates to:
+  /// **'Join'**
+  String get join;
+
+  /// No description provided for @joinMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'Join by a link…'**
+  String get joinMenu;
+
+  /// No description provided for @joinTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Join a shared workbook'**
+  String get joinTitle;
+
+  /// No description provided for @joinText.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste the link you were given. The workbook is copied to this computer.'**
+  String get joinText;
+
+  /// No description provided for @peopleTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'People and devices'**
+  String get peopleTitle;
+
+  /// No description provided for @roleOwner.
+  ///
+  /// In en, this message translates to:
+  /// **'Owner'**
+  String get roleOwner;
+
+  /// No description provided for @roleEditor.
+  ///
+  /// In en, this message translates to:
+  /// **'Editor'**
+  String get roleEditor;
+
+  /// No description provided for @personInvited.
+  ///
+  /// In en, this message translates to:
+  /// **'Invited, not here yet'**
+  String get personInvited;
+
+  /// No description provided for @invite.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite'**
+  String get invite;
+
+  /// No description provided for @inviteWhom.
+  ///
+  /// In en, this message translates to:
+  /// **'Whom do you invite?'**
+  String get inviteWhom;
+
+  /// No description provided for @inviteText.
+  ///
+  /// In en, this message translates to:
+  /// **'Whoever is invited sees all of the workbook and can change it. What they have seen cannot be taken back later.'**
+  String get inviteText;
+
+  /// No description provided for @inviteDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'A link for one more device'**
+  String get inviteDevice;
+
+  /// No description provided for @inviteMade.
+  ///
+  /// In en, this message translates to:
+  /// **'Send this link to {name}. It works once, for 7 days, and lets in whoever has it.'**
+  String inviteMade(String name);
+
+  /// No description provided for @inviteCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy the link'**
+  String get inviteCopy;
+
+  /// No description provided for @drop.
+  ///
+  /// In en, this message translates to:
+  /// **'Shut out'**
+  String get drop;
+
+  /// No description provided for @dropPerson.
+  ///
+  /// In en, this message translates to:
+  /// **'Shut out {name}?'**
+  String dropPerson(String name);
+
+  /// No description provided for @dropText.
+  ///
+  /// In en, this message translates to:
+  /// **'They get nothing more, and what they change does not arrive. What is on their device already stays there.'**
+  String get dropText;
+
+  /// No description provided for @hubHere.
+  ///
+  /// In en, this message translates to:
+  /// **'This workbook is shared from this computer (port {port}).'**
+  String hubHere(int port);
+
+  /// No description provided for @end.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop sharing'**
+  String get end;
+
+  /// No description provided for @endTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop sharing?'**
+  String get endTitle;
+
+  /// No description provided for @endText.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody gets changes any more. The copies there are stay with everyone, and with you.'**
+  String get endText;
+
+  /// No description provided for @errNotALink.
+  ///
+  /// In en, this message translates to:
+  /// **'That is not a link for this.'**
+  String get errNotALink;
+
+  /// No description provided for @errInvitationUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'This invitation was already used. Ask for another.'**
+  String get errInvitationUsed;
+
+  /// No description provided for @errInvitationLate.
+  ///
+  /// In en, this message translates to:
+  /// **'This invitation is too old. Ask for another.'**
+  String get errInvitationLate;
+
+  /// No description provided for @errInvitationUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'This invitation is not valid. There may be a newer one in its place.'**
+  String get errInvitationUnknown;
+
+  /// No description provided for @errHubUnreachable.
+  ///
+  /// In en, this message translates to:
+  /// **'The computer it is shared from cannot be reached. See that it is on, the program is open there, and both are on the same network.'**
+  String get errHubUnreachable;
+
+  /// No description provided for @errNotOwner.
+  ///
+  /// In en, this message translates to:
+  /// **'Only an owner of the workbook can do this.'**
+  String get errNotOwner;
+
+  /// No description provided for @errLastOwner.
+  ///
+  /// In en, this message translates to:
+  /// **'There has to be an owner.'**
+  String get errLastOwner;
+
+  /// No description provided for @errPort.
+  ///
+  /// In en, this message translates to:
+  /// **'Another program is using the port, so others cannot reach the workbook now.'**
+  String get errPort;
+
+  /// No description provided for @errHub.
+  ///
+  /// In en, this message translates to:
+  /// **'The computer it is shared from had a problem: {why}'**
+  String errHub(String why);
+
+  /// No description provided for @errHubDisk.
+  ///
+  /// In en, this message translates to:
+  /// **'The computer it is shared from has a problem with its disk; it may be full.'**
+  String get errHubDisk;
+
+  /// No description provided for @errShared.
+  ///
+  /// In en, this message translates to:
+  /// **'This cannot be done with a shared workbook. Save a copy of it.'**
+  String get errShared;
+
+  /// No description provided for @inviteCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied'**
+  String get inviteCopied;
 }
 
 class _WordsDelegate extends LocalizationsDelegate<Words> {

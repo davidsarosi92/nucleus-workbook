@@ -8,6 +8,7 @@
 //! not end. Here a connection that does not go on with TLS is dropped, and
 //! [`Door::close`] closes the port and every session.
 
+use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::io::{self, Read, Write};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, TcpListener, TcpStream};
@@ -17,10 +18,11 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use nucleus_kv::{Kv, TxnOptions};
+use nucleus_server::transport::Stream;
 use nucleus_server::{Authenticator, Config};
 use nucleus_tls::ServerTls;
 use serde_json::{Value, json};
-use workbook_share::reach::{HELLO, JOIN};
+use workbook_share::reach::{HELLO, JOIN, MANAGE, NEW};
 
 use crate::Identity;
 
@@ -43,6 +45,11 @@ pub trait Rooms: Send + Sync {
     fn room(&self, name: &str) -> Option<Arc<dyn Kv>>;
     /// Answers one that has an invitation: who it is, and with what key.
     fn join(&self, ask: &Value) -> Value;
+    /// Answers one that brings a workbook. `file` is its file, which is sent
+    /// only once `go` was called.
+    fn bring(&self, ask: &Value, go: &mut dyn FnMut() -> io::Result<()>, file: &mut dyn Read) -> Value;
+    /// Answers the device `who`, by its certificate, about the workbook `name`.
+    fn manage(&self, name: &str, who: &str, ask: &Value) -> Value;
 }
 
 /// Devices alone, by the certificates the hub signed: no password opens it,
@@ -206,7 +213,7 @@ fn listen(listener: &TcpListener, behind: &Arc<Behind>, inside: &Arc<Inside>) {
 /// for us to read.
 fn hello(mut stream: &TcpStream) -> io::Result<Option<String>> {
     let (mut said, mut byte) = (Vec::new(), [0]);
-    while said.len() < 64 {
+    while said.len() < 80 {
         if stream.read(&mut byte)? == 0 {
             return Ok(None);
         }
@@ -232,8 +239,8 @@ fn serve(stream: TcpStream, behind: &Behind, id: u32) -> io::Result<()> {
     if stream.peek(&mut first)? == 0 || first[0] != TLS_HANDSHAKE {
         return Ok(());
     }
-    if to == JOIN {
-        return join(stream, behind);
+    if to == JOIN || to == NEW || to.starts_with(MANAGE) {
+        return asked(stream, behind, &to);
     }
     // One that is not there is not told apart from a door that is closed.
     let Some(kv) = behind.rooms.room(&to) else { return Ok(()) };
@@ -241,19 +248,39 @@ fn serve(stream: TcpStream, behind: &Behind, id: u32) -> io::Result<()> {
     nucleus_server::handle_native(stream, kv, &behind.config, id)
 }
 
+/// The two halves of a stream, for reading a file while it can be asked for.
+struct Shared<'a>(&'a RefCell<Box<dyn Stream>>);
+
+impl Read for Shared<'_> {
+    fn read(&mut self, to: &mut [u8]) -> io::Result<usize> {
+        self.0.borrow_mut().read(to)
+    }
+}
+
 /// One question, one answer, a line each.
-fn join(stream: TcpStream, behind: &Behind) -> io::Result<()> {
+fn asked(stream: TcpStream, behind: &Behind, to: &str) -> io::Result<()> {
     stream.set_write_timeout(Some(LOGIN))?;
     let tls = behind.config.tls.as_ref().ok_or(io::ErrorKind::Unsupported)?;
-    let mut s = tls.accept(stream)?.stream;
+    let is = tls.accept(stream)?;
+    let who = is.info.client_name.unwrap_or_default();
+    let s = RefCell::new(is.stream);
     let (mut line, mut byte) = (Vec::new(), [0]);
-    while s.read(&mut byte)? == 1 && byte[0] != b'\n' {
+    while s.borrow_mut().read(&mut byte)? == 1 && byte[0] != b'\n' {
         line.push(byte[0]);
         if line.len() > LONGEST {
             return Ok(());
         }
     }
-    let answer = serde_json::from_slice(&line).map_or(json!({"error": "unknown"}), |q| behind.rooms.join(&q));
-    s.write_all(format!("{answer}\n").as_bytes())?;
-    s.flush()
+    let say = |v: &Value| {
+        let mut s = s.borrow_mut();
+        s.write_all(format!("{v}\n").as_bytes())?;
+        s.flush()
+    };
+    let answer = match serde_json::from_slice(&line) {
+        Err(_) => json!({"error": "unknown"}),
+        Ok(q) if to == JOIN => behind.rooms.join(&q),
+        Ok(q) if to == NEW => behind.rooms.bring(&q, &mut || say(&json!({"go": true})), &mut Shared(&s)),
+        Ok(q) => behind.rooms.manage(to.strip_prefix(MANAGE).unwrap_or_default(), &who, &q),
+    };
+    say(&answer)
 }

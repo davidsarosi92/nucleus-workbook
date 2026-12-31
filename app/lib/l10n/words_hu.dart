@@ -2789,4 +2789,178 @@ class WordsHu extends Words {
 
   @override
   String get errNeedsAnother => 'Olyanra épül, amelyet nem fogadott el.';
+
+  @override
+  String get share => 'Megosztás';
+
+  @override
+  String get shareMenu => 'Megosztás…';
+
+  @override
+  String get peopleMenu => 'Kik látják…';
+
+  @override
+  String get shareTitle => 'Munkafüzet megosztása';
+
+  @override
+  String get shareText =>
+      'A többiek ugyanebben a munkafüzetben dolgozhatnak, mindenki a saját gépén. Akit meghív, az egész munkafüzetet látja. A mostani fájl megmarad, de a megosztott munkafüzet ettől külön él tovább.';
+
+  @override
+  String get shareName => 'A munkafüzet neve';
+
+  @override
+  String get sharePerson => 'Az Ön neve, ahogy a többiek látják';
+
+  @override
+  String get shareHere => 'Erről a gépről';
+
+  @override
+  String get shareHereText =>
+      'A többiek akkor érik el, amikor ez a gép be van kapcsolva, és fut rajta a program.';
+
+  @override
+  String get shareThere => 'Egy mindig bekapcsolt gépről';
+
+  @override
+  String get shareThereText =>
+      'Ahhoz a géphez hivatkozás kell attól, aki üzemelteti.';
+
+  @override
+  String get shareLink => 'Hivatkozás';
+
+  @override
+  String get sharedState => 'Megosztva';
+
+  @override
+  String get sharedTitle => 'Megosztott munkafüzetek';
+
+  @override
+  String get sharedForget => 'Eltávolítás erről a gépről';
+
+  @override
+  String sharedForgetTitle(String name) {
+    return 'Eltávolítja erről a gépről: $name?';
+  }
+
+  @override
+  String get sharedForgetText =>
+      'A többieknél megmarad. Ami innen még nem jutott el hozzájuk, az elvész. Visszatérni új meghívóval lehet.';
+
+  @override
+  String get join => 'Csatlakozás';
+
+  @override
+  String get joinMenu => 'Csatlakozás hivatkozással…';
+
+  @override
+  String get joinTitle => 'Csatlakozás megosztott munkafüzethez';
+
+  @override
+  String get joinText =>
+      'Illessze be a hivatkozást, amelyet kapott. A munkafüzet erre a gépre másolódik.';
+
+  @override
+  String get peopleTitle => 'Emberek és eszközök';
+
+  @override
+  String get roleOwner => 'Tulajdonos';
+
+  @override
+  String get roleEditor => 'Szerkesztő';
+
+  @override
+  String get personInvited => 'Meghívva, még nem csatlakozott';
+
+  @override
+  String get invite => 'Meghívás';
+
+  @override
+  String get inviteWhom => 'Kit hív meg?';
+
+  @override
+  String get inviteText =>
+      'A meghívott az egész munkafüzetet látja és módosíthatja. Amit egyszer látott, azt később nem lehet visszavenni.';
+
+  @override
+  String get inviteDevice => 'Hivatkozás még egy eszközhöz';
+
+  @override
+  String inviteMade(String name) {
+    return 'Küldje el ezt a hivatkozást neki: $name. Egyszer használható, 7 napig, és aki megkapja, be tud lépni vele.';
+  }
+
+  @override
+  String get inviteCopy => 'Hivatkozás másolása';
+
+  @override
+  String get drop => 'Kizárás';
+
+  @override
+  String dropPerson(String name) {
+    return 'Kizárja: $name?';
+  }
+
+  @override
+  String get dropText =>
+      'Többé nem kap semmit, és amit módosít, az nem jut el ide. Ami már a gépén van, az ott marad.';
+
+  @override
+  String hubHere(int port) {
+    return 'Ez a munkafüzet erről a gépről van megosztva ($port-es kapu).';
+  }
+
+  @override
+  String get end => 'Megosztás befejezése';
+
+  @override
+  String get endTitle => 'Befejezi a megosztást?';
+
+  @override
+  String get endText =>
+      'Senki sem kap többé módosítást. Az eddigi másolatok mindenkinél megmaradnak, az Öné is.';
+
+  @override
+  String get errNotALink => 'Ez nem idevaló hivatkozás.';
+
+  @override
+  String get errInvitationUsed =>
+      'Ezt a meghívót már felhasználták. Kérjen másikat.';
+
+  @override
+  String get errInvitationLate => 'Ez a meghívó lejárt. Kérjen másikat.';
+
+  @override
+  String get errInvitationUnknown =>
+      'Ez a meghívó nem érvényes. Lehet, hogy azóta újat adtak helyette.';
+
+  @override
+  String get errHubUnreachable =>
+      'A megosztó gép nem érhető el. Nézze meg, hogy be van-e kapcsolva, fut-e rajta a program, és egy hálózaton vannak-e.';
+
+  @override
+  String get errNotOwner => 'Ezt csak a munkafüzet tulajdonosa teheti meg.';
+
+  @override
+  String get errLastOwner => 'Egy tulajdonosnak maradnia kell.';
+
+  @override
+  String get errPort =>
+      'A kaput egy másik program használja, ezért a többiek most nem érik el a munkafüzetet.';
+
+  @override
+  String errHub(String why) {
+    return 'A megosztó gép hibát jelzett: $why';
+  }
+
+  @override
+  String get errHubDisk =>
+      'A megosztó gépen a lemezzel van baj, talán megtelt.';
+
+  @override
+  String get errShared =>
+      'Megosztott munkafüzetnél ez nem lehetséges. Mentsen belőle másolatot.';
+
+  @override
+  String get inviteCopied => 'Másolva';
 }

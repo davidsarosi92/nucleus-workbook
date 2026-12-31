@@ -667,6 +667,13 @@ pub fn load(path: &Path, password: Option<&str>, db: &Database) -> Result<Option
     Ok(lock)
 }
 
+/// Refuses what [`load`] filled `db` with if it is more than a workbook's data,
+/// before anybody has a session of it.
+pub fn check(db: &Database) -> Result<(), crate::Fault> {
+    let kv = db.kv().ok_or_else(|| Error::Engine("the workbook is closed".into()))?;
+    crate::only_data::check(&kv)
+}
+
 /// A file found whole, before a database is made of it.
 pub(crate) struct Whole {
     reader: Reader,

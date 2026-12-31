@@ -10,6 +10,10 @@ publish.workspace = true
 [lints]
 workspace = true
 
+[[bin]]
+name = "nucleus-workbook-hub"
+path = "src/main.rs"
+
 [dependencies]
 workbook-book.workspace = true
 workbook-share.workspace = true

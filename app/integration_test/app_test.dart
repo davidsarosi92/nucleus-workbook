@@ -22,6 +22,7 @@ import 'package:workbook/src/grid.dart';
 import 'package:workbook/src/pages.dart';
 import 'package:workbook/src/paper.dart';
 import 'package:workbook/src/print.dart';
+import 'package:workbook/src/share.dart';
 import 'package:workbook/src/sheets.dart';
 import 'package:workbook/workbook.dart';
 
@@ -2121,6 +2122,60 @@ void main() {
     skip: !const bool.fromEnvironment('MILLION'),
     timeout: const Timeout(Duration(minutes: 3)),
   );
+
+  testWidgets('a workbook is shared from here, and joined by a link alone', (t) async {
+    final free = await ServerSocket.bind('127.0.0.1', 0);
+    final port = free.port;
+    await free.close();
+    await Sharing.hub({'do': 'set', 'port': port});
+    // Not this computer's own name: the pictures are public.
+    Sharing.machine = 'office-pc';
+    addTearDown(() => Sharing.hub({'do': 'set', 'open': false}));
+    await show(t, args: [await made('Stock.ncwb')]);
+    await see(t, 'Saved');
+    await tap(t, 'File');
+    await tap(t, 'Share…');
+    await t.enterText(find.widgetWithText(TextField, 'Your name, as others see it'), 'Anna');
+    await settle(t);
+    await picture(t, 'share');
+    await tap(t, 'Share');
+    await see(t, 'People and devices');
+    await see(t, 'Owner');
+    await see(t, 'Shared');
+    await t.enterText(find.widgetWithText(TextField, 'Whom do you invite?'), 'Béla');
+    await settle(t);
+    await tap(t, 'Invite');
+    await see(t, 'Copy the link');
+    await picture(t, 'people');
+    await tap(t, 'Copy the link');
+    await see(t, 'Copied');
+    final link = (await Clipboard.getData('text/plain'))!.text!;
+    expect(Sharing.isLink(link), isTrue);
+    await tap(t, 'Close');
+    await tap(t, 'File');
+    await tap(t, 'Close');
+    // It stays on this computer, without a file.
+    await see(t, 'Shared workbooks');
+    await tap(t, 'Join');
+    await t.enterText(find.widgetWithText(TextField, 'Link'), 'https://example.com');
+    await settle(t);
+    expect(find.text('That is not a link for this.'), findsOneWidget);
+    await t.enterText(find.widgetWithText(TextField, 'Link'), link);
+    await t.enterText(find.widgetWithText(TextField, 'Your name, as others see it'), 'Béla');
+    await settle(t);
+    await picture(t, 'join');
+    await tap(t, 'Join');
+    await see(t, 'Shared');
+    await tap(t, 'File');
+    await tap(t, 'People and devices…');
+    await see(t, 'Only an owner of the workbook can do this.');
+    await tap(t, 'Close');
+    await tap(t, 'File');
+    await tap(t, 'Close');
+    await see(t, 'Shared workbooks');
+    expect(find.text('Stock'), findsWidgets);
+    await picture(t, 'shared');
+  });
 
   testWidgets('what the core refuses is an error with its reason', (t) async {
     expect(

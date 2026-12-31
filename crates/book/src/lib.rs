@@ -36,6 +36,7 @@ mod place;
 mod registry;
 mod relation;
 mod session;
+mod shared;
 mod step;
 mod style;
 mod summary;
@@ -63,6 +64,7 @@ pub use look::{Filter, Look, Sort, Sought, Test};
 pub use page::{Align, Block, Form, Is, Page, Paper as PagePaper};
 pub use place::Place;
 pub use registry::{Command, Part, Registry, Taken};
+pub use shared::Shared;
 pub use step::{Column, Sheet};
 pub use style::{Level, Looks, PROPERTIES, Style, Target};
 pub use summary::{

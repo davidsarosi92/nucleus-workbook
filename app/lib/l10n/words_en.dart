@@ -2864,4 +2864,179 @@ class WordsEn extends Words {
 
   @override
   String get errNeedsAnother => 'It builds on one that is not accepted.';
+
+  @override
+  String get share => 'Share';
+
+  @override
+  String get shareMenu => 'Share…';
+
+  @override
+  String get peopleMenu => 'People and devices…';
+
+  @override
+  String get shareTitle => 'Share this workbook';
+
+  @override
+  String get shareText =>
+      'Others can work in this workbook, each on their own computer. Whoever you invite sees all of it. Your file stays as it is; the shared workbook goes on separately from it.';
+
+  @override
+  String get shareName => 'Name of the workbook';
+
+  @override
+  String get sharePerson => 'Your name, as others see it';
+
+  @override
+  String get shareHere => 'From this computer';
+
+  @override
+  String get shareHereText =>
+      'The others reach it while this computer is on and the program is open.';
+
+  @override
+  String get shareThere => 'From a computer that is always on';
+
+  @override
+  String get shareThereText =>
+      'You need a link from whoever runs that computer.';
+
+  @override
+  String get shareLink => 'Link';
+
+  @override
+  String get sharedState => 'Shared';
+
+  @override
+  String get sharedTitle => 'Shared workbooks';
+
+  @override
+  String get sharedForget => 'Remove from this computer';
+
+  @override
+  String sharedForgetTitle(String name) {
+    return 'Remove $name from this computer?';
+  }
+
+  @override
+  String get sharedForgetText =>
+      'The others keep it. Whatever has not reached them from here is lost. To come back you need a new invitation.';
+
+  @override
+  String get join => 'Join';
+
+  @override
+  String get joinMenu => 'Join by a link…';
+
+  @override
+  String get joinTitle => 'Join a shared workbook';
+
+  @override
+  String get joinText =>
+      'Paste the link you were given. The workbook is copied to this computer.';
+
+  @override
+  String get peopleTitle => 'People and devices';
+
+  @override
+  String get roleOwner => 'Owner';
+
+  @override
+  String get roleEditor => 'Editor';
+
+  @override
+  String get personInvited => 'Invited, not here yet';
+
+  @override
+  String get invite => 'Invite';
+
+  @override
+  String get inviteWhom => 'Whom do you invite?';
+
+  @override
+  String get inviteText =>
+      'Whoever is invited sees all of the workbook and can change it. What they have seen cannot be taken back later.';
+
+  @override
+  String get inviteDevice => 'A link for one more device';
+
+  @override
+  String inviteMade(String name) {
+    return 'Send this link to $name. It works once, for 7 days, and lets in whoever has it.';
+  }
+
+  @override
+  String get inviteCopy => 'Copy the link';
+
+  @override
+  String get drop => 'Shut out';
+
+  @override
+  String dropPerson(String name) {
+    return 'Shut out $name?';
+  }
+
+  @override
+  String get dropText =>
+      'They get nothing more, and what they change does not arrive. What is on their device already stays there.';
+
+  @override
+  String hubHere(int port) {
+    return 'This workbook is shared from this computer (port $port).';
+  }
+
+  @override
+  String get end => 'Stop sharing';
+
+  @override
+  String get endTitle => 'Stop sharing?';
+
+  @override
+  String get endText =>
+      'Nobody gets changes any more. The copies there are stay with everyone, and with you.';
+
+  @override
+  String get errNotALink => 'That is not a link for this.';
+
+  @override
+  String get errInvitationUsed =>
+      'This invitation was already used. Ask for another.';
+
+  @override
+  String get errInvitationLate =>
+      'This invitation is too old. Ask for another.';
+
+  @override
+  String get errInvitationUnknown =>
+      'This invitation is not valid. There may be a newer one in its place.';
+
+  @override
+  String get errHubUnreachable =>
+      'The computer it is shared from cannot be reached. See that it is on, the program is open there, and both are on the same network.';
+
+  @override
+  String get errNotOwner => 'Only an owner of the workbook can do this.';
+
+  @override
+  String get errLastOwner => 'There has to be an owner.';
+
+  @override
+  String get errPort =>
+      'Another program is using the port, so others cannot reach the workbook now.';
+
+  @override
+  String errHub(String why) {
+    return 'The computer it is shared from had a problem: $why';
+  }
+
+  @override
+  String get errHubDisk =>
+      'The computer it is shared from has a problem with its disk; it may be full.';
+
+  @override
+  String get errShared =>
+      'This cannot be done with a shared workbook. Save a copy of it.';
+
+  @override
+  String get inviteCopied => 'Copied';
 }
