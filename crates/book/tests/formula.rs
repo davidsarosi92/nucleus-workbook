@@ -507,7 +507,7 @@ fn helped(text: &str, l: Language) -> serde_json::Value {
     ];
     let s = Sheet::new(&columns, &[]);
     let caret = text.split('|').next().unwrap().encode_utf16().count();
-    workbook_book::formula::help(&text.replace('|', ""), caret, l, None, &s.known)
+    workbook_book::formula::help(&text.replace('|', ""), caret, l, None, &s.known, false)
 }
 
 fn offered(h: &serde_json::Value) -> Vec<&str> {
@@ -599,8 +599,14 @@ fn help_never_fails() {
     for _ in 0..20_000 {
         let text: String = (0..next(9)).map(|_| signs[next(signs.len())]).collect();
         let caret = next(text.encode_utf16().count() + 3);
-        let h =
-            workbook_book::formula::help(&text, caret, if next(2) == 0 { En } else { Hu }, None, &s.known);
+        let h = workbook_book::formula::help(
+            &text,
+            caret,
+            if next(2) == 0 { En } else { Hu },
+            None,
+            &s.known,
+            false,
+        );
         for m in h["marks"].as_array().unwrap() {
             let end = m["at"].as_u64().unwrap() + m["length"].as_u64().unwrap();
             assert!(end as usize <= text.encode_utf16().count(), "{text}");

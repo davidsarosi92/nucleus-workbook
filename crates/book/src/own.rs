@@ -19,6 +19,7 @@ use crate::computed::now;
 use crate::engine::Engine;
 use crate::fault::Fault;
 use crate::formula::{self, Build, Known, Place, Sql, Type};
+use crate::free;
 use crate::held::Around;
 use crate::kind::Kind;
 use crate::leave::Outs;
@@ -64,9 +65,15 @@ pub(crate) fn touched(steps: &[Step], columns: &[Column]) -> Touched {
             Step::Insert { sheet, rows, .. } => (*sheet, rows.iter().map(|r| r.id).collect()),
             // Another name or place, or what stands below, computes nothing anew.
             Step::Column(c)
-                if columns.iter().any(|o| {
-                    *c == Column { name: c.name.clone(), place: c.place, below: c.below.clone(), ..o.clone() }
-                }) =>
+                if c.kind != Kind::Free
+                    && columns.iter().any(|o| {
+                        *c == Column {
+                            name: c.name.clone(),
+                            place: c.place,
+                            below: c.below.clone(),
+                            ..o.clone()
+                        }
+                    }) =>
             {
                 continue;
             }
@@ -168,6 +175,10 @@ pub(crate) fn compute(
     for (sheet, rows) in touched {
         let of = |c: &&Column| c.sheet == *sheet && !c.deleted && c.marks.is_some();
         let marked: Vec<&Column> = columns.iter().filter(of).collect();
+        if marked.iter().any(|c| c.kind == Kind::Free) {
+            back.extend(free::compute(e, around, *sheet, far)?);
+            continue;
+        }
         if marked.is_empty() || rows.as_ref().is_some_and(HashSet::is_empty) {
             continue;
         }
@@ -386,12 +397,17 @@ impl Workbook {
         let what: String = some.iter().map(|(_, m)| format!(", t.{m}")).collect();
         let mut rows = step::look(&mut self.engine, &step::table(sheet), &what, ids)?;
         let known = self.known_columns(sheet);
+        let is_free = self.is_free(sheet);
         let mut out = vec![];
         for (i, id) in ids.iter().enumerate() {
             for ((j, _), m) in some.iter().zip(rows.remove(id).unwrap_or_default()) {
                 let Some(m) = m else { continue };
                 let f = Some(parts(&m).1).filter(|f| !f.is_empty());
-                out.push((i, *j, f.and_then(|f| formula::show(f, self.language, &known).ok())));
+                let f = match f {
+                    Some(f) if is_free => self.show_free(sheet, &[f], self.language)?.pop(),
+                    f => f.and_then(|f| formula::show(f, self.language, &known).ok()),
+                };
+                out.push((i, *j, f));
             }
         }
         Ok(out)

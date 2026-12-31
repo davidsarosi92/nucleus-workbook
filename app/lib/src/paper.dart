@@ -14,6 +14,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:pdf/pdf.dart';
 
 import 'chart.dart';
+import 'grid.dart' show CellRange;
 import 'looks.dart';
 
 /// Rows that go onto paper; of more it is told.
@@ -44,8 +45,16 @@ class SheetPaper {
     this.lying,
     this.fit = true,
     this.chart,
+    this.heads = true,
+    this.merged = const [],
   });
   final String title;
+
+  /// The names of the columns stand above them.
+  final bool heads;
+
+  /// Cells that are one, by the rows and columns here.
+  final List<CellRange> merged;
 
   /// At the bottom of each page: which workbook, and when.
   final String under;
@@ -344,7 +353,7 @@ class SheetDrawing {
     // One that would be too small to read goes onto several pages instead.
     if (p.fit && sum * k > wide && wide / sum >= _least) k = wide / sum;
     final across = _across(wide, k);
-    final row = p.rowHeight * k, head = 26 * k;
+    final row = p.rowHeight * k, head = p.heads ? 26 * k : 0.0;
     // Not over half of the page, so that rows go below it.
     final scale = p.chart == null ? 0.0 : min(wide / p.chart!.$2.width, height * 0.45 / p.chart!.$2.height);
     final drawn = p.chart == null ? 0.0 : p.chart!.$2.height * scale + 12;
@@ -384,14 +393,15 @@ class SheetDrawing {
   }
 
   void _table(Sheet s, List<int> columns, double y, int from, int to, double k) {
-    final row = p.rowHeight * k, head = 26 * k;
+    final row = p.rowHeight * k, head = p.heads ? 26 * k : 0.0;
     final xs = [_margin];
     for (final c in columns) {
       // A column wider than the page ends at its edge.
       xs.add(min(xs.last + p.columns[c].width * k, s.width - _margin));
     }
-    s.fill(xs.first, y, xs.last - xs.first, head, _head);
+    if (p.heads) s.fill(xs.first, y, xs.last - xs.first, head, _head);
     for (final (i, c) in columns.indexed) {
+      if (!p.heads) break;
       final of = p.columns[c];
       s.text(
         of.name,
@@ -433,7 +443,7 @@ class SheetDrawing {
         final (x, w) = (xs[i], xs[i + 1] - xs[i]);
         if (l?.fill(dark: false) case final f?) s.fill(x, at, w, row, _color(f));
         final v = cells.elementAtOrNull(c);
-        if (v == null || v.isEmpty) continue;
+        if (v == null || v.isEmpty || p.merged.any((m) => m.has(r, c))) continue;
         final color = l?.color(dark: false);
         final indent = l == null || l.set['align'] == 'right' ? 0.0 : l.indent * k;
         s.text(
@@ -444,13 +454,14 @@ class SheetDrawing {
           h: row,
           size: (l?.size ?? 13) * k,
           look: l,
-          right: p.columns[c].right,
+          right: p.columns[c].right || (l?.is_('number') ?? false),
           color: color == null ? null : _color(color),
           pad: 7 * k,
           wrap: l?.is_('wrap') ?? false,
         );
       }
     }
+    CellRange? one(int r, int c) => p.merged.where((m) => m.has(r, c)).firstOrNull;
     // The lines last, over the backgrounds.
     final end = begin + (to - from) * row;
     for (var r = from; r <= to; r++) {
@@ -461,6 +472,44 @@ class SheetDrawing {
       s.line(x, y, x, end, _grid, 0.4);
     }
     s.line(xs.first, y, xs.last, y, _grid, 0.4);
+    for (final m in p.merged) {
+      final here = [
+        for (final (i, c) in columns.indexed)
+          if (c >= m.left && c <= m.right) i,
+      ];
+      if (here.isEmpty || m.bottom < from || m.top >= to || m.top >= p.rows.length) continue;
+      final (x, w) = (xs[here.first], xs[here.last + 1] - xs[here.first]);
+      final up = begin + (max(m.top, from) - from) * row;
+      final high = begin + (min(m.bottom + 1, to) - from) * row - up;
+      final (cells, look) = p.rows[m.top];
+      final l = look?.elementAtOrNull(m.left);
+      s.fill(x, up, w, high, l?.fill(dark: false) == null ? PdfColors.white : _color(l!.fill(dark: false)!));
+      for (final (x1, y1, x2, y2) in [
+        (x, up, x + w, up),
+        (x, up + high, x + w, up + high),
+        (x, up, x, up + high),
+        (x + w, up, x + w, up + high),
+      ]) {
+        s.line(x1, y1, x2, y2, _grid, 0.4);
+      }
+      final v = cells.elementAtOrNull(m.left);
+      // On the page where they begin.
+      if (v == null || v.isEmpty || m.top < from || columns[here.first] != m.left) continue;
+      final color = l?.color(dark: false);
+      s.text(
+        v,
+        x: x,
+        y: up,
+        w: w,
+        h: high,
+        size: (l?.size ?? 13) * k,
+        look: l,
+        right: l?.is_('number') ?? false,
+        color: color == null ? null : _color(color),
+        pad: 7 * k,
+        wrap: l?.is_('wrap') ?? false,
+      );
+    }
     void edge(Edge? e, double x1, double y1, double x2, double y2) {
       if (e == null) return;
       final c = _color(colorOf(e.color, fill: false, dark: false) ?? const Color(0xff1f2328));
@@ -476,10 +525,16 @@ class SheetDrawing {
       final at = begin + (r - from) * row;
       final (above, here) = (looks(r - 1), looks(r));
       for (final (i, c) in columns.indexed) {
-        edge(Edge.wider(above?.elementAtOrNull(c)?.bottom, here?.elementAtOrNull(c)?.top), xs[i], at, xs[i + 1], at);
+        final m = p.merged.isEmpty ? null : one(r, c);
+        // Between cells that are one there is no line.
+        if (m == null || r == m.top || r == from) {
+          edge(Edge.wider(above?.elementAtOrNull(c)?.bottom, here?.elementAtOrNull(c)?.top), xs[i], at, xs[i + 1], at);
+        }
         if (here == null) continue;
         final before = i == 0 ? null : here.elementAtOrNull(columns[i - 1])?.right;
-        edge(Edge.wider(before, here.elementAtOrNull(c)?.left), xs[i], at, xs[i], at + row);
+        if (m == null || c == m.left || i == 0) {
+          edge(Edge.wider(before, here.elementAtOrNull(c)?.left), xs[i], at, xs[i], at + row);
+        }
         if (i == columns.length - 1) edge(here.elementAtOrNull(c)?.right, xs[i + 1], at, xs[i + 1], at + row);
       }
     }

@@ -15,6 +15,7 @@ use crate::engine::Engine;
 use crate::fault::Fault;
 use crate::formula::far::List;
 use crate::formula::{self, Build, Known, Place, Sql, Val};
+use crate::kind::Kind;
 use crate::leave::Outs;
 use crate::own::{self, Touched};
 use crate::step::{self, Column, Sheet, Step};
@@ -43,6 +44,8 @@ pub(crate) fn known(columns: &[Column], sheets: &[Sheet], outs: &Outs, sheet: Id
     let of: HashMap<Id, &Sheet> = sheets.iter().map(|s| (s.id, s)).collect();
     let mut all: Vec<Known> = columns
         .iter()
+        // Those of a calculation sheet have no kind, and are read by none.
+        .filter(|c| c.kind != Kind::Free)
         .map(|c| {
             let s = of.get(&c.sheet);
             let mut k = Known::of(c, outs, s.map_or("", |s| &s.name), c.sheet == sheet);

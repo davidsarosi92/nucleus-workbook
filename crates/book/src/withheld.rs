@@ -7,7 +7,7 @@
 use std::collections::HashSet;
 
 use crate::formula::{self, needing};
-use crate::{Column, Fault, Id, Workbook, own};
+use crate::{Column, Fault, Id, Kind, Workbook, own};
 
 impl Workbook {
     /// The columns of every sheet that no assistant gets: those marked, those
@@ -26,7 +26,12 @@ impl Workbook {
         for c in columns.iter().filter(|c| c.marks.is_some()) {
             let all: HashSet<String> = self.marks_of(c)?.into_values().collect();
             let from = all.iter().flat_map(|m| formula::columns_in(own::parts(m).1));
-            read.push((c.id, from.collect::<HashSet<Id>>().into_iter().collect()));
+            let mut from: HashSet<Id> = from.collect();
+            // Cells named by cells: which columns they are of is not looked at.
+            if c.kind == Kind::Free && all.iter().any(|m| own::parts(m).1.contains('@')) {
+                from.extend(columns.iter().filter(|o| o.sheet == c.sheet).map(|o| o.id));
+            }
+            read.push((c.id, from.into_iter().collect()));
         }
         loop {
             let mut more: Vec<Id> = out.iter().flat_map(|c| needing(*c, &known)).collect();

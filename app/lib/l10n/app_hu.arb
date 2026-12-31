@@ -557,5 +557,18 @@
   "ruleFromHint": "Ha ott egy érték új nevet kap, itt is azt kapja.",
   "bringOver": "Másik oszlop áthozása…",
   "bringOverOf": "Mit hozzunk át innen: {sheet}?",
-  "choicesShow": "Választható értékek"
+  "choicesShow": "Választható értékek",
+  "addCalculation": "Új számolólap",
+  "calculationName": "Számolás {n}",
+  "mergeCells": "Cellák egyesítése",
+  "unmergeCells": "Egyesítés megszüntetése",
+  "mergeLoses": "Csak az első cella értéke marad meg",
+  "mergeLosesText": "{n, plural, other{Az egyesítendő cellák közül még {n} cellában van valami. Ezek kiürülnek. A visszavonás visszahozza őket.}}",
+  "mergeAnyway": "Egyesítés",
+  "borderAround": "Körben",
+  "borderAroundThick": "Körben, vastag",
+  "errNoCellsHere": "Itt az oszlopok nevével lehet számolni, például így: {example}. Cellanevek (B3) a számolólapon vannak.",
+  "errNoCell": "A képlet olyan cellát nevez meg, amely már nincs meg.",
+  "errIsFree": "Ez a számolólapon nem használható, csak az adatlapokon.",
+  "errOnlyFree": "Ez csak a számolólapon használható."
 }

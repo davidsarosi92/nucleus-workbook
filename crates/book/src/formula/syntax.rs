@@ -73,11 +73,99 @@ pub enum What {
     Column(Id),
     /// All its values.
     All(Id),
+    /// One of a calculation sheet's: `B3`.
+    Cell(At),
+    /// Those between two: `B3:C9`.
+    Range(At, At),
     Call(&'static Function, Vec<Node>),
     Negative(Box<Node>),
     PerCent(Box<Node>),
     Within(Box<Node>),
     Two(Op, Box<Node>, Box<Node>),
+}
+
+/// Where a cell is on a calculation sheet, by numbers from 0.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct At {
+    /// The column, and whether it stays when the formula is repeated: `$B`.
+    pub column: u32,
+    pub column_stays: bool,
+    /// The row, and the same.
+    pub row: u32,
+    pub row_stays: bool,
+    /// It is there no more.
+    pub gone: bool,
+}
+
+/// The last column and row there can be, as in Excel.
+const LAST: (u32, u32) = (16_383, 1_048_575);
+
+impl At {
+    /// As it is written: `$B3`, or stored.
+    fn text(&self, d: Dialect) -> String {
+        let stays = |is: bool| if is { "$" } else { "" };
+        match (d, self.gone) {
+            (Dialect::Stored, true) => return "@!".into(),
+            (_, true) => return "?".into(),
+            (Dialect::Stored, _) => {
+                return format!(
+                    "@{}{}.{}{}",
+                    stays(self.column_stays),
+                    self.column,
+                    stays(self.row_stays),
+                    self.row
+                );
+            }
+            _ => {}
+        }
+        format!(
+            "{}{}{}{}",
+            stays(self.column_stays),
+            letters(self.column),
+            stays(self.row_stays),
+            self.row + 1
+        )
+    }
+
+    /// The one that stands here, and how long it is.
+    pub fn read(text: &str) -> Option<(Self, usize)> {
+        let all = text.as_bytes();
+        let mut i = 0;
+        let stays = |i: &mut usize| {
+            let is = all.get(*i) == Some(&b'$');
+            *i += usize::from(is);
+            is
+        };
+        let column_stays = stays(&mut i);
+        let (from, mut column) = (i, 0_u32);
+        while let Some(c) = all.get(i).filter(|c| c.is_ascii_alphabetic() && i < from + 3) {
+            column = column * 26 + u32::from(c.to_ascii_uppercase() - b'A') + 1;
+            i += 1;
+        }
+        let row_stays = stays(&mut i);
+        let n = all[i..].iter().take(8).take_while(|c| c.is_ascii_digit()).count();
+        let row: u32 = text[i..i + n].parse().ok()?;
+        let end = i + n;
+        if column == 0
+            || row == 0
+            || column > LAST.0 + 1
+            || row > LAST.1 + 1
+            || text[end..].starts_with(in_word)
+        {
+            return None;
+        }
+        Some((Self { column: column - 1, column_stays, row: row - 1, row_stays, gone: false }, end))
+    }
+}
+
+/// A column's letters: `A`, `Z`, `AA`.
+pub fn letters(column: u32) -> String {
+    let (mut n, mut out) = (column + 1, vec![]);
+    while n > 0 {
+        out.push(char::from(b'A' + ((n - 1) % 26) as u8));
+        n = (n - 1) / 26;
+    }
+    out.iter().rev().collect()
 }
 
 /// A part of a formula, and where it stood in the text it was read from.
@@ -104,7 +192,7 @@ impl Node {
             _ => 0,
         };
         let still = match &what {
-            What::Column(_) => false,
+            What::Column(_) | What::Cell(_) | What::Range(..) => false,
             What::Call(_, a) => a.iter().all(|n| n.still),
             What::Negative(n) | What::PerCent(n) | What::Within(n) => n.still,
             What::Two(_, a, b) => a.still && b.still,
@@ -303,8 +391,68 @@ impl Reader<'_> {
             }
             c if c.is_ascii_digit() || matches!(c, '.' | ',') => self.number(from),
             c if in_word(c) => self.word(from),
+            '$' => match self.cell(from)? {
+                Some(n) => Ok(n),
+                None => Err(self.unexpected()),
+            },
+            '@' if self.d == Dialect::Stored => {
+                let a = self.token();
+                let ranged = self.rest().starts_with(":@");
+                self.at += usize::from(ranged);
+                let b = if ranged { self.token() } else { a };
+                let gone = |a: &At| a.gone;
+                self.node(
+                    if !ranged || gone(&a) || gone(&b) {
+                        What::Cell(At { gone: gone(&a) || gone(&b), ..a })
+                    } else {
+                        What::Range(a, b)
+                    },
+                    from,
+                )
+            }
             _ => Err(self.unexpected()),
         }
+    }
+
+    /// `@$1.2`, as a cell is stored: by numbers; anything else is gone.
+    fn token(&mut self) -> At {
+        self.at += 1;
+        let rest = self.rest();
+        let end = |c: char| !c.is_ascii_hexdigit() && !matches!(c, '$' | '.' | '!');
+        let t = rest[..rest.find(end).unwrap_or(rest.len())].to_string();
+        self.at += t.len();
+        let (c, r) = t.split_once('.').unwrap_or_default();
+        let of = |t: &str| t.trim_start_matches('$').parse::<u32>().ok();
+        let is = of(c).zip(of(r)).filter(|(c, r)| *c <= LAST.0 && *r <= LAST.1);
+        let (column, row) = is.unwrap_or_default();
+        At {
+            column,
+            column_stays: c.starts_with('$'),
+            row,
+            row_stays: r.starts_with('$'),
+            gone: is.is_none(),
+        }
+    }
+
+    /// `B3`, `$B$3:C9`, if that stands here.
+    fn cell(&mut self, from: usize) -> Result<Option<Node>, Fault> {
+        let Some((one, len)) = At::read(self.rest()) else { return Ok(None) };
+        self.at += len;
+        let Some((other, more)) = self.rest().strip_prefix(':').and_then(At::read) else {
+            return self.node(What::Cell(one), from).map(Some);
+        };
+        self.at += more + 1;
+        // From the upper left to the lower right, however it was written.
+        let (mut a, mut b) = (one, other);
+        if a.column > b.column {
+            std::mem::swap(&mut a.column, &mut b.column);
+            std::mem::swap(&mut a.column_stays, &mut b.column_stays);
+        }
+        if a.row > b.row {
+            std::mem::swap(&mut a.row, &mut b.row);
+            std::mem::swap(&mut a.row_stays, &mut b.row_stays);
+        }
+        self.node(What::Range(a, b), from).map(Some)
     }
 
     /// A name in brackets, where one opens; `]]` in it is one `]`.
@@ -407,6 +555,9 @@ impl Reader<'_> {
                 return Err(self.elsewhere(from));
             }
             return self.node(What::Column(id), from);
+        }
+        if let Some(n) = self.cell(from)? {
+            return Ok(n);
         }
         let to = from + word.trim_end_matches('.').len();
         self.at = to;
@@ -521,6 +672,8 @@ fn is_simple(name: &str) -> bool {
         && name.chars().all(|c| in_word(c) || c == ' ')
         && !name.contains("  ")
         && !name.ends_with(' ')
+        // Read as a cell where such a column is not.
+        && At::read(first).is_none()
         // Read as a truth otherwise.
         && truth_word(Language::Hu, first).is_none()
 }
@@ -568,6 +721,8 @@ fn put(out: &mut String, n: &Node, d: Dialect, known: &[Known]) {
             out.push_str(&if is_simple(sheet) { sheet.into() } else { within(sheet) });
             out.push_str(&within(name));
         }
+        What::Cell(at) => out.push_str(&at.text(d)),
+        What::Range(a, b) => out.push_str(&format!("{}:{}", a.text(d), b.text(d))),
         What::Call(f, all) => {
             out.push_str(match d {
                 Dialect::Of(l) => f.name.of(l),

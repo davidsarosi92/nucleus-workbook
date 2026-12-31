@@ -57,6 +57,11 @@ impl List {
         list
     }
 
+    /// Of these, that no program names.
+    pub fn loose(values: Vec<Result<Val, Why>>) -> Arc<Self> {
+        Arc::new(Self { number: 0, values, index: OnceLock::new() })
+    }
+
     /// By which a program names it.
     pub fn number(&self) -> i64 {
         self.number

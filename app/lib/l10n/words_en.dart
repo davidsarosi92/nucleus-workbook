@@ -2205,4 +2205,57 @@ class WordsEn extends Words {
 
   @override
   String get choicesShow => 'What can be chosen';
+
+  @override
+  String get addCalculation => 'New calculation sheet';
+
+  @override
+  String calculationName(int n) {
+    return 'Calculation $n';
+  }
+
+  @override
+  String get mergeCells => 'Merge cells';
+
+  @override
+  String get unmergeCells => 'Unmerge cells';
+
+  @override
+  String get mergeLoses => 'Only the first cell keeps its value';
+
+  @override
+  String mergeLosesText(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other:
+          '$n more of the cells to be merged hold something. They will be emptied. Undo brings them back.',
+      one: '1 more of the cells to be merged holds something. It will be emptied. Undo brings it back.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get mergeAnyway => 'Merge';
+
+  @override
+  String get borderAround => 'Around';
+
+  @override
+  String get borderAroundThick => 'Around, thick';
+
+  @override
+  String errNoCellsHere(String example) {
+    return 'Here formulas use the names of columns, such as $example. Cell names (B3) are for calculation sheets.';
+  }
+
+  @override
+  String get errNoCell => 'The formula names a cell that is no longer there.';
+
+  @override
+  String get errIsFree =>
+      'This cannot be used on a calculation sheet, only on data sheets.';
+
+  @override
+  String get errOnlyFree => 'This can only be used on a calculation sheet.';
 }

@@ -178,6 +178,12 @@ impl Workbook {
     /// Looks at a sheet another way; how many rows are seen.
     pub fn look(&mut self, view: u64, look: Look, language: Language) -> Result<usize, Fault> {
         let sheet = self.seen(view)?;
+        // The names of its cells are by all rows and columns, in their order.
+        let look = if self.is_free(sheet) {
+            Look { sort: vec![], filters: vec![], hidden: Default::default(), ..look }
+        } else {
+            look
+        };
         let rows = self.chosen(sheet, &look, language)?;
         self.set_look(view, look, rows);
         self.count(view)
@@ -191,7 +197,7 @@ impl Workbook {
         language: Language,
     ) -> Result<Option<Vec<Id>>, Fault> {
         // What was deleted since is passed over.
-        let by = |id: Id| self.columns(sheet).find(|c| c.id == id).cloned();
+        let by = |id: Id| self.columns(sheet).find(|c| c.id == id && c.kind != Kind::Free).cloned();
         let sort: Vec<(Column, bool)> =
             look.sort.iter().filter_map(|s| Some((by(s.column)?, s.down))).collect();
         let filters: Vec<(Column, &Test)> =
@@ -540,6 +546,7 @@ impl Workbook {
 
     /// Makes a column hold another kind of values, all of them or none.
     pub fn set_kind(&mut self, view: u64, column: Id, kind: Kind, language: Language) -> Result<(), Fault> {
+        self.not_free(self.column(column)?.sheet)?;
         let steps = self.plan_kind(view, column, kind, language)?;
         self.done("set_kind", steps)
     }
@@ -548,6 +555,7 @@ impl Workbook {
     /// their values are.
     pub fn names_from(&mut self, view: u64, row: usize, language: Language) -> Result<(), Fault> {
         let sheet = self.seen(view)?;
+        self.not_free(sheet)?;
         let (id, values): (Id, Row) =
             self.rows(view, row, 1)?.pop().ok_or_else(|| Fault::new("no_row", format!("no row {row}")))?;
         let columns = self.columns_seen(view)?;

@@ -46,7 +46,7 @@ TextSpan coloured(String text, List<Json> marks, ColorScheme colors, TextStyle? 
       TextSpan(
         text: text.substring(from, to),
         style: switch (m['is']) {
-          'column' => TextStyle(color: columnColor(m['color'] as int, dark: dark)),
+          'column' || 'cells' => TextStyle(color: columnColor(m['color'] as int, dark: dark)),
           'function' => const TextStyle(fontWeight: FontWeight.w600),
           'text' => TextStyle(color: colors.tertiary),
           'unknown' => TextStyle(

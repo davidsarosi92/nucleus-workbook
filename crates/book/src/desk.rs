@@ -121,11 +121,19 @@ pub(crate) fn private(folder: &Path) -> io::Result<()> {
 /// The same file has one name, whatever way led to it.
 pub(crate) fn canonical(path: &Path) -> Result<PathBuf, Fault> {
     if let Ok(p) = path.canonicalize() {
-        return Ok(p);
+        return Ok(readable(p));
     }
     let name = path.file_name().ok_or_else(|| Fault::new("not_found", "the file has no name".into()))?;
     let folder = path.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."));
-    Ok(folder.canonicalize().map_err(io)?.join(name))
+    Ok(readable(folder.canonicalize().map_err(io)?.join(name)))
+}
+
+/// Without the `\\?\` Windows puts before it, which users would see.
+fn readable(path: PathBuf) -> PathBuf {
+    let Some(p) = path.to_str().and_then(|p| p.strip_prefix(r"\\?\")) else { return path };
+    // A longer one is only found by it.
+    let drive = p.as_bytes().get(1) == Some(&b':') && p.len() < 248;
+    if drive { PathBuf::from(p) } else { path }
 }
 
 /// Where a program keeps the data of its user.

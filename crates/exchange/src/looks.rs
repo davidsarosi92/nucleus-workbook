@@ -224,6 +224,10 @@ pub fn format(kind: Kind, value: Option<&str>, style: &Style, hungarian: bool) -
             value.is_some_and(like).then(|| "@".into())
         }
         Kind::Truth => None,
+        Kind::Free => {
+            let (kind, v) = kind.of(value?);
+            format(kind, Some(v), style, hungarian)
+        }
     }
 }
 

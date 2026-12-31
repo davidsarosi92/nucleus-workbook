@@ -114,7 +114,7 @@ fn what_is_left_out_is_taken_as_empty_and_told() {
     let l = s.b.left_out(s.v, None, 3).unwrap();
     assert_eq!((l["some"][1]["value"].clone(), l["with"].clone()), (Value::Null, Value::Null));
     assert_eq!(s.values(1), ["1", "2", "•••"]);
-    assert_eq!(s.b.copy(s.v, at(2, 1), EN).unwrap().trim_end(), "•••");
+    assert_eq!(s.b.copy(s.v, at(2, 1), EN, false).unwrap().trim_end(), "•••");
     for _ in 0..3 {
         s.b.undo().unwrap();
     }

@@ -60,7 +60,11 @@ in `with`, what the window needs besides to say it in the user's language.
 | `view.write_row` of a `row` (null: a new one), `cells` by column | writes them in one change; code `wrong_fields` with `fields`: what is wrong, by column |
 | `view.paste` of a `text` at an area `at` | the area it went to |
 | `view.fill` of an area `to` from one in it, `from` | numbers and days go on by their steps, the rest is repeated |
-| `view.empty`, `view.copy` of an area `at` | nothing; the text for the clipboard |
+| `view.empty`, `view.copy` of an area `at`, `cut` or not | nothing; the text for the clipboard. Pasted into the same calculation sheet, that text brings its formulas |
+| `view.merged` | on a calculation sheet the areas of merged cells |
+| `view.merge` of an area `at`, or `apart` | code `merge_loses` with the `count` of cells whose values would go, unless `over` |
+| `view.frame` around an area `at` with a `line` | on a calculation sheet; `null` takes it away |
+| `view.repeat` of an area `from` over another, `to` | on a calculation sheet; formulas name what is as far from them |
 | `view.insert_rows` `at` a row, `count`; `view.delete_rows` `from`, `to` | |
 
 | `view.look` of a `look` | how many rows are seen; kept in the file as how the sheet was last looked at |
@@ -121,7 +125,7 @@ A page (`set_page` of a `sheet`, `delete_page`; `crates/book/src/page.rs`) has a
 An area is `top`, `left`, `bottom`, `right`, by numbers as seen, the last two not in it. `how` says how values are typed: the `language`, the name of a new `column`,
 and with `lenient` that what does not fit is left out. Without that the error has `count` and the first `cells`, each with its row, column and code.
 
-A change names itself in `what`: `add_sheet`, `add_summary`, `set_summary`, `set_page`, `delete_page`, `rename_sheet`, `move_sheet`, `delete_sheet`, `add_column`, `rename_column`, `move_column`, `delete_column`, `set_rules`,
+A change names itself in `what`: `add_sheet`, `add_calculation`, `add_summary`, `set_summary`, `set_page`, `delete_page`, `rename_sheet`, `move_sheet`, `delete_sheet`, `add_column`, `rename_column`, `move_column`, `delete_column`, `set_rules`,
 `add_rows`, `delete_rows`, `set_cells`; what each takes is in `Change` (`crates/book/src/workbook.rs`). Values are texts in one form for every language: `-1234.5`, `2026-12-30`,
 `2026-12-30 14:05:00`, `true`.
 
@@ -172,6 +176,14 @@ round another sheet is refused when it is written.
 
 A rule's `from` names the column that has every value of this one. What is written is checked against it in `relation.rs`, whichever way it comes, and the
 steps that follow a renamed value are part of the same change, so that one undo takes back both.
+
+### Free cells
+
+A calculation sheet is a table like the others, of columns whose kind is `free`: a value has a letter before it that tells its own kind (`n12.5`, `tBolt`, `d2026-12-31`, `m…`,
+`btrue`). A cell's formula stands in the marks, and names cells by the ids of their column and row, `@$c.$r`; `Lines` in `free.rs` makes numbers of these to compute with, and letters
+to be read. After a change the sheet's formulas are computed in the order they need each other, and only cells that differ are written. A range's end that is deleted moves to the
+next line that stays, by steps of the same change (`mended`). Merged cells are a property, `merged`, of the first one: the ids of the last row and column (`merge.rs`).
+What only data sheets have is refused there with `is_free`, what only these have elsewhere with `only_free`.
 
 ## A workbook as one file
 

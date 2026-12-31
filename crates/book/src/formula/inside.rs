@@ -142,7 +142,7 @@ impl Ready {
 }
 
 /// `2026-12-30 14:05:00`.
-fn moment(t: &str) -> Option<i64> {
+pub(crate) fn moment(t: &str) -> Option<i64> {
     let t = crate::kind::Kind::Moment.check(t).ok()?;
     let n: Vec<i64> = t.split(['-', ' ', ':']).filter_map(|p| p.parse().ok()).collect();
     let day = super::value::day_of(n[0], n[1], n[2])?;
@@ -229,7 +229,7 @@ impl ScalarFunction for Formula {
         let r = ready(program)?;
         let p = &r.program;
         let values = HashMap::with_capacity(p.columns.len());
-        let mut cx = Cx { language: p.language, now: r.now, values, far: &r.far, memo: &r.memo };
+        let mut cx = Cx { language: p.language, now: r.now, values, far: &r.far, cells: None, memo: &r.memo };
         if p.reasons {
             for (c, two) in p.columns.iter().zip(args.chunks(2)) {
                 let v = match two {

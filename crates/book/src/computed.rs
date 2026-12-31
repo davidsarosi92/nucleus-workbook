@@ -14,7 +14,6 @@ use crate::area::Entry;
 use crate::engine::Engine;
 use crate::fault::Fault;
 use crate::formula::{self, Build, Known, Place, Sql};
-use crate::held;
 use crate::kind::{Kind, Rules};
 use crate::leave::Outs;
 use crate::own;
@@ -22,6 +21,7 @@ use crate::step::{self, Below, Cell, Column, Step};
 use crate::style::Style;
 use crate::typed::{Language, later};
 use crate::workbook::Workbook;
+use crate::{free, held};
 
 /// Minutes the user's clock is ahead of the world's.
 pub(crate) static AHEAD: AtomicI32 = AtomicI32::new(0);
@@ -48,6 +48,7 @@ pub(crate) fn computed() -> Fault {
 /// The columns get the kinds their formulas give, as those they need may
 /// have changed.
 pub(crate) fn settle(columns: &mut [Column]) {
+    free::name(columns);
     // Each round settles at least those that need only settled ones.
     for _ in 0..columns.iter().filter(|c| c.formula.is_some()).count() {
         let mut change = vec![];
@@ -256,8 +257,20 @@ impl Workbook {
         let sheet = self.seen(view)?;
         let l = self.language;
         let known = self.known_columns(sheet);
+        if self.is_free(sheet) {
+            let mut out = formula::help(text, caret, l, None, &known, true);
+            out["result"] = match self.try_free(sheet, (row, column), text)? {
+                None => Value::Null,
+                Some(Ok((kind, v))) => json!({"shown": match kind {
+                    Kind::Truth => formula::truth_word(l, v == "true").to_string(),
+                    _ => l.show(kind, &v),
+                }, "why": null}),
+                Some(Err(w)) => json!({"shown": null, "why": formula::reason(&w, l, &known)}),
+            };
+            return Ok(out);
+        }
         let column = self.columns_seen(view)?.get(column).map(|c| c.id);
-        let mut out = formula::help(text, caret, l, column, &known);
+        let mut out = formula::help(text, caret, l, column, &known, false);
         out["result"] = Value::Null;
         // One not finished gives nothing yet, and is not wrong for that.
         let Ok(f) = formula::accept(text, l, Place::Row, column, &known) else { return Ok(out) };
@@ -305,6 +318,9 @@ impl Workbook {
     ) -> Result<Option<bool>, Fault> {
         let sheet = self.seen(view)?;
         let l = how.language;
+        if self.is_free(sheet) {
+            return self.enter_free(sheet, (row, column), text, l).map(|()| Some(false));
+        }
         let there = self.columns_seen(view)?.get(column).cloned();
         let known = self.known_columns(sheet);
         let is_computed = there.as_ref().is_some_and(|c| c.formula.is_some());

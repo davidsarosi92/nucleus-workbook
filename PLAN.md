@@ -338,10 +338,11 @@ For calculations and summaries. It reads data sheets and does not write them.
 Dependencies between cells are followed, and only what is concerned is computed
 again. Results are made on each device and not synced.
 
-**To be decided when it is begun:** a small engine of our own, or IronCalc (Rust,
-MIT or Apache; still being made, by its own description). IronCalc has more
-functions but is a second engine: rounding, dates and empty values have to
-behave as on data sheets.
+**Decided** (2026-12-31): the engine is our own, the one that computes data sheets
+already. IronCalc (0.10.0) was tried with 29 formulas. It is quick, but it is a
+second engine: `=0.1+0.2-0.3` is not 0 there, an empty cell times 5 is 0 where a
+data sheet says that the cell is empty, and `"5"*2` is computed where a data sheet
+refuses it. The same formula would have given two results in one workbook.
 
 ### Function library
 
@@ -1059,6 +1060,9 @@ The trial's code is in `trial/` and is thrown away. What 0.2 made stays, in `cra
 - *Decided:* what is brought over is an ordinary `XLOOKUP` that can be read and changed, not something hidden.
 
 **3.2 Calculation sheet** — first the choice of §7 (our own small engine or IronCalc), by a trial with the same formulas on both; then free cells, references moved with rows, merged cells, frames. *Done when* a formula gives the same on both kinds of sheet.
+- **Done** (2026-12-31): over 700 formulas gave the same value, or the same reason for none, in a row of a data sheet and in cells. 15,000 formulas are written in 0.5 s, and a value that all of them need is changed in 0.24 s.
+- *Decided:* a formula keeps the lasting ids of the rows and columns it names, so nothing has to be rewritten when lines are put in; a range whose end is deleted ends at the next line that stays.
+- *Decided:* merged cells keep the first one's value only, after a question. Sorting, filters, conditions, forms and summaries are for data sheets.
 
 **3.3 Data sources** — another workbook's file, then databases, kept as a local copy with its date. The embedded edition does not carry nucleus's modules for foreign databases, while `wb-core` has drivers of its own: which is used is decided first. *Done when* a source out of reach stops nothing, and nothing is ever written to it.
 
@@ -1089,6 +1093,6 @@ holds the texts of the licences and the notices of what is built in, also of the
 |---|---|---|
 | Go on after the trial | 0.5 | by its results |
 | Step 3 or step 4 first | after 2.9 | from everyday use |
-| Engine of the calculation sheet | 3.2 | by the trial |
+| Engine of the calculation sheet | decided at 3.2 | our own, by the trial |
 | Foreign databases through nucleus's modules or `wb-core`'s drivers | 3.3 | by a trial |
 | First AI providers; use of subscriptions | 3.5 | after the terms are read |

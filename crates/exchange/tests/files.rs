@@ -367,3 +367,40 @@ fn a_summary_is_written_as_its_numbers() {
     b.change(&Change::DeleteSheet { sheet: s }).unwrap();
     export(&mut b, &Export::Excel { sheets: None, language: Language::En }, &file).unwrap();
 }
+
+/// Cells of a calculation sheet are where they were, each as what it is.
+#[test]
+fn a_calculation_sheet_goes_out_with_its_merged_cells() {
+    let f = Folder::new();
+    let mut b = Workbook::in_memory().unwrap();
+    let sheet = b.change(&Change::AddCalculation { name: "Sums".into(), before: None }).unwrap()[0];
+    let v = b.view(sheet).unwrap().0;
+    let e = Entry { language: Language::En, column: "C".into(), lenient: false };
+    b.paste(v, at(0, 0, 1, 1), "Title\t\n1.5\t2026-12-31\nTRUE\t'007", &e).unwrap();
+    b.enter_formula(v, (3, 0), "=A2*2", &e, None, false).unwrap();
+    b.merge(v, at(0, 0, 1, 2), false, false).unwrap();
+    style(&mut b, v, at(0, 0, 1, 1), Level::Cells, &[("bold", "true")]);
+    let read = |to: &Export, name: &str, b: &mut Workbook| {
+        let file = f.0.join(name);
+        export(b, to, &file).unwrap();
+        std::fs::read(&file).unwrap()
+    };
+    let csv = Export::Csv { view: v, all: true, separator: ',', language: Language::En };
+    let csv = String::from_utf8(read(&csv, "a.csv", &mut b)).unwrap();
+    let rows: Vec<&str> = csv.lines().map(|l| l.trim_end_matches(',')).collect();
+    assert_eq!(rows, ["\u{feff}Title", "1.5,2026-12-31", "TRUE,007", "3"]);
+    let all = read(&Export::Json { view: v, all: true }, "a.json", &mut b);
+    let all: Value = serde_json::from_slice(&all).unwrap();
+    assert_eq!([&all[1]["A"], &all[2]["A"], &all[2]["B"]], [&json!(1.5), &json!(true), &json!("007")]);
+    read(&Export::Excel { sheets: None, language: Language::En }, "a.xlsx", &mut b);
+    let mut n = Workbook::in_memory().unwrap();
+    // What it left out of merged cells is told, so they were there.
+    let given = tables(&f.0.join("a.xlsx"), &how(Language::En)).unwrap();
+    let new = n.bring(given).unwrap()[0];
+    let (v, count) = n.view(new).unwrap();
+    let shown = n.shown(v, 0, count, Language::En, 99, None).unwrap();
+    let text = format!("{:?} {shown:?}", n.columns(new).map(|c| &c.name).collect::<Vec<_>>());
+    for part in ["Title", "1.5", "2026-12-31", "007", "\"3\""] {
+        assert!(text.contains(part), "{part}: {text}");
+    }
+}

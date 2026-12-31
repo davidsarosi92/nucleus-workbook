@@ -33,10 +33,13 @@ impl Language {
     /// What was typed for a cell of this kind, in the one form of its value.
     pub fn read(self, kind: Kind, typed: &str) -> Result<String, Fault> {
         let t = typed.trim_matches(|c: char| is_space(c) || c == '\t');
+        if kind == Kind::Free {
+            return self.free(typed);
+        }
         let is = match kind {
             // As it is, spaces too.
             Kind::Text => Some(typed.to_string()),
-            Kind::Choice => Some(t.to_string()),
+            Kind::Choice | Kind::Free => Some(t.to_string()),
             Kind::Number => self.number(t),
             Kind::Date => self.date(t),
             Kind::Moment => self.moment(t),
@@ -48,6 +51,25 @@ impl Language {
         };
         // What is none of its kind is refused with the code for that.
         kind.check(is.as_deref().unwrap_or("?")).map_err(|f| f.with("typed", typed))
+    }
+
+    /// What a free cell holds: what it looks like, or a text. After a `'`
+    /// that is always a text.
+    fn free(self, typed: &str) -> Result<String, Fault> {
+        let of = |kind, v: &str| Ok(crate::free::joined(kind, v));
+        if let Some(t) = typed.strip_prefix('\'') {
+            return of(Kind::Text, &Kind::Text.check(t)?);
+        }
+        for t in [true, false] {
+            let t_is = [Self::Hu, Self::En].map(|l| crate::formula::truth_word(l, t));
+            if t_is.contains(&typed.trim().to_uppercase().as_str()) {
+                return of(Kind::Truth, if t { "true" } else { "false" });
+            }
+        }
+        match self.guess([typed].into_iter()) {
+            Kind::Truth | Kind::Text => of(Kind::Text, &Kind::Text.check(typed)?),
+            kind => of(kind, &self.read(kind, typed)?),
+        }
     }
 
     fn number(self, t: &str) -> Option<String> {
@@ -128,6 +150,11 @@ impl Language {
             Self::En => d.to_string(),
         };
         match (kind, self) {
+            (Kind::Free, _) => match crate::free::split(value) {
+                Some((Kind::Truth, v)) => crate::formula::truth_word(self, v == "true").into(),
+                Some((kind, v)) => self.show(kind, v),
+                None => String::new(),
+            },
             (Kind::Text | Kind::Choice, _) | (Kind::Number, Self::En) => value.to_string(),
             (Kind::Number, Self::Hu) => value.replace('.', ","),
             (Kind::Date, _) => day(value),

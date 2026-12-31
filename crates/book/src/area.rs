@@ -66,6 +66,10 @@ impl Workbook {
         cells: &[Vec<Option<String>>],
         how: &Entry,
     ) -> Result<(), Fault> {
+        let sheet = self.seen(view)?;
+        if self.is_free(sheet) {
+            return self.type_free("set_cells", sheet, (top, left), cells, how);
+        }
         let steps = self.entered(view, top, left, cells, how, true)?;
         self.done("set_cells", steps)
     }
@@ -266,7 +270,10 @@ impl Workbook {
     pub fn paste(&mut self, view: u64, at: Area, text: &str, how: &Entry) -> Result<(Area, bool), Fault> {
         let block = typed::from_clipboard(text);
         let sheet = self.seen(view)?;
-        let names = at.top == 0 && self.order(sheet)?.is_empty() && look::names_likely(&block, how.language);
+        let names = !self.is_free(sheet)
+            && at.top == 0
+            && self.order(sheet)?.is_empty()
+            && look::names_likely(&block, how.language);
         let (high, wide) = (block.len(), block[0].len());
         let times = |room: usize, one: usize| if room.is_multiple_of(one) { (room / one).max(1) } else { 1 };
         let down = times(at.bottom.saturating_sub(at.top), high);
@@ -274,8 +281,15 @@ impl Workbook {
         let cells: Vec<Vec<_>> = (0..high * down)
             .map(|i| std::iter::repeat_n(&block[i % high], along).flatten().cloned().collect())
             .collect();
-        let steps = self.entered(view, at.top, at.left, &cells, how, false)?;
-        self.done("paste", steps)?;
+        if self.is_free(sheet) {
+            if let Some(to) = self.paste_free(sheet, at, text)? {
+                return Ok((to, false));
+            }
+            self.type_free("paste", sheet, (at.top, at.left), &cells, how)?;
+        } else {
+            let steps = self.entered(view, at.top, at.left, &cells, how, false)?;
+            self.done("paste", steps)?;
+        }
         Ok((Area { bottom: at.top + high * down, right: at.left + wide * along, ..at }, names))
     }
 
@@ -324,14 +338,14 @@ impl Workbook {
     }
 
     /// Whether each cell of an area is hidden, row by row; nothing if none is.
-    fn hidden_in(&mut self, view: u64, at: Area) -> Result<Vec<bool>, Fault> {
+    pub(crate) fn hidden_in(&mut self, view: u64, at: Area) -> Result<Vec<bool>, Fault> {
         let (sheet, rows, columns) = self.those(view, at)?;
         let cells: Vec<(Id, Id)> = rows.iter().flat_map(|r| columns.iter().map(|c| (*r, c.id))).collect();
         self.hidden_of(sheet, &cells)
     }
 
     /// Cells for the clipboard, as they are shown.
-    pub fn copy(&mut self, view: u64, at: Area, language: Language) -> Result<String, Fault> {
+    pub fn copy(&mut self, view: u64, at: Area, language: Language, cut: bool) -> Result<String, Fault> {
         let (columns, rows) = self.values(view, at)?;
         let hidden = self.hidden_in(view, at)?;
         let shown = |(i, r): (usize, Row)| {
@@ -342,7 +356,9 @@ impl Workbook {
             };
             r.into_iter().zip(&columns).enumerate().map(cell).collect()
         };
-        Ok(typed::to_clipboard(rows.into_iter().enumerate().map(shown)))
+        let text = typed::to_clipboard(rows.into_iter().enumerate().map(shown));
+        self.copy_free(view, at, &text, cut)?;
+        Ok(text)
     }
 
     /// Fills `to` from the cells of `from` within it: in the one direction
@@ -354,6 +370,10 @@ impl Workbook {
         let down = to.left == from.left && to.right == from.right;
         if !inside || !down && (to.top != from.top || to.bottom != from.bottom) {
             return Err("it is not filled in one direction".into());
+        }
+        let sheet = self.seen(view)?;
+        if self.is_free(sheet) {
+            return self.fill_free(sheet, from, to);
         }
         let (columns, rows) = self.values(view, from)?;
         if rows.is_empty() || columns.is_empty() {
@@ -479,7 +499,12 @@ impl Workbook {
                     v.push('…');
                 }
                 let look = looks.and_then(|l| Some(&l.each[*l.cells.get(i)?.as_ref()?.get(j)?]));
-                *v = look.map_or_else(|| language.show(*k, v), |s| language.show_as(*k, v, s));
+                let (kind, of) = k.of(v);
+                *v = match look {
+                    // Truth is written as in formulas there.
+                    Some(s) if (*k, kind) != (Kind::Free, Kind::Truth) => language.show_as(kind, of, s),
+                    _ => language.show(*k, v),
+                };
             }
         }
         Ok(rows)
@@ -487,7 +512,7 @@ impl Workbook {
 }
 
 /// How cells go on.
-enum Series {
+pub(crate) enum Series {
     /// The first number and the step, and the digits after the point.
     Numbers(i128, i128, u32),
     Days(String, i64),
@@ -495,7 +520,7 @@ enum Series {
 }
 
 impl Series {
-    fn of(kind: Kind, cells: Row) -> Self {
+    pub(crate) fn of(kind: Kind, cells: Row) -> Self {
         let given: HashMap<usize, &str> =
             cells.iter().enumerate().filter_map(|(i, c)| Some((i, c.as_deref()?))).collect();
         let all: Vec<&str> = (0..cells.len()).map_while(|i| given.get(&i).copied()).collect();
@@ -529,7 +554,7 @@ impl Series {
     }
 
     /// The one `i` after the first.
-    fn at(&self, i: i64) -> Option<String> {
+    pub(crate) fn at(&self, i: i64) -> Option<String> {
         match self {
             Self::Numbers(first, step, points) => {
                 let n = step.checked_mul(i.into()).and_then(|s| s.checked_add(*first))?;

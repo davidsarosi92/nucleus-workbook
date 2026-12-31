@@ -156,7 +156,7 @@ fn only_typing_writes_into_a_computed_column() {
     assert_eq!(code(s.b.empty(view, one(0, 3))), "computed");
     // Whole rows are copied, pasted, filled and emptied; it is passed over.
     let row = Area { top: 0, left: 0, bottom: 1, right: 4 };
-    let text = s.b.copy(view, row, En).unwrap();
+    let text = s.b.copy(view, row, En, false).unwrap();
     assert_eq!(text.trim_end(), "Bolt\t2.5\t10\t25");
     s.b.paste(view, Area { top: 1, bottom: 2, ..row }, &text, &how(En)).unwrap();
     s.b.paste(view, Area { top: 3, bottom: 4, ..row }, &text, &how(En)).unwrap();

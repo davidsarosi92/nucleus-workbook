@@ -289,7 +289,7 @@ fn wild(like: &[char], t: &[char]) -> bool {
 fn chosen(cx: &Cx, a: &[Node], by: &Val) -> Result<Vec<Number>, Why> {
     let of = cx.list(a.get(2).unwrap_or(&a[0]))?;
     let mut out = vec![];
-    for i in holding(cx, cx.list(&a[0])?, by)? {
+    for i in holding(cx, &*cx.list(&a[0])?, by)? {
         match of.values.get(i as usize) {
             Some(Ok(Val::Number(n))) => out.push(*n),
             Some(Err(w)) if w.code != "empty" => return Err(w.clone()),
@@ -992,7 +992,7 @@ pub static FUNCTIONS: &[Function] = &[
         run: |cx, a| {
             let v = by(cx, &a[1])?;
             cx.once(&a[0], Some(&v), || {
-                Ok(Val::Number(Number::whole(holding(cx, cx.list(&a[0])?, &v)?.len() as i64)))
+                Ok(Val::Number(Number::whole(holding(cx, &*cx.list(&a[0])?, &v)?.len() as i64)))
             })
         },
     },

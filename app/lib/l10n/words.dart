@@ -3438,6 +3438,84 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'What can be chosen'**
   String get choicesShow;
+
+  /// No description provided for @addCalculation.
+  ///
+  /// In en, this message translates to:
+  /// **'New calculation sheet'**
+  String get addCalculation;
+
+  /// No description provided for @calculationName.
+  ///
+  /// In en, this message translates to:
+  /// **'Calculation {n}'**
+  String calculationName(int n);
+
+  /// No description provided for @mergeCells.
+  ///
+  /// In en, this message translates to:
+  /// **'Merge cells'**
+  String get mergeCells;
+
+  /// No description provided for @unmergeCells.
+  ///
+  /// In en, this message translates to:
+  /// **'Unmerge cells'**
+  String get unmergeCells;
+
+  /// No description provided for @mergeLoses.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the first cell keeps its value'**
+  String get mergeLoses;
+
+  /// No description provided for @mergeLosesText.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 more of the cells to be merged holds something. It will be emptied. Undo brings it back.} other{{n} more of the cells to be merged hold something. They will be emptied. Undo brings them back.}}'**
+  String mergeLosesText(int n);
+
+  /// No description provided for @mergeAnyway.
+  ///
+  /// In en, this message translates to:
+  /// **'Merge'**
+  String get mergeAnyway;
+
+  /// No description provided for @borderAround.
+  ///
+  /// In en, this message translates to:
+  /// **'Around'**
+  String get borderAround;
+
+  /// No description provided for @borderAroundThick.
+  ///
+  /// In en, this message translates to:
+  /// **'Around, thick'**
+  String get borderAroundThick;
+
+  /// No description provided for @errNoCellsHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Here formulas use the names of columns, such as {example}. Cell names (B3) are for calculation sheets.'**
+  String errNoCellsHere(String example);
+
+  /// No description provided for @errNoCell.
+  ///
+  /// In en, this message translates to:
+  /// **'The formula names a cell that is no longer there.'**
+  String get errNoCell;
+
+  /// No description provided for @errIsFree.
+  ///
+  /// In en, this message translates to:
+  /// **'This cannot be used on a calculation sheet, only on data sheets.'**
+  String get errIsFree;
+
+  /// No description provided for @errOnlyFree.
+  ///
+  /// In en, this message translates to:
+  /// **'This can only be used on a calculation sheet.'**
+  String get errOnlyFree;
 }
 
 class _WordsDelegate extends LocalizationsDelegate<Words> {

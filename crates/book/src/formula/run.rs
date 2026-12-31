@@ -31,6 +31,8 @@ pub struct Cx<'a> {
     pub values: HashMap<Id, Result<Val, Why>>,
     /// The columns it reads whole.
     pub far: &'a HashMap<Id, Arc<List>>,
+    /// The cells of a calculation sheet.
+    pub cells: Option<&'a dyn Fn(u32, u32) -> Result<Val, Why>>,
     pub memo: &'a Memo,
 }
 
@@ -47,7 +49,8 @@ fn missing(n: &Node) -> Why {
         n = i;
     }
     match n.what {
-        What::Column(id) => Why { code: "empty", column: Some(id) },
+        What::Column(id) => Why { column: Some(id), ..Why::new("empty") },
+        What::Cell(at) => Why { cell: Some((at.column, at.row)), ..Why::new("empty") },
         _ => Why::new("empty"),
     }
 }
@@ -68,10 +71,18 @@ impl Cx<'_> {
         v
     }
 
-    /// A column read whole.
-    pub fn list(&self, n: &Node) -> Result<&List, Why> {
+    fn cell(&self, column: u32, row: u32) -> Result<Val, Why> {
+        self.cells.map_or(Err(Why::new("no_result")), |c| c(column, row))
+    }
+
+    /// A column read whole, or a range row by row.
+    pub fn list(&self, n: &Node) -> Result<Arc<List>, Why> {
+        if let What::Range(a, b) = &n.what {
+            let row = |r| (a.column..=b.column).map(move |c| self.cell(c, r));
+            return Ok(List::loose((a.row..=b.row).flat_map(row).collect()));
+        }
         let What::All(id) = &n.what else { return Err(Why::new("no_result")) };
-        self.far.get(id).map(|l| &**l).ok_or(Why::new("no_column"))
+        self.far.get(id).cloned().ok_or(Why::new("no_column"))
     }
 
     /// Of a part of the formula.
@@ -81,7 +92,9 @@ impl Cx<'_> {
             What::Text(t) => Val::Text(t.clone()),
             What::Truth(b) => Val::Truth(*b),
             What::Column(id) => return self.values.get(id).cloned().unwrap_or(Err(Why::new("no_column"))),
-            What::All(_) => return Err(Why::new("no_result")),
+            What::Cell(at) if at.gone => return Err(Why::new("no_cell")),
+            What::Cell(at) => return self.cell(at.column, at.row),
+            What::All(_) | What::Range(..) => return Err(Why::new("no_result")),
             What::Within(n) => self.value(n)?,
             What::Negative(n) => Val::Number(self.number(n)?.minus()),
             What::PerCent(n) => Val::Number(self.number(n)?.over(Number::whole(100))?),

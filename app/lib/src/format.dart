@@ -137,12 +137,13 @@ class FormatBar extends StatelessWidget {
                   ),
                 ],
               ]),
-              icon(
-                Icons.rule,
-                words.conditions,
-                () => askConditions(context, sheet),
-                on: (sheet.now['conditions'] as List).isNotEmpty,
-              ),
+              if (!sheet.free)
+                icon(
+                  Icons.rule,
+                  words.conditions,
+                  () => askConditions(context, sheet),
+                  on: (sheet.now['conditions'] as List).isNotEmpty,
+                ),
               line,
               toggle('bold', Icons.format_bold, words.bold),
               toggle('italic', Icons.format_italic, words.italic),
@@ -185,6 +186,10 @@ class FormatBar extends StatelessWidget {
               menu(Icons.border_all, words.borders, [
                 item(words.borderNone, borders(null)),
                 item(words.borderAll, borders('thin')),
+                if (sheet.free) ...[
+                  act(words.borderAround, () => sheet.frame('thin')),
+                  act(words.borderAroundThick, () => sheet.frame('medium')),
+                ],
                 item(words.borderTop, {'border_top': 'thin'}),
                 item(words.borderBottom, {'border_bottom': 'thin'}),
                 item(words.borderBottomThick, {'border_bottom': 'medium'}),
@@ -193,6 +198,13 @@ class FormatBar extends StatelessWidget {
                 item(words.borderRight, {'border_right': 'thin'}),
                 item(words.borderDashed, borders('dashed')),
               ]),
+              if (sheet.free)
+                icon(
+                  Icons.merge_type,
+                  sheet.anyMerged ? words.unmergeCells : words.mergeCells,
+                  () => sheet.merge(apart: sheet.anyMerged),
+                  on: sheet.anyMerged,
+                ),
               line,
               icon(
                 Icons.exposure_minus_1,

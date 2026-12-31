@@ -22,7 +22,7 @@ use crate::workbook::Workbook;
 
 /// The properties, each a column of the table: what one user sets does not
 /// undo what another did.
-pub const PROPERTIES: [&str; 26] = [
+pub const PROPERTIES: [&str; 27] = [
     "bold",
     "italic",
     "underline",
@@ -49,6 +49,7 @@ pub const PROPERTIES: [&str; 26] = [
     "left_out",
     "named",
     "not_for_ai",
+    "merged",
 ];
 
 /// Those that say what can be done with a cell, not how it looks.
@@ -84,6 +85,10 @@ impl Style {
 
     pub(crate) fn put(&mut self, name: &str, value: String) {
         self.0.insert(name.into(), value);
+    }
+
+    pub(crate) fn drop(&mut self, name: &str) {
+        self.0.remove(name);
     }
 
     fn is(&self, name: &str) -> bool {
@@ -130,6 +135,7 @@ pub fn check(name: &str, value: &str) -> Result<(), Fault> {
             matches!(value, "true" | "false")
         }
         "named" => value.parse::<Id>().is_ok_and(|i| i.to_string() == value),
+        "merged" => crate::merge::corner(value).is_some(),
         "font" => !value.is_empty() && words(60),
         "size" => whole(6, 72),
         "color" => is_color(value) || value == "none",
@@ -232,7 +238,7 @@ pub fn tables() -> Vec<String> {
         "CREATE INDEX IF NOT EXISTS wb_style_line ON wb_style (line)".into(),
     ];
     // These came after the first files were made.
-    let later = SWITCHES[1..].iter().chain(&["named"]);
+    let later = SWITCHES[1..].iter().chain(&["named", "merged"]);
     out.extend(later.map(|p| format!("ALTER TABLE wb_style ADD COLUMN IF NOT EXISTS {p} text")));
     out
 }
@@ -386,6 +392,8 @@ impl Workbook {
                         }
                         let mut s = above.clone();
                         row.into_iter().chain(held).chain(cell).for_each(|o| s.under(o, named));
+                        // Where cells are merged is told by itself.
+                        s.drop(crate::merge::MERGED);
                         place(s)
                     };
                     columns.iter().zip(above.iter().zip(&plain)).map(of).collect()
@@ -467,8 +475,13 @@ impl Workbook {
         })
     }
 
+    /// The styles some rows of the table have.
+    pub(crate) fn styles_where(&mut self, which: &str, with: &[&str]) -> Result<Vec<(Target, Style)>, Fault> {
+        read(self.engine_mut(), which, with)
+    }
+
     /// What these have of their own.
-    fn own(&mut self, targets: &[Target]) -> Result<HashMap<Target, Style>, Fault> {
+    pub(crate) fn own(&mut self, targets: &[Target]) -> Result<HashMap<Target, Style>, Fault> {
         let mut rows: Vec<Id> = targets.iter().filter_map(|t| t.row()).collect();
         rows.dedup();
         let mut own = self.wide_styles().clone();
@@ -498,6 +511,9 @@ impl Workbook {
                 None if PROPERTIES.contains(&&k[..]) => {}
                 None => return Err(Fault::new("no_such_look", format!("no `{k}`"))),
             }
+        }
+        if what.contains_key(crate::merge::MERGED) {
+            return Err(Fault::new("no_such_look", "cells are merged by a command of its own".into()));
         }
         if what.contains_key("not_for_ai") && matches!(level, Level::Rows | Level::Cells) {
             return Err(Fault::new("whole_columns", "whole columns are kept from assistants".into()));

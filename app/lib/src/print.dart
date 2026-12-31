@@ -11,6 +11,7 @@ import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/words.dart';
+import 'grid.dart' show CellRange;
 import 'looks.dart';
 import 'paper.dart';
 import 'sheets.dart';
@@ -62,13 +63,30 @@ Future<Uint8List> paperOf(BuildContext context, SheetViewState s, PaperPlan plan
       rows.add((cells.sublist(left, right), looks?.sublist(left, right)));
     }
   }
+  // Of a calculation sheet as far as something is in it.
+  var used = right - left;
+  if (s.free) {
+    bool empty(int c) =>
+        rows.every((r) => (r.$1[c] ?? '').isEmpty && !(r.$2?[c].set.keys.any((k) => k.startsWith('border_')) ?? false));
+    while (used > 1 && empty(used - 1)) {
+      used--;
+    }
+    for (final m in s.merged) {
+      if (m.left - left < used) used = max(used, min(right, m.right + 1) - left);
+    }
+  }
   final foot = s.foot;
   return sheetPdf(
     SheetPaper(
       title: plan.title,
       under: [workbook, s.name, now, if (end > until) words.paperMore(paperRows)].join(' · '),
       page: words.paperPage('{page}', '{all}'),
-      columns: columns,
+      columns: columns.sublist(0, used),
+      heads: !s.free,
+      merged: [
+        for (final m in s.merged)
+          if (m.top >= top && m.left >= left) CellRange((m.top - top, m.left - left), (m.bottom - top, m.right - left)),
+      ],
       rows: rows,
       rowHeight: s.rowHeight,
       frozen: plan.only ? 0 : s.frozen,

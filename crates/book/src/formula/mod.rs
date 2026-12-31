@@ -7,7 +7,7 @@
 //! row that cannot be computed has a reason instead of a value and the others
 //! have theirs. What a formula needs goes there as one text, a [`Program`].
 
-mod check;
+pub(crate) mod check;
 pub(crate) mod far;
 pub mod functions;
 mod help;
@@ -15,8 +15,8 @@ pub(crate) mod inside;
 mod number;
 mod pattern;
 mod program;
-mod run;
-mod syntax;
+pub(crate) mod run;
+pub(crate) mod syntax;
 mod value;
 mod words;
 
@@ -26,6 +26,7 @@ pub use program::{Build, Sql, needing};
 pub use syntax::{Dialect, Node, read, write};
 pub(crate) use value::Val;
 pub use value::{Type, Why};
+pub(crate) use words::code;
 pub use words::{from_code, reason};
 
 use serde_json::{Value, json};
@@ -175,6 +176,11 @@ pub(crate) fn tells_time(stored: &str) -> bool {
 pub fn show(stored: &str, l: Language, known: &[Known]) -> Result<String, Fault> {
     let n = read(stored, Dialect::Stored, known).map_err(damaged)?;
     Ok(format!("={}", write(&n, Dialect::Of(l), known)))
+}
+
+/// `TRUE`, as it is written in a formula.
+pub(crate) fn truth_word(l: Language, is: bool) -> &'static str {
+    value::truth(l, is)
 }
 
 /// Only a workbook that was tampered with has such a formula.

@@ -2163,4 +2163,57 @@ class WordsHu extends Words {
 
   @override
   String get choicesShow => 'Választható értékek';
+
+  @override
+  String get addCalculation => 'Új számolólap';
+
+  @override
+  String calculationName(int n) {
+    return 'Számolás $n';
+  }
+
+  @override
+  String get mergeCells => 'Cellák egyesítése';
+
+  @override
+  String get unmergeCells => 'Egyesítés megszüntetése';
+
+  @override
+  String get mergeLoses => 'Csak az első cella értéke marad meg';
+
+  @override
+  String mergeLosesText(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other:
+          'Az egyesítendő cellák közül még $n cellában van valami. Ezek kiürülnek. A visszavonás visszahozza őket.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get mergeAnyway => 'Egyesítés';
+
+  @override
+  String get borderAround => 'Körben';
+
+  @override
+  String get borderAroundThick => 'Körben, vastag';
+
+  @override
+  String errNoCellsHere(String example) {
+    return 'Itt az oszlopok nevével lehet számolni, például így: $example. Cellanevek (B3) a számolólapon vannak.';
+  }
+
+  @override
+  String get errNoCell =>
+      'A képlet olyan cellát nevez meg, amely már nincs meg.';
+
+  @override
+  String get errIsFree =>
+      'Ez a számolólapon nem használható, csak az adatlapokon.';
+
+  @override
+  String get errOnlyFree => 'Ez csak a számolólapon használható.';
 }

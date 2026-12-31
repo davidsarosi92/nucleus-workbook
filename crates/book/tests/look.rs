@@ -31,7 +31,7 @@ fn ids(b: &Workbook, s: Id) -> Vec<Id> {
 }
 
 fn all(b: &mut Workbook, v: u64) -> String {
-    b.copy(v, at(0, 0, 10_000, 50), HU).unwrap()
+    b.copy(v, at(0, 0, 10_000, 50), HU, false).unwrap()
 }
 
 fn look(v: serde_json::Value) -> Look {

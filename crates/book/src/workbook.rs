@@ -39,6 +39,12 @@ pub enum Change {
         #[serde(default)]
         before: Option<Id>,
     },
+    /// A new sheet of free cells, last or before another.
+    AddCalculation {
+        name: String,
+        #[serde(default)]
+        before: Option<Id>,
+    },
     /// A new sheet that is a summary of another, last or before one.
     AddSummary {
         name: String,
@@ -192,6 +198,7 @@ impl Change {
     fn name(&self) -> &'static str {
         match self {
             Self::AddSheet { .. } => "add_sheet",
+            Self::AddCalculation { .. } => "add_calculation",
             Self::AddSummary { .. } => "add_summary",
             Self::SetSummary { .. } => "set_summary",
             Self::RenameSheet { .. } => "rename_sheet",
@@ -325,6 +332,8 @@ pub struct Workbook {
     shapes: HashMap<Id, Shape>,
     pages: Vec<Page>,
     pub(crate) held: Held,
+    /// Cells of a calculation sheet copied last.
+    pub(crate) copied: Option<crate::free::Copied>,
     /// The looks of the workbook, the sheets and the columns.
     styles: HashMap<Target, Style>,
     views: HashMap<u64, Window>,
@@ -403,6 +412,7 @@ impl Workbook {
             shapes,
             pages,
             held: Held::default(),
+            copied: None,
             styles,
             views: HashMap::new(),
             next_view: 1,
@@ -523,7 +533,7 @@ impl Workbook {
         };
         json!({
             "sheets": self.sheets()
-                .map(|s| json!({"id": s.id, "name": s.name, "columns": columns(s), "views": views(s),
+                .map(|s| json!({"id": s.id, "name": s.name, "free": self.is_free(s.id), "columns": columns(s), "views": views(s),
                                 "conditions": self.describe_conditions(s.id),
                                 "summary": self.shape(s.id), "pages": self.describe_pages(s.id)}))
                 .collect::<Vec<_>>(),
@@ -545,6 +555,7 @@ impl Workbook {
     /// Does steps as one change, which can be taken back.
     pub(crate) fn done(&mut self, what: &'static str, steps: Vec<Step>) -> Result<(), Fault> {
         let steps = self.related(steps)?;
+        let steps = self.mended(steps)?;
         self.check_locks(&steps)?;
         let steps = self.unmarked(steps);
         let back = self.go(steps)?;
@@ -759,6 +770,30 @@ impl Workbook {
     }
 
     /// The same for a column.
+    /// Refuses what a calculation sheet has no use for.
+    pub(crate) fn not_free(&self, sheet: Id) -> Result<(), Fault> {
+        if self.is_free(sheet) {
+            return Err(Fault::new("is_free", "a calculation sheet has no such thing".into()));
+        }
+        Ok(())
+    }
+
+    fn plan_free_column(&self, change: &Change) -> Result<(Vec<Step>, Vec<Id>), Fault> {
+        let Change::AddColumn { sheet, before, .. } = change else { return Err("it adds no column".into()) };
+        if !self.is_free(*sheet) {
+            return Err(Fault::new("only_free", "only a calculation sheet has free cells".into()));
+        }
+        if self.columns(*sheet).count() >= crate::bring::COLUMNS {
+            let f = Fault::new("too_many_columns", "a sheet has no more columns".into());
+            return Err(f.with("limit", crate::bring::COLUMNS));
+        }
+        let (mut steps, c) = crate::free::column(*sheet, Place::ZERO);
+        let id = c.id;
+        steps.pop();
+        steps.extend(self.put_column(c, *before)?);
+        Ok((steps, vec![id]))
+    }
+
     fn put_column(&self, c: Column, before: Option<Id>) -> Result<Vec<Step>, Fault> {
         let all = self.columns.iter().filter(|o| o.sheet == c.sheet).map(|c| (c.id, c.place));
         let put = Self::arrange(all, before, c.id)?.into_iter().filter_map(|(id, place)| {
@@ -775,12 +810,40 @@ impl Workbook {
         let column_name = |name: &str, sheet: Id, but: Option<Id>| {
             named(name, self.columns(sheet).filter(|c| Some(c.id) != but).map(|c| c.name.as_str()))
         };
+        // What only sheets of data have.
+        match change {
+            Change::AddColumn { sheet, kind, .. } => {
+                if *kind == Kind::Free {
+                    return self.plan_free_column(change);
+                }
+                self.not_free(*sheet)?;
+            }
+            Change::RenameColumn { column, .. }
+            | Change::SetRules { column, .. }
+            | Change::SetFormula { column, .. }
+            | Change::SetBelow { column, .. } => self.not_free(self.column(*column)?.sheet)?,
+            Change::SaveView { sheet, .. }
+            | Change::SetPage { sheet, .. }
+            | Change::SetCondition { sheet, .. } => self.not_free(*sheet)?,
+            Change::AddSummary { shape, .. } | Change::SetSummary { shape, .. } => self.not_free(shape.of)?,
+            _ => {}
+        }
         Ok(match change {
             Change::AddSheet { name, before } => {
                 let id = Id::new();
                 let s = Sheet { id, name: sheet_name(name, None)?, place: Place::ZERO, deleted: false };
                 let mut steps = vec![Step::Table(id)];
                 steps.extend(self.put_sheet(s, *before)?);
+                (steps, vec![id])
+            }
+            Change::AddCalculation { name, before } => {
+                let id = Id::new();
+                let s = Sheet { id, name: sheet_name(name, None)?, place: Place::ZERO, deleted: false };
+                let mut steps = vec![Step::Table(id)];
+                steps.extend(self.put_sheet(s, *before)?);
+                for place in Place::between(None, None, 26).ok_or("no room for columns")? {
+                    steps.extend(crate::free::column(id, place).0);
+                }
                 (steps, vec![id])
             }
             Change::AddSummary { name, shape, before } => {

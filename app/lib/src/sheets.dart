@@ -131,6 +131,15 @@ class SheetsPageState extends State<SheetsPage> {
     _try(() => _now = book.change({'what': 'add_sheet', 'name': words.sheetName(n)}).first);
   }
 
+  void _addFree() {
+    final names = {for (final s in book.sheets) (s['name'] as String).toLowerCase()};
+    var n = 1;
+    while (names.contains(words.calculationName(n).toLowerCase())) {
+      n++;
+    }
+    _try(() => _now = book.change({'what': 'add_calculation', 'name': words.calculationName(n)}).first);
+  }
+
   Widget _pages(SheetViewState s) {
     final all = (s.now['pages'] as List? ?? const []).cast<Json>();
     void open([Json? page]) => s.book.working || !s.grid.finish() ? null : showPage(context, s, page);
@@ -297,31 +306,39 @@ class SheetsPageState extends State<SheetsPage> {
                                     spacing: 6,
                                     children: [
                                       if (s['summary'] != null) const Icon(Icons.insert_chart_outlined, size: 15),
+                                      if (s['free'] == true) const Icon(Icons.calculate_outlined, size: 15),
                                       Text(s['name'] as String),
                                     ],
                                   ),
                                 ),
                               ),
                             ),
-                          if (!book.readOnly)
+                          if (!book.readOnly) ...[
                             IconButton(
                               onPressed: _add,
                               icon: const Icon(Icons.add, size: 18),
                               tooltip: words.addSheet,
                               visualDensity: VisualDensity.compact,
                             ),
+                            IconButton(
+                              onPressed: _addFree,
+                              icon: const Icon(Icons.calculate_outlined, size: 18),
+                              tooltip: words.addCalculation,
+                              visualDensity: VisualDensity.compact,
+                            ),
+                          ],
                         ],
                       ),
                     ),
                   ),
-                  if (sheet case final s? when s.columns.isNotEmpty && !book.readOnly)
+                  if (sheet case final s? when !s.free && s.columns.isNotEmpty && !book.readOnly)
                     IconButton(
                       tooltip: words.sumMake,
                       icon: const Icon(Icons.insert_chart_outlined, size: 18),
                       onPressed: () => _summary(s),
                     ),
-                  if (sheet case final s? when s.columns.isNotEmpty) _pages(s),
-                  if (sheet case final s? when s.columns.isNotEmpty)
+                  if (sheet case final s? when !s.free && s.columns.isNotEmpty) _pages(s),
+                  if (sheet case final s? when !s.free && s.columns.isNotEmpty)
                     IconButton(
                       tooltip: Words.of(context).formMenu,
                       icon: const Icon(Icons.dynamic_form_outlined, size: 18),
@@ -335,7 +352,7 @@ class SheetsPageState extends State<SheetsPage> {
                       visualDensity: VisualDensity.compact,
                     ),
                   if (sheet case final s?) ...[
-                    _views(s),
+                    if (!s.free) _views(s),
                     if (s.filtered)
                       TextButton(
                         onPressed: () => s.setLook({...s.look, 'filters': <Json>[]}),
@@ -364,6 +381,15 @@ const _many = 3000;
 
 /// With more rows than this, all of a column is looked at beside the window.
 const _long = 50000;
+
+/// What a column of a calculation sheet is called: A, Z, AA.
+String lettersOf(int column) {
+  var out = '';
+  for (var n = column + 1; n > 0; n = (n - 1) ~/ 26) {
+    out = String.fromCharCode(65 + (n - 1) % 26) + out;
+  }
+  return out;
+}
 
 /// What a menu does.
 typedef _Act = FutureOr<void> Function();
@@ -403,6 +429,19 @@ class SheetViewState extends State<SheetView> implements GridSource {
 
   /// As it is now: the widget is told only when it is built again.
   Json get now => book.sheets.firstWhere((s) => s['id'] == _id, orElse: () => widget.sheet);
+
+  /// A calculation sheet.
+  late final bool free = widget.sheet['free'] == true;
+  @override
+  List<CellRange> merged = const [];
+  void _readMerged() {
+    if (!free) return;
+    merged = [
+      for (final m in (book.ask('view.merged', {'view': _view}) as List).cast<Json>())
+        CellRange((m['top'] as int, m['left'] as int), ((m['bottom'] as int) - 1, (m['right'] as int) - 1)),
+    ];
+  }
+
   List<Json> get _every => (now['columns'] as List).cast();
   List<Object?> get _hidden => look['hidden'] as List? ?? const [];
 
@@ -435,6 +474,7 @@ class SheetViewState extends State<SheetView> implements GridSource {
       rows = book.ask('view.look', {'view': _view, 'look': look, 'language': book.language}) as int;
       _wide();
     }
+    _readMerged();
     book.addListener(_changed);
     // The keyboard is the grid's from the first.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -487,8 +527,10 @@ class SheetViewState extends State<SheetView> implements GridSource {
         },
         filtered: _filters.any((f) => f['column'] == c['id']),
         computed: c['formula'] != null,
+        free: free,
       ),
-    for (var i = 0; i < math.max(4, 12 - columns.length); i++) const GridColumn(null, ''),
+    for (var i = 0; i < math.max(4, 12 - columns.length); i++)
+      GridColumn(null, free ? lettersOf(columns.length + i) : '', free: free),
   ];
 
   /// A new column with what another one there holds, by a formula.
@@ -520,6 +562,7 @@ class SheetViewState extends State<SheetView> implements GridSource {
       rows = now['count'] as int;
       all = now['all'] as int;
       if (all == 0) _named = false;
+      _readMerged();
       _revision++;
     });
     chosen();
@@ -636,6 +679,7 @@ class SheetViewState extends State<SheetView> implements GridSource {
     required bool computed,
     required bool formula,
   }) {
+    if (free) return null;
     if (_entered case (final r, final c, final t, final whole, final then) when then == _revision) {
       return (
         whole ? words.onlyCell : words.wholeColumn,
@@ -680,7 +724,13 @@ class SheetViewState extends State<SheetView> implements GridSource {
   }
 
   @override
-  String? written(int column) => column >= 0 && column < columns.length ? columns[column]['written'] as String : null;
+  String? written(CellRange at) {
+    if (!free) return at.left < columns.length ? columns[at.left]['written'] as String : null;
+    if (at.top < 0) return null;
+    String cell(int r, int c) => '${lettersOf(c)}${r + 1}';
+    final one = cell(at.top, at.left);
+    return at.single ? one : '$one:${cell(at.bottom, at.right)}';
+  }
 
   @override
   Future<Json?> library() => askFunction(context, book.language);
@@ -696,6 +746,33 @@ class SheetViewState extends State<SheetView> implements GridSource {
     if (!grid.finish()) return;
     final at = grid.range, level = _level;
     await _do('view.style', {'at': at.area, 'level': level, 'set': set}, level == 'cells' ? _there(at).cells : 1);
+    if (mounted) grid.focus();
+  }
+
+  /// A border around what is selected.
+  Future<void> frame(String? line) async {
+    if (!grid.finish()) return;
+    await _do('view.frame', {'at': _there(grid.range).area, 'line': line}, 1);
+    if (mounted) grid.focus();
+  }
+
+  /// Whether some of the cells selected are merged.
+  bool get anyMerged => merged.any((m) => m.meets(grid.range));
+
+  /// Makes one cell of those selected, or takes them apart.
+  Future<void> merge({required bool apart}) async {
+    if (!grid.finish()) return;
+    final request = {'view': _view, 'at': grid.range.area, 'apart': apart};
+    try {
+      book.act('view.merge', request);
+    } on CoreError catch (e) {
+      if (!mounted) return;
+      if (e.code != 'merge_loses') return tell(context, e);
+      final go = await choose(context, words.mergeLoses, words.mergeLosesText(e.values['count'] as int), [
+        (words.mergeAnyway, true),
+      ]);
+      if (go == true) await _do('view.merge', {...request, 'over': true}, 1);
+    }
     if (mounted) grid.focus();
   }
 
@@ -794,6 +871,8 @@ class SheetViewState extends State<SheetView> implements GridSource {
     }) as Map;
     final each = [for (final s in got['styles'] as List) CellLook((s as Map).cast())];
     final looks = got['looks'] as List;
+    // On a calculation sheet each cell tells whether it is a number.
+    final right = (got['right'] as List?)?.cast<List>();
     final wide = columns.length;
     // An empty value it needs is told where the cell is selected: rows that
     // are being filled in are not to be full of words.
@@ -802,7 +881,8 @@ class SheetViewState extends State<SheetView> implements GridSource {
       if (code != 'empty') why[row]![column] = text;
     }
     final own = <int, Set<int>>{};
-    for (final [row as int, column as int, _] in (got['own'] as List).cast<List>()) {
+    // On a calculation sheet every formula is a cell's own.
+    for (final [row as int, column as int, _] in free ? const <List>[] : (got['own'] as List).cast<List>()) {
       (own[row] ??= {}).add(column);
     }
     final left = <int, Set<int>>{};
@@ -815,19 +895,22 @@ class SheetViewState extends State<SheetView> implements GridSource {
       final wrong = why[i];
       final its = own[i], lacks = left[i];
       final out = of != null && of.any((l) => l.is_('left_out') && l.set['color'] == null);
-      if ((wrong == null || wrong.isEmpty) && its == null && lacks == null && !out) return of;
+      final numbers = right?[i] ?? const [];
+      if ((wrong == null || wrong.isEmpty) && its == null && lacks == null && !out && numbers.isEmpty) return of;
       bool dim(int c) => out && of[c].is_('left_out') && of[c].set['color'] == null;
       return [
         for (var c = 0; c < wide; c++)
           if (dim(c) ||
               (wrong?.containsKey(c) ?? false) ||
               (its?.contains(c) ?? false) ||
-              (lacks?.contains(c) ?? false))
+              (lacks?.contains(c) ?? false) ||
+              numbers.contains(c))
             CellLook({
               ...?of?[c].set,
               // What does not count is paler.
               if (dim(c)) 'color': 'gray',
               if (wrong?.containsKey(c) ?? false) ...const {'color': 'red', 'align': 'left', 'italic': 'true'},
+              if (numbers.contains(c)) 'number': 'true',
               if (its?.contains(c) ?? false) 'own': 'true',
               if (lacks?.contains(c) ?? false) 'left': 'true',
             })
@@ -935,7 +1018,7 @@ class SheetViewState extends State<SheetView> implements GridSource {
   Future<void> copy(CellRange at, {required bool cut}) async {
     if (book.working) return;
     try {
-      final request = {'view': _view, 'at': at.area, 'language': book.language};
+      final request = {'view': _view, 'at': at.area, 'language': book.language, 'cut': cut};
       final text = _there(at).cells > _many
           ? await book.askLater('view.copy', request)
           : book.ask('view.copy', request);
@@ -1007,6 +1090,7 @@ class SheetViewState extends State<SheetView> implements GridSource {
 
   @override
   Future<void> rename(int column) async {
+    if (free) return;
     final had = column < columns.length ? columns[column] : null;
     await askName(
       context,
@@ -1019,18 +1103,22 @@ class SheetViewState extends State<SheetView> implements GridSource {
     if (mounted) grid.focus();
   }
 
-  Future<void> _insert(Json before) => askName(
-    context,
-    title: words.newColumn,
-    had: '',
-    take: (name) =>
-        book.change({'what': 'add_column', 'sheet': _id, 'name': name, 'kind': 'text', 'before': before['id']}),
-  );
+  Future<void> _insert(Json before) => free
+      ? _do('book.change', {
+          'change': {'what': 'add_column', 'sheet': _id, 'name': '', 'kind': 'free', 'before': before['id']},
+        }, 1)
+      : askName(
+          context,
+          title: words.newColumn,
+          had: '',
+          take: (name) =>
+              book.change({'what': 'add_column', 'sheet': _id, 'name': name, 'kind': 'text', 'before': before['id']}),
+        );
 
   /// What is to stand below a column.
   @override
   Future<void> menuBelow(Offset where, int column) async {
-    if (book.readOnly || book.working || column >= columns.length || !grid.finish()) return;
+    if (free || book.readOnly || book.working || column >= columns.length || !grid.finish()) return;
     final c = columns[column], id = c['id'] as String;
     final now = c['below'] as Json?;
     final every = now?['every'] == true;
@@ -1074,6 +1162,15 @@ class SheetViewState extends State<SheetView> implements GridSource {
           as Json)['not_for_ai'] ==
       'true';
 
+  (String, _Act) _keepFrom(int at) => (
+    '${_withheld(at) ? '✓ ' : ''}${words.aiKeepFrom}',
+    () => _do('view.style', {
+      'at': {'top': 0, 'left': at, 'bottom': 1, 'right': at + 1},
+      'level': 'columns',
+      'set': {'not_for_ai': _withheld(at) ? null : 'true'},
+    }, rows),
+  );
+
   /// What can be done to a column, by the menu in its head.
   List<(String, _Act)?> _ofColumn(int at, bool can, Offset where) {
     final c = columns[at], id = c['id'] as String;
@@ -1095,6 +1192,21 @@ class SheetViewState extends State<SheetView> implements GridSource {
         'before': before != null && before < columns.length ? columns[before]['id'] : null,
       },
     }, 1);
+    if (free) {
+      return [
+        if (can) ...[
+          (words.insertColumn, () => _insert(c)),
+          if (columns.length > 1)
+            (
+              words.deleteColumn,
+              () => _do('book.change', {
+                'change': {'what': 'delete_column', 'column': id},
+              }, 1),
+            ),
+          if (Assistants.there) _keepFrom(at),
+        ],
+      ];
+    }
     return [
       (words.sortUp, () => sort(false)),
       (words.sortDown, () => sort(true)),
@@ -1126,15 +1238,7 @@ class SheetViewState extends State<SheetView> implements GridSource {
             }, rows),
           ),
         (words.belowColumn, () => menuBelow(where, at)),
-        if (Assistants.there)
-          (
-            '${_withheld(at) ? '✓ ' : ''}${words.aiKeepFrom}',
-            () => _do('view.style', {
-              'at': {'top': 0, 'left': at, 'bottom': 1, 'right': at + 1},
-              'level': 'columns',
-              'set': {'not_for_ai': _withheld(at) ? null : 'true'},
-            }, rows),
-          ),
+        if (Assistants.there) _keepFrom(at),
         null,
         (words.insertColumn, () => _insert(c)),
         if (at > 0) (words.moveLeft, () => move(at - 1)),
@@ -1167,7 +1271,7 @@ class SheetViewState extends State<SheetView> implements GridSource {
       if (part == GridPart.column) ...[
         if (r.left < columns.length)
           ..._ofColumn(r.left, can, at)
-        else if (can)
+        else if (can && !free)
           (words.newColumn, () => rename(r.left)),
         if (_every.where((c) => _hidden.contains(c['id'])).length case final n when n > 0)
           (words.showHidden(n), () => setLook({...look, 'hidden': <String>[]})),
@@ -1178,10 +1282,12 @@ class SheetViewState extends State<SheetView> implements GridSource {
         (words.copy, () => copy(r, cut: false)),
         if (can) (words.paste, () => grid.paste()),
         if (can) (words.empty, () => empty(r)),
+        if (can && free && !r.single && !merged.contains(r)) (words.mergeCells, () => merge(apart: false)),
+        if (can && merged.any((m) => m.meets(r))) (words.unmergeCells, () => merge(apart: true)),
         if (can && there) ...[
           (words.insertAbove(count), () => _do('view.insert_rows', {'at': r.top, 'count': count}, count)),
           (words.insertBelow(count), () => _do('view.insert_rows', {'at': r.top + count, 'count': count}, count)),
-          if (count == 1) (words.useAsNames, () => _names(r.top)),
+          if (count == 1 && !free) (words.useAsNames, () => _names(r.top)),
           (words.deleteRows(count), () => _do('view.delete_rows', {'from': r.top, 'to': r.top + count}, count)),
         ],
       ],

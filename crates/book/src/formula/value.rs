@@ -22,12 +22,14 @@ pub struct Why {
     pub code: &'static str,
     /// The column it is about, if it is about one.
     pub column: Option<crate::Id>,
+    /// The cell it is about, on a calculation sheet: its column and row.
+    pub cell: Option<(u32, u32)>,
 }
 
 impl Why {
     /// About no column.
     pub fn new(code: &'static str) -> Self {
-        Self { code, column: None }
+        Self { code, column: None, cell: None }
     }
 }
 
@@ -57,6 +59,8 @@ impl Type {
             Kind::Date => Self::Date,
             Kind::Moment => Self::Moment,
             Kind::Truth => Self::Truth,
+            // Each cell has its own.
+            Kind::Free => Self::Nothing,
         }
     }
 
@@ -177,6 +181,18 @@ impl Val {
             Self::Moment(_) => Kind::Moment,
         };
         l.show(kind, &self.plain().unwrap_or_default())
+    }
+
+    /// Its type.
+    pub fn kind(&self) -> Type {
+        match self {
+            v if v.is_empty() => Type::Nothing,
+            Self::Number(_) => Type::Number,
+            Self::Date(_) => Type::Date,
+            Self::Moment(_) => Type::Moment,
+            Self::Truth(_) => Type::Truth,
+            _ => Type::Text,
+        }
     }
 
     /// Whether nothing is in it.

@@ -27,6 +27,15 @@ pub const REASONS: &[(&str, Say)] = &[
         "bad_condition",
         Say("A feltétel nem illik az oszlop értékeihez.", "The condition does not fit the column's values."),
     ),
+    ("circle", Say("A képlet önmagára épül.", "The formula needs itself.")),
+    ("no_cell", Say("Egy törölt cellára hivatkozik.", "It refers to a cell that was deleted.")),
+    (
+        "other_type",
+        Say(
+            "Egy hivatkozott cellában más van, mint ami ide kell.",
+            "A cell it refers to holds something else than what is needed.",
+        ),
+    ),
     ("none_holds", Say("Egyik feltétel sem teljesül.", "None of the conditions holds.")),
     ("no_date", Say("Nincs ilyen dátum.", "There is no such date.")),
     ("bad_length", Say("A hossz nem lehet negatív.", "A length cannot be negative.")),
@@ -58,6 +67,10 @@ pub fn reason(w: &Why, l: Language, known: &[Known]) -> String {
     if let (Some(k), "empty") = (column, w.code) {
         return OF_COLUMN.of(l).replace("{}", &k.name);
     }
+    if let (Some((c, r)), "empty") = (w.cell, w.code) {
+        let name = format!("{}{}", super::syntax::letters(c), r + 1);
+        return Say("A(z) {} cella üres.", "{} is empty.").of(l).replace("{}", &name);
+    }
     REASONS.iter().find(|r| r.0 == w.code).map_or(w.code, |r| r.1.of(l)).into()
 }
 
@@ -81,12 +94,17 @@ pub fn takes(t: Takes) -> Say {
 
 /// A reason as the database hands it on: `empty:0198…`.
 pub fn code(w: &Why) -> String {
+    if let Some((column, row)) = w.cell {
+        return format!("{}:{}{}", w.code, super::syntax::letters(column), row + 1);
+    }
     w.column.map_or(w.code.into(), |c| format!("{}:{}", w.code, c.plain()))
 }
 
 /// From that.
 pub fn from_code(t: &str) -> Why {
-    let (code, column) = t.split_once(':').map_or((t, None), |(c, id)| (c, id.parse().ok()));
+    let (code, about) = t.split_once(':').unwrap_or((t, ""));
+    let cell = super::syntax::At::read(about).map(|(a, _)| (a.column, a.row));
+    let column = about.parse().ok();
     let code = REASONS.iter().find(|r| r.0 == code).map_or("no_result", |r| r.0);
-    Why { code, column }
+    Why { code, column, cell }
 }

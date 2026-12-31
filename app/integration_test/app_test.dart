@@ -6,7 +6,7 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:flutter/gestures.dart' show kSecondaryButton;
+import 'package:flutter/gestures.dart' show PointerDeviceKind, kSecondaryButton;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,6 +20,7 @@ import 'package:workbook/src/files.dart';
 import 'package:workbook/src/grid.dart';
 import 'package:workbook/src/pages.dart';
 import 'package:workbook/src/paper.dart';
+import 'package:workbook/src/print.dart';
 import 'package:workbook/src/sheets.dart';
 import 'package:workbook/workbook.dart';
 
@@ -727,6 +728,103 @@ void main() {
 
   String written(WidgetTester t) => t.widget<TextField>(cell).controller!.text;
 
+  testWidgets('a calculation sheet has free cells, named, merged and framed', (t) async {
+    final first = await goods(t);
+    final book = first.book;
+    book.change({'what': 'rename_sheet', 'sheet': first.now['id'], 'name': 'Goods'});
+    await t.tap(find.byTooltip('New calculation sheet'));
+    await see(t, 'Calculation 1');
+    SheetViewState now() =>
+        t.stateList<SheetViewState>(find.byType(SheetView, skipOffstage: false)).firstWhere((s) => s.free);
+    final s = now();
+    expect((s.columns.length, s.columns[1]['name'], s.rows), (26, 'B', 0));
+    expect(find.byTooltip('Form'), findsNothing);
+    final offer = ['Offer', '', 'Bolts\t100', 'Nuts\t250', '', 'Discount\t0.1', 'Valid until\t2027-01-31'].join('\n');
+    await Clipboard.setData(ClipboardData(text: offer));
+    s.grid.go(0, 0);
+    await press(t, LogicalKeyboardKey.keyV, command: true);
+    await until(t, () => s.rows == 7, 'the rows');
+    String at(int r, int c) => s.read(r, 1)!.first.$2[c] ?? '';
+    // A formula with another sheet's column, by a cell's name, and repeated.
+    s.grid.go(2, 2);
+    await type(t, '=XLOOKUP(LEFT(A3, 3)&" M8", Goods[Product], Goods[Price])*0+25*B3');
+    s.grid.go(2, 2);
+    await type(t, '=B3*25');
+    expect(at(2, 2), '2500');
+    // Drawn over cells, they are named.
+    s.grid.go(4, 2);
+    s.grid.edit(typed: '=');
+    await settle(t);
+    await write(t, '=SUM(');
+    final corner = t.getTopLeft(find.byType(DataGrid));
+    final left = s.grid.headRight(1), one = s.grid.widthOf(2);
+    Offset middle(int r) => corner + Offset(left + one / 2, 30 + (r + 0.5) * 26);
+    final mouse = await t.startGesture(middle(2), kind: PointerDeviceKind.mouse);
+    await t.pump();
+    await mouse.moveTo(middle(3) - const Offset(0, 4));
+    await t.pump();
+    await mouse.moveTo(middle(3));
+    await t.pump();
+    await mouse.up();
+    await settle(t);
+    expect(written(t), '=SUM(C3:C4');
+    await write(t, '=SUM(C3:C4)*(1-B6)');
+    await until(t, () => find.textContaining('2250').evaluate().isNotEmpty, 'what it gives');
+    await picture(t, 'calculation-formula');
+    expect(s.grid.finish(), true);
+    s.grid.focus();
+    // Copied down it names the next row.
+    s.grid.go(2, 2);
+    await press(t, LogicalKeyboardKey.keyC, command: true);
+    s.grid.go(3, 2);
+    await press(t, LogicalKeyboardKey.keyV, command: true);
+    await until(t, () => at(3, 2) == '6250', 'the second');
+    expect((s.whole(3, 2), at(4, 2)), ('=B4 * 25', '7875'));
+    // Merged: what others hold is asked about.
+    s.grid.go(0, 1);
+    await type(t, 'x');
+    s.grid.select(CellRange((0, 0), (0, 2)));
+    await settle(t);
+    await t.tap(find.byTooltip('Merge cells'));
+    await see(t, 'Only the first cell keeps its value');
+    await tap(t, 'Merge');
+    await until(t, () => s.merged.length == 1, 'the merged cells');
+    s.grid.go(0, 0);
+    expect(s.grid.range, CellRange((0, 0), (0, 2)));
+    await press(t, LogicalKeyboardKey.arrowRight);
+    expect(s.grid.range.left, 3, reason: 'on after the last of them');
+    s.grid.go(0, 0);
+    await s.format({'size': '16', 'bold': 'true', 'align': 'center', 'fill': 'blue'});
+    s.grid.select(CellRange((2, 0), (4, 2)));
+    await s.frame('medium');
+    s.grid.select(CellRange((4, 0), (4, 2)));
+    await s.format({'bold': 'true'});
+    s.grid.go(4, 0);
+    await type(t, 'Total, with the discount');
+    s.setLook({
+      ...s.look,
+      'widths': {s.columns[0]['id'] as String: 190.0},
+    });
+    await settle(t);
+    s.grid.go(4, 2);
+    await settle(t);
+    await picture(t, 'calculation');
+    // On paper only what is used, with its merged cells.
+    final paper = await paperOf(
+      t.element(find.byType(DataGrid).last),
+      s,
+      PaperPlan(title: 'Offer', only: false, letter: false, lying: null, fit: true, print: false),
+      'Offer',
+    );
+    expect(paper.length, greaterThan(1000));
+    if (shots.isNotEmpty) File('${dir.path}/../offer-32.pdf').writeAsBytesSync(paper);
+    book.undo();
+    s.grid.go(0, 0);
+    await settle(t);
+    await t.tap(find.byTooltip('Unmerge cells'));
+    await until(t, () => s.merged.isEmpty, 'the cells to be apart');
+  });
+
   testWidgets('a column has its values from another sheet, and brings others over', (t) async {
     var s = await goods(t);
     final book = s.book;
@@ -1120,7 +1218,10 @@ void main() {
     await tap(t, 'Go back to this');
     await until(t, () => find.textContaining('This is an earlier state').evaluate().isEmpty, 'the file');
     await settle(t);
-    expect((now().book.readOnly, now().book.path, all(now()).split('\n').first), (false, path, 'Bolt M8\t25\t100'));
+    expect(
+      (now().book.readOnly, now().book.path?.replaceAll(r'\', '/'), all(now()).split('\n').first),
+      (false, path.replaceAll(r'\', '/'), 'Bolt M8\t25\t100'),
+    );
     expect(t.takeException(), isNull);
   });
 

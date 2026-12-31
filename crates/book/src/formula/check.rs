@@ -21,16 +21,26 @@ pub enum Place {
 
 /// The type of the whole.
 pub fn whole(n: &Node, text: &str, place: Place, known: &[Known]) -> Result<Type, Fault> {
-    let c = Check { text, known };
+    let c = Check { text, known, cells: None };
     if place == Place::Summary {
         c.summary(n)?;
     }
     c.of(n)
 }
 
+/// What a cell of a calculation sheet holds now.
+pub type Cells<'a> = &'a dyn Fn(u32, u32) -> Type;
+
+/// The type of a formula on a calculation sheet: by what its cells hold,
+/// which can be anything.
+pub fn free(n: &Node, text: &str, known: &[Known], cells: Cells<'_>) -> Result<Type, Fault> {
+    Check { text, known, cells: Some(cells) }.of(n)
+}
+
 struct Check<'a> {
     text: &'a str,
     known: &'a [Known],
+    cells: Option<Cells<'a>>,
 }
 
 fn name(t: Type) -> &'static str {
@@ -69,6 +79,17 @@ impl Check<'_> {
                 let k = k.ok_or_else(|| self.fault(n, "no_column", "a column that is gone".into()))?;
                 Type::of(k.kind)
             }
+            What::Cell(at) => match self.cells {
+                Some(_) if at.gone => return Err(self.fault(n, "no_cell", "a cell that is gone".into())),
+                Some(cells) => cells(at.column, at.row),
+                None => return Err(self.not_here(n)),
+            },
+            What::Range(..) => {
+                if self.cells.is_none() {
+                    return Err(self.not_here(n));
+                }
+                return Err(self.fault(n, "needs_sum", "many cells need a `SUM` or the like".into()));
+            }
             What::All(_) => {
                 let words = "all rows of a column need a `SUM` or the like";
                 return Err(self.fault(n, "needs_sum", words.into()));
@@ -81,6 +102,38 @@ impl Check<'_> {
             What::Two(op, a, b) => self.two(n, *op, a, b)?,
             What::Call(f, all) => self.call(n, f, all)?,
         })
+    }
+
+    fn not_here(&self, n: &Node) -> Fault {
+        self.fault(n, "no_cells_here", "cells have names on a calculation sheet only".into())
+    }
+
+    /// What the cells of a range hold together: of `takes` those that count.
+    fn range(&self, n: &Node, takes: Takes) -> Result<Type, Fault> {
+        let (Some(cells), What::Range(a, b)) = (self.cells, &n.what) else { return Err(self.not_here(n)) };
+        if matches!(takes, Takes::Number | Takes::Numbers) {
+            return Ok(Type::Number);
+        }
+        let mut is = Type::Nothing;
+        for row in a.row..=b.row {
+            for column in a.column..=b.column {
+                let t = cells(column, row);
+                let counts = takes != Takes::Ordered || matches!(t, Type::Number | Type::Date | Type::Moment);
+                if t == is || t == Type::Nothing || !counts {
+                    continue;
+                }
+                if is != Type::Nothing {
+                    // Of a column anything may be in it; the least of a day and a number is none.
+                    return if takes == Takes::Ordered {
+                        Err(self.mixed(n, is, t))
+                    } else {
+                        Ok(Type::Nothing)
+                    };
+                }
+                is = t;
+            }
+        }
+        Ok(is)
     }
 
     fn two(&self, n: &Node, op: Op, a: &Node, b: &Node) -> Result<Type, Fault> {
@@ -130,6 +183,7 @@ impl Check<'_> {
                     }
                     Type::of(k.kind)
                 }
+                What::Range(..) if f.rows.is_some() || takes == Takes::Column => self.range(a, takes)?,
                 _ if takes == Takes::Column => {
                     let words = "a whole column is needed: `Orders[Total]`";
                     return Err(self.fault(a, "needs_whole", words.into()));
@@ -152,14 +206,14 @@ impl Check<'_> {
             "xlookup" => {
                 let time = |t| matches!(t, Type::Date | Type::Moment);
                 let (a, b) = (types[0], types[1]);
-                if a != b && a != Type::Nothing && !(time(a) && time(b)) {
+                if a != b && a != Type::Nothing && b != Type::Nothing && !(time(a) && time(b)) {
                     return Err(self.mixed(&all[0], a, b));
                 }
             }
             "sum_if" | "average_if" => {
                 let last = all.len().min(3) - 1;
                 let at = if last == 2 { 2 } else { 0 };
-                if types[at] != Type::Number {
+                if !matches!(types[at], Type::Number | Type::Nothing) {
                     return Err(self.wrong(&all[at], types[at], "number"));
                 }
             }

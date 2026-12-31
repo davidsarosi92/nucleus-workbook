@@ -67,6 +67,7 @@ fn seen(b: &mut Workbook) -> Value {
 fn value(d: &mut Dice, kind: Kind) -> String {
     let n = d.below(1000);
     match kind {
+        Kind::Free => unreachable!("no column is given it"),
         Kind::Text => ["é \"x\" \\ {}", "", "NULL", "sor\nvége", "'; DROP TABLE wb_sheet; --"]
             .get(d.below(9))
             .map_or_else(|| format!("szöveg {n}"), ToString::to_string),

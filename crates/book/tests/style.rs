@@ -130,7 +130,7 @@ fn what_is_locked_stays_as_it_is() {
         let (mut b, s, v) = begin();
         let c: Vec<Id> = b.columns(s).map(|c| c.id).collect();
         set(&mut b, v, at(1, 1, 2, 2), level, json!({"locked": "true"})).unwrap();
-        let was = b.copy(v, at(0, 0, 9, 9), EN).unwrap();
+        let was = b.copy(v, at(0, 0, 9, 9), EN, false).unwrap();
         let sought = Sought { text: "2".into(), exact: false, whole: false };
         assert_eq!(code(b.enter(v, 1, 1, &one("9"), &how())), "locked_cells", "{level:?}");
         assert_eq!(code(b.paste(v, at(0, 0, 1, 1), "a\t9\nb\t9", &how()).map(drop)), "locked_cells");
@@ -141,7 +141,7 @@ fn what_is_locked_stays_as_it_is() {
         assert_eq!(code(b.delete_rows(v, 1, 2)), "locked_cells");
         assert_eq!(code(b.change(&Change::DeleteColumn { column: c[1] }).map(drop)), "locked_cells");
         assert_eq!(code(b.change(&Change::DeleteSheet { sheet: s }).map(drop)), "locked_cells");
-        assert_eq!(b.copy(v, at(0, 0, 9, 9), EN).unwrap(), was, "{level:?}");
+        assert_eq!(b.copy(v, at(0, 0, 9, 9), EN, false).unwrap(), was, "{level:?}");
         // Clearing the looks is no way out of it.
         b.clear_style(v, at(0, 0, 3, 3), Level::Sheet).unwrap();
         assert_eq!(code(b.enter(v, 1, 1, &one("9"), &how())), "locked_cells");
@@ -179,7 +179,7 @@ fn looks_are_kept_in_the_file() {
         let ids = [b.rows(v, 0, 1)?[0].0];
         let looks = b.looks(v, &ids)?;
         assert_eq!(b.shown(v, 0, 1, EN, 99, Some(&looks))?[0].1[0].as_deref(), Some("$1,234.50"));
-        assert_eq!(b.copy(v, at(0, 0, 1, 1), EN)?, "1234.5", "what is copied is the value");
+        assert_eq!(b.copy(v, at(0, 0, 1, 1), EN, false)?, "1234.5", "what is copied is the value");
         Ok(())
     })
     .unwrap();

@@ -28,17 +28,20 @@ pub enum Kind {
     Truth,
     /// One of a list.
     Choice,
+    /// On a calculation sheet: each cell has a kind of its own, a letter
+    /// before its value: `n12.5`, `tBolt`, `d2026-12-31`.
+    Free,
 }
 
 impl Kind {
-    /// All of them.
+    /// Those a column can be given.
     pub const ALL: [Self; 6] =
         [Self::Text, Self::Number, Self::Date, Self::Moment, Self::Truth, Self::Choice];
 
     /// Its type in the database.
     pub fn sql(self) -> &'static str {
         match self {
-            Self::Text | Self::Choice => "text",
+            Self::Text | Self::Choice | Self::Free => "text",
             Self::Number => "numeric",
             Self::Date => "date",
             Self::Moment => "timestamp",
@@ -55,12 +58,19 @@ impl Kind {
             Self::Moment => "moment",
             Self::Truth => "truth",
             Self::Choice => "choice",
+            Self::Free => "free",
         }
+    }
+
+    /// The kind of one value, and the value: on a calculation sheet each
+    /// cell has its own.
+    pub fn of(self, value: &str) -> (Self, &str) {
+        if self == Self::Free { crate::free::split(value).unwrap_or((Self::Text, "")) } else { (self, value) }
     }
 
     /// By its name.
     pub fn named(name: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|k| k.name() == name)
+        Self::ALL.into_iter().chain([Self::Free]).find(|k| k.name() == name)
     }
 
     /// `value` in its one form, or that it is none of this kind.
@@ -72,10 +82,14 @@ impl Kind {
             Self::Date => date(value).then(|| value.to_string()),
             Self::Moment => moment(value),
             Self::Truth => matches!(value, "true" | "false").then(|| value.to_string()),
+            Self::Free => {
+                let (kind, v) = crate::free::split(value).unwrap_or((Self::Text, "\0"));
+                return kind.check(v).map(|v| crate::free::joined(kind, &v));
+            }
         };
         is.ok_or_else(|| {
             let code = match self {
-                Self::Text | Self::Choice => "not_text",
+                Self::Text | Self::Choice | Self::Free => "not_text",
                 Self::Number => "not_a_number",
                 Self::Date => "not_a_date",
                 Self::Moment => "not_a_moment",

@@ -23,7 +23,7 @@ fn at(top: usize, left: usize, bottom: usize, right: usize) -> Area {
 
 /// All of it, as it is shown.
 fn all(b: &mut Workbook, view: u64) -> String {
-    b.copy(view, at(0, 0, 10_000, 100), Language::Hu).unwrap()
+    b.copy(view, at(0, 0, 10_000, 100), Language::Hu, false).unwrap()
 }
 
 fn kinds(b: &Workbook, sheet: Id) -> Vec<(String, Kind)> {
@@ -129,7 +129,7 @@ fn cells_are_emptied_and_rows_come_and_go() {
     b.enter(v, 0, 1, &[vec![Some(long.clone())]], &how()).unwrap();
     let cut = b.shown(v, 0, 1, Language::Hu, 300, None).unwrap()[0].1[1].clone().unwrap();
     assert_eq!(cut.chars().count(), 301);
-    assert_eq!(b.copy(v, at(0, 1, 1, 2), Language::Hu).unwrap(), long);
+    assert_eq!(b.copy(v, at(0, 1, 1, 2), Language::Hu, false).unwrap(), long);
 }
 
 /// As a form does: some fields of a row, or a new one, with all that is wrong.

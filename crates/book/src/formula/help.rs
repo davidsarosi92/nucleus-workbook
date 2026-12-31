@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 
 use super::functions::{FUNCTIONS, Function, Takes, by_name};
 use super::program::needing;
-use super::syntax::{Dialect, Node, What, begins, in_word, sheet_at, write};
+use super::syntax::{At, Dialect, Node, What, begins, in_word, sheet_at, write};
 use super::{Known, words};
 use crate::Id;
 use crate::alphabet::plain;
@@ -24,6 +24,8 @@ enum Is {
     /// A word before a bracket; what function, if there is one.
     Function(Option<&'static str>),
     Column(Id),
+    /// A cell or a range, from and to by column and row.
+    Cells([u32; 4]),
     /// Something else, or not finished.
     Word,
     Text,
@@ -74,7 +76,7 @@ fn far_at(text: &str, known: &[Known]) -> Option<(Is, usize)> {
 }
 
 /// The parts of a formula, whatever is missing.
-fn parts(text: &str, l: Language, known: &[Known]) -> Vec<Part> {
+fn parts(text: &str, l: Language, known: &[Known], cells: bool) -> Vec<Part> {
     let far = |rest: &str| far_at(rest, known);
     let mut out = vec![];
     let mut at = text.find('=').filter(|i| text[..*i].trim().is_empty()).map_or(0, |i| i + 1);
@@ -116,6 +118,13 @@ fn parts(text: &str, l: Language, known: &[Known]) -> Vec<Part> {
             ')' => (Is::Close, 1),
             ';' => (Is::Next, 1),
             ',' if l == Language::En => (Is::Next, 1),
+            c if cells && (c == '$' || in_word(c)) && At::read(rest).is_some() => {
+                let (a, n) = At::read(rest).unwrap_or_default();
+                let to = rest[n..].strip_prefix(':').and_then(At::read);
+                let (b, m) = to.map_or((a, 0), |(b, m)| (b, m + 1));
+                let (left, right) = (a.column.min(b.column), a.column.max(b.column));
+                (Is::Cells([left, a.row.min(b.row), right, a.row.max(b.row)]), n + m)
+            }
             c if in_word(c) && far(rest).is_some() => far(rest).unwrap_or((Is::Word, 1)),
             c if in_word(c) => {
                 let word = rest.find(|c: char| !in_word(c) && c != '.').unwrap_or(rest.len());
@@ -157,7 +166,14 @@ fn parameter(f: &Function, n: usize) -> Option<usize> {
 
 /// Help for `text` with the caret after so many letters, as the window counts
 /// them (UTF-16); `column` is the one it will be the formula of.
-pub fn help(text: &str, caret: usize, l: Language, column: Option<Id>, known: &[Known]) -> Value {
+pub fn help(
+    text: &str,
+    caret: usize,
+    l: Language,
+    column: Option<Id>,
+    known: &[Known],
+    cells: bool,
+) -> Value {
     let mut units = 0;
     let caret = text
         .char_indices()
@@ -168,10 +184,11 @@ pub fn help(text: &str, caret: usize, l: Language, column: Option<Id>, known: &[
         })
         .map_or(text.len(), |(i, _)| i);
     let at = |n: usize| text[..n].encode_utf16().count();
-    let parts = parts(text, l, known);
+    let parts = parts(text, l, known, cells);
 
     // The same column has the same colour wherever it stands.
     let mut seen: Vec<Id> = vec![];
+    let mut areas: Vec<[u32; 4]> = vec![];
     let marks: Vec<Value> = parts
         .iter()
         .filter_map(|p| {
@@ -184,6 +201,14 @@ pub fn help(text: &str, caret: usize, l: Language, column: Option<Id>, known: &[
                         seen.len() - 1
                     });
                     ("column", json!(n))
+                }
+                Is::Cells(a) => {
+                    of = json!(a);
+                    let n = areas.iter().position(|s| *s == a).unwrap_or_else(|| {
+                        areas.push(a);
+                        areas.len() - 1
+                    });
+                    ("cells", json!(n))
                 }
                 Is::Function(Some(_)) => ("function", Value::Null),
                 Is::Text => ("text", Value::Null),
@@ -222,7 +247,7 @@ pub fn help(text: &str, caret: usize, l: Language, column: Option<Id>, known: &[
     // The word at the caret; or nothing, where a value could begin.
     let here = parts.iter().find(|p| p.from < caret && caret <= p.to);
     let word = match here.map(|p| p.is) {
-        Some(Is::Word | Is::Column(_) | Is::Function(_)) => here.map(|p| (p.from, p.to)),
+        Some(Is::Word | Is::Column(_) | Is::Cells(_) | Is::Function(_)) => here.map(|p| (p.from, p.to)),
         Some(Is::Open | Is::Next | Is::Sign) => Some((caret, caret)),
         Some(_) => None,
         None => match before {

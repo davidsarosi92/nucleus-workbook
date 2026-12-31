@@ -34,6 +34,8 @@ class CellRange {
   final int top, bottom, left, right;
   bool get single => top == bottom && left == right;
   int get cells => (bottom - top + 1) * (right - left + 1);
+  bool meets(CellRange o) => top <= o.bottom && o.top <= bottom && left <= o.right && o.left <= right;
+  bool covers(CellRange o) => top <= o.top && o.bottom <= bottom && left <= o.left && o.right <= right;
   bool has(int row, int column) => row >= top && row <= bottom && column >= left && column <= right;
 
   /// As the core takes it: the ends not in it.
@@ -58,6 +60,7 @@ class GridColumn {
     this.down,
     this.filtered = false,
     this.computed = false,
+    this.free = false,
   });
 
   /// Null: there is none here yet, and writing into it makes one.
@@ -81,6 +84,9 @@ class GridColumn {
 
   /// By a formula.
   final bool computed;
+
+  /// Of a calculation sheet: named by a letter.
+  final bool free;
 
   bool same(GridColumn o) =>
       (id, name, right, down, filtered, computed) == (o.id, o.name, o.right, o.down, o.filtered, o.computed) &&
@@ -120,8 +126,12 @@ abstract class GridSource {
   /// Help for a formula that is being written, with the caret [at] a letter.
   Json? help(int row, int column, String text, int at);
 
-  /// How a formula names a column; null: there is none.
-  String? written(int column);
+  /// How a formula names the column of these cells, or the cells, on a
+  /// calculation sheet; null: it cannot. The row is -1 for a column's head.
+  String? written(CellRange at);
+
+  /// Cells that are one; the upper left has their value.
+  List<CellRange> get merged;
 
   /// Lets the user look for a function; null: none was taken.
   Future<Json?> library();
@@ -219,6 +229,9 @@ class DataGridState extends State<DataGrid> {
   /// While the mouse draws: where to, or what is selected.
   bool _drawing = false, _selecting = false, _selectingRows = false;
   int? _widening;
+
+  /// The first of the cells being named in a formula.
+  (int, int)? _naming;
   CellRange? _drawn;
   Offset _mouse = Offset.zero;
   Timer? _along;
@@ -258,8 +271,31 @@ class DataGridState extends State<DataGrid> {
   GridSource get _source => widget.source;
   int get _rows => _source.rows + blankRows;
 
-  /// What is selected.
-  CellRange get range => CellRange(_selected, _corner ?? _selected);
+  /// What is selected: merged cells all of them.
+  CellRange get range => _whole(CellRange(_selected, _corner ?? _selected));
+
+  CellRange _whole(CellRange r) {
+    final merged = _source.merged;
+    for (var i = 0; i < merged.length; i++) {
+      final m = merged[i];
+      if (!m.meets(r) || r.covers(m)) continue;
+      r = CellRange(
+        (math.min(r.top, m.top), math.min(r.left, m.left)),
+        (math.max(r.bottom, m.bottom), math.max(r.right, m.right)),
+      );
+      // It may reach into another now.
+      i = -1;
+    }
+    return r;
+  }
+
+  CellRange? _mergedAt((int, int) cell) => _source.merged.where((m) => m.has(cell.$1, cell.$2)).firstOrNull;
+
+  /// The cell that stands for one.
+  (int, int) _firstOf((int, int) cell) => switch (_mergedAt(cell)) {
+    final m? => (m.top, m.left),
+    _ => cell,
+  };
   bool get editing => _editing != null;
 
   /// A formula is being written.
@@ -303,11 +339,11 @@ class DataGridState extends State<DataGrid> {
   void _take(Json offer) => _put(offer['insert'] as String, back: offer['back'] as int);
 
   /// While a formula waits for a value, a click on a column names it there.
-  bool _point(int column) {
+  bool _point(CellRange at) {
     if (!writing) return false;
     final word = _help?['word'] as Json?;
     if (word == null || word['length'] != 0 && !_pointed) return false;
-    final name = _source.written(column);
+    final name = _source.written(at);
     if (name == null) return false;
     _put(name);
     setState(() {
@@ -492,13 +528,17 @@ class DataGridState extends State<DataGrid> {
 
   double _width(int i) => _widths[widget.columns[i].id ?? ''] ?? _first(widget.columns[i]);
   static double _first(GridColumn c) =>
-      c.id == null ? 96 : (math.max(c.name.length, c.right ? 9 : 14) * 8.0 + 38).clamp(72.0, 320.0);
+      c.id == null || c.free ? 96 : (math.max(c.name.length, c.right ? 9 : 14) * 8.0 + 38).clamp(72.0, 320.0);
 
   /// [extend]: the first cell stays, and all up to there is selected.
   void _move(int rows, int columns, {bool extend = false}) {
     if (widget.columns.isEmpty) return;
     final (r, c) = (extend ? _corner : null) ?? _selected;
-    final to = ((r + rows).clamp(0, _rows - 1), (c + columns).clamp(0, widget.columns.length - 1));
+    // From merged cells it goes on after the last of them.
+    final m = extend ? null : _mergedAt((r, c));
+    final from = m == null ? (r, c) : (rows == 1 ? m.bottom : r, columns == 1 ? m.right : c);
+    var to = ((from.$1 + rows).clamp(0, _rows - 1), (from.$2 + columns).clamp(0, widget.columns.length - 1));
+    if (!extend) to = _firstOf(to);
     setState(() => extend ? _corner = to : _pick(to));
     _show(to);
   }
@@ -634,7 +674,10 @@ class DataGridState extends State<DataGrid> {
 
   void _tap(TapUpDetails d) {
     final at = d.localPosition, grid = _grid!;
-    if (writing && _point(grid.headAt(at) ?? grid.cellAt(at)?.$2 ?? -1)) return;
+    if (writing) {
+      final cell = grid.headAt(at) == null ? grid.cellAt(at) : (-1, grid.headAt(at)!);
+      if (cell != null && _point(CellRange(cell, cell))) return;
+    }
     if (!finish()) return;
     _focus.requestFocus();
     final shift = HardwareKeyboard.instance.isShiftPressed;
@@ -650,7 +693,8 @@ class DataGridState extends State<DataGrid> {
     } else if (grid.rowAt(at) case final row?) {
       place = (row, -1);
       setState(() => _pick((shift ? _selected.$1 : row, 0), to: (row, widget.columns.length - 1), part: .rows));
-    } else if (grid.cellAt(at) case final cell?) {
+    } else if (grid.cellAt(at) case final there?) {
+      final cell = _firstOf(there);
       place = cell;
       setState(() => shift ? _corner = cell : _pick(cell));
     } else {
@@ -711,7 +755,12 @@ class DataGridState extends State<DataGrid> {
       _widening = column;
       return;
     }
-    if (writing) return;
+    if (writing) {
+      // Drawn over cells, all of them are named.
+      final cell = grid.cellAt(_mouse);
+      if (cell != null && _point(CellRange(cell, cell))) _naming = cell;
+      return;
+    }
     if (!finish()) return;
     _focus.requestFocus();
     if (!widget.readOnly && grid.onCorner(_mouse)) {
@@ -729,6 +778,11 @@ class DataGridState extends State<DataGrid> {
     if (_widening case final column?) {
       final id = widget.columns[column].id!;
       setState(() => _widths[id] = math.max(32, _width(column) + d.delta.dx));
+      return;
+    }
+    if (_naming case final from?) {
+      final to = _grid?.nearest(d.localPosition);
+      if (to != null) _point(CellRange(from, to));
       return;
     }
     if (!_drawing && !_selecting && !_selectingRows) return;
@@ -773,6 +827,7 @@ class DataGridState extends State<DataGrid> {
     setState(() {
       _drawing = _selecting = _selectingRows = false;
       _widening = null;
+      _naming = null;
       _drawn = null;
     });
     if (keep && drew && to != null && to != from) _fill(from, to);
@@ -836,6 +891,13 @@ class DataGridState extends State<DataGrid> {
                           for (final m in _field.marks)
                             if (m['id'] case final String id) id: m['color'] as int,
                       },
+                      merged: _source.merged,
+                      cells: [
+                        if (writing)
+                          for (final m in _field.marks)
+                            if (m['id'] case [final int l, final int t, final int r, final int b])
+                              (CellRange((t, l), (b, r)), m['color'] as int),
+                      ],
                     ),
                   ),
                 ),
@@ -1100,6 +1162,8 @@ class _GridBody extends LeafRenderObjectWidget {
     required this.colors,
     required this.below,
     required this.named,
+    required this.merged,
+    required this.cells,
   });
 
   final ViewportOffset vertical;
@@ -1126,6 +1190,12 @@ class _GridBody extends LeafRenderObjectWidget {
 
   /// The columns a formula being written names, each with its colour's number.
   final Map<String, int> named;
+
+  /// Cells that are one.
+  final List<CellRange> merged;
+
+  /// The cells such a formula names, and their colour's number.
+  final List<(CellRange, int)> cells;
 
   @override
   RenderObject createRenderObject(BuildContext context) => _RenderGrid(this);
@@ -1264,9 +1334,26 @@ class _RenderGrid extends RenderBox {
 
   /// Where a cell is, wide enough to type in and never outside the grid.
   Rect cellRect(int row, int column) {
-    final width = math.min(math.max(_w.widths[column] + 1, 120.0), math.max(0.0, size.width - gutter));
+    final width = math.min(math.max(_wide(row, column) + 1, 120.0), math.max(0.0, size.width - gutter));
     final x = _left(column).clamp(gutter, math.max(gutter, size.width - width)).toDouble();
     return Rect.fromLTWH(x, headHeight + row * _w.rowHeight - _w.vertical.pixels, width, _w.rowHeight + 1);
+  }
+
+  CellRange? _one(int row, int column) {
+    for (final m in _w.merged) {
+      if (m.has(row, column)) return m;
+    }
+    return null;
+  }
+
+  double _wide(int row, int column) {
+    final m = _w.merged.isEmpty ? null : _one(row, column);
+    if (m == null) return _w.widths[column];
+    var w = 0.0;
+    for (var i = m.left; i <= math.min(m.right, _w.widths.length - 1); i++) {
+      w += _w.widths[i];
+    }
+    return w;
   }
 
   /// Where cells are, as far as they are in view.
@@ -1374,8 +1461,8 @@ class _RenderGrid extends RenderBox {
 
   bool get _dark => _w.colors.brightness == Brightness.dark;
 
-  ui.Paragraph _styled(String v, int c, CellLook look) {
-    final right = _w.columns[c].right;
+  ui.Paragraph _styled(String v, int c, CellLook look, double width) {
+    final right = _w.columns[c].right || look.is_('number');
     final wrap = look.is_('wrap');
     final lines = wrap ? math.max(1, _w.rowHeight ~/ (look.size * 1.25)) : 1;
     final b =
@@ -1406,7 +1493,7 @@ class _RenderGrid extends RenderBox {
             ),
           )
           ..addText(wrap ? v : v.replaceAll('\n', '↵'));
-    return b.build()..layout(ui.ParagraphConstraints(width: math.max(0, _w.widths[c] - 14 - look.indent)));
+    return b.build()..layout(ui.ParagraphConstraints(width: math.max(0, width - 14 - look.indent)));
   }
 
   static double _signsWidth(GridColumn c) =>
@@ -1429,15 +1516,15 @@ class _RenderGrid extends RenderBox {
 
   /// A cell of one line. A number that does not fit is not cut, as it would
   /// read as another.
-  ui.Paragraph _cell(String v, int c, CellLook? look) {
+  ui.Paragraph _cell(String v, int c, CellLook? look, double width) {
     // Words why there is no number stand in the place of one.
-    final right = _w.columns[c].right && look?.set['align'] != 'left';
+    final right = (_w.columns[c].right || (look?.is_('number') ?? false)) && look?.set['align'] != 'left';
     final p = look == null
-        ? _text(v.replaceAll('\n', '↵'), _w.widths[c], _w.colors.onSurface, right: right)
-        : _styled(v, c, look);
+        ? _text(v.replaceAll('\n', '↵'), width, _w.colors.onSurface, right: right)
+        : _styled(v, c, look, width);
     if (!right || !p.didExceedMaxLines) return p;
     p.dispose();
-    return _text('#' * math.max(1, (_w.widths[c] - 14) ~/ 9), _w.widths[c], _w.colors.onSurface, right: true);
+    return _text('#' * math.max(1, (width - 14) ~/ 9), width, _w.colors.onSurface, right: true);
   }
 
   /// Reads the rows of [from, to) not held yet.
@@ -1475,10 +1562,20 @@ class _RenderGrid extends RenderBox {
       if (_rows.containsKey(from + i)) continue;
       _rows[from + i] = _Row([
         for (var c = 0; c < math.min(cells.length, _w.columns.length); c++)
-          if (cells[c] case final v?) _cell(v, c, looks?[c]) else null,
+          if (cells[c] case final v?) _cell(v, c, looks?[c], _wide(from + i, c)) else null,
       ], looks);
     }
   }
+
+  /// It is not as the rest of its column.
+  void _ownFormula(Canvas canvas, Offset at) => canvas.drawPath(
+    Path()
+      ..moveTo(at.dx + 1, at.dy + 1)
+      ..lineTo(at.dx + 7, at.dy + 1)
+      ..lineTo(at.dx + 1, at.dy + 7)
+      ..close(),
+    Paint()..color = _w.colors.primary,
+  );
 
   /// Something is left out of what is computed here.
   void _corner(Canvas canvas, Offset at) => canvas.drawPath(
@@ -1523,7 +1620,12 @@ class _RenderGrid extends RenderBox {
     final first = math.max(0, top ~/ h);
     final last = math.min(_w.rows, ((top + _bottom - headHeight) / h).ceil());
     // One more above: its lower border may be on the edge.
-    if (first < last && _w.columns.isNotEmpty) _fetch(math.max(0, first - 1), last);
+    // Merged cells may begin above, and their value is there.
+    var above = math.max(0, first - 1);
+    for (final m in _w.merged) {
+      if (m.top < last && m.bottom >= first) above = math.min(above, math.max(m.top, first - 500));
+    }
+    if (first < last && _w.columns.isNotEmpty) _fetch(above, last);
     final line = Paint()
       ..color = c.outlineVariant.withValues(alpha: 0.6)
       ..strokeWidth = 1;
@@ -1538,6 +1640,7 @@ class _RenderGrid extends RenderBox {
         final width = _w.widths[i];
         if (x + width < gutter || x > size.width) continue;
         for (var r = first; r < last; r++) {
+          if (_w.merged.isNotEmpty && _one(r, i) != null) continue;
           final y = headHeight + r * h - top;
           final row = _rows[r];
           final look = i < (row?.looks?.length ?? 0) ? row!.looks![i] : null;
@@ -1574,14 +1677,7 @@ class _RenderGrid extends RenderBox {
           if (look?.is_('left') ?? false) _corner(canvas, Offset(x + 1, y + h - 1));
           // It is not as the rest of its column: a formula or a value of its own.
           if (look?.is_('own') ?? false) {
-            canvas.drawPath(
-              Path()
-                ..moveTo(x + 1, y + 1)
-                ..lineTo(x + 7, y + 1)
-                ..lineTo(x + 1, y + 7)
-                ..close(),
-              Paint()..color = c.primary,
-            );
+            _ownFormula(canvas, Offset(x, y));
           }
         }
         canvas.drawLine(Offset(x + width, headHeight), Offset(x + width, size.height), line);
@@ -1589,6 +1685,37 @@ class _RenderGrid extends RenderBox {
       CellLook? look(int r, int i) {
         final l = _rows[r]?.looks;
         return l != null && i >= 0 && i < l.length ? l[i] : null;
+      }
+
+      for (final m in _w.merged) {
+        if (m.left < from || m.left >= to || m.top >= last || m.bottom < first || m.right >= _w.widths.length) {
+          continue;
+        }
+        final at = rangeRect(m), own = look(m.top, m.left), row = _rows[m.top];
+        canvas.drawRect(at, Paint()..color = own?.fill(dark: _dark) ?? c.surface);
+        if (_w.selected != (m.top, m.left) && range.has(m.top, m.left)) canvas.drawRect(at, chosen);
+        canvas.drawLine(at.bottomLeft, at.bottomRight, line);
+        canvas.drawLine(at.topRight, at.bottomRight, line);
+        final p = row != null && m.left < row.cells.length ? row.cells[m.left] : null;
+        if (p != null) {
+          final left = own == null || own.set['align'] == 'right' ? 0.0 : own.indent;
+          final down = switch (own?.set['valign']) {
+            'top' => 3.0,
+            'bottom' => at.height - p.height - 3,
+            _ => (at.height - p.height) / 2,
+          };
+          canvas.save();
+          canvas.clipRect(at);
+          canvas.drawParagraph(p, at.topLeft + Offset(7 + left, math.max(0, down)));
+          canvas.restore();
+        }
+        if (own?.is_('own') ?? false) _ownFormula(canvas, at.topLeft);
+      }
+
+      // Between cells that are one there is no line.
+      bool inside(int r, int i, int r1, int i1) {
+        final m = _w.merged.isEmpty ? null : _one(r, i);
+        return m != null && m.has(r1, i1);
       }
 
       for (var r = math.max(0, first - 1); r < last; r++) {
@@ -1599,8 +1726,12 @@ class _RenderGrid extends RenderBox {
           final x = _left(i), width = _w.widths[i];
           if (x + width < gutter || x > size.width) continue;
           final own = look(r, i);
-          _edge(canvas, Edge.wider(own?.right, look(r, i + 1)?.left), Offset(x + width, y), Offset(x + width, y + h));
-          _edge(canvas, Edge.wider(own?.bottom, look(r + 1, i)?.top), Offset(x, y + h), Offset(x + width, y + h));
+          if (!inside(r, i, r, i + 1)) {
+            _edge(canvas, Edge.wider(own?.right, look(r, i + 1)?.left), Offset(x + width, y), Offset(x + width, y + h));
+          }
+          if (!inside(r, i, r + 1, i)) {
+            _edge(canvas, Edge.wider(own?.bottom, look(r + 1, i)?.top), Offset(x, y + h), Offset(x + width, y + h));
+          }
           if (i == 0) _edge(canvas, own?.left, Offset(x, y), Offset(x, y + h));
           if (r == 0) _edge(canvas, own?.top, Offset(x, y), Offset(x + width, y));
         }
@@ -1614,7 +1745,17 @@ class _RenderGrid extends RenderBox {
         ..style = PaintingStyle.stroke
         ..strokeWidth = w;
       final (r, i) = _w.selected;
-      canvas.drawRect(rangeRect(CellRange((r, i), (r, i))), edge(2));
+      canvas.drawRect(rangeRect(_one(r, i) ?? CellRange((r, i), (r, i))), edge(2));
+      for (final (at, color) in _w.cells) {
+        if (at.right >= _w.widths.length) continue;
+        canvas.drawRect(
+          rangeRect(at).deflate(1),
+          Paint()
+            ..color = columnColor(color, dark: _dark)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2,
+        );
+      }
       if (!range.single) canvas.drawRect(rangeRect(range), edge(1));
       if (_w.drawn case final d?) canvas.drawRect(rangeRect(d), edge(1.5));
       if (_w.corner) {

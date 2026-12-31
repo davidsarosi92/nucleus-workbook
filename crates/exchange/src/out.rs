@@ -53,7 +53,11 @@ pub fn csv(
     };
     let by = separator.to_string();
     let names: Vec<String> = columns.iter().map(|c| quoted(&c.name)).collect();
-    write!(to, "\u{feff}{}\r\n", names.join(&by)).map_err(io)?;
+    write!(to, "\u{feff}").map_err(io)?;
+    // The letters of a calculation sheet are no names.
+    if !columns.iter().any(|c| c.kind == Kind::Free) {
+        write!(to, "{}\r\n", names.join(&by)).map_err(io)?;
+    }
     each_part(b, view, |_, _, rows| {
         for (_, r) in rows {
             let mut line: Vec<String> = r
@@ -83,11 +87,11 @@ pub fn json(b: &mut Workbook, view: u64, to: &mut impl Write) -> Result<usize, F
                 .iter()
                 .zip(columns.iter().zip(&names))
                 .map(|(v, (c, name))| {
-                    let v = match (c.kind, v.as_deref()) {
-                        (_, None) => "null".into(),
-                        (Kind::Number | Kind::Truth, Some(v)) => v.to_string(),
-                        (Kind::Moment, Some(v)) => text(&v.replace(' ', "T")),
-                        (_, Some(v)) => text(v),
+                    let v = match v.as_deref().map(|v| c.kind.of(v)) {
+                        None => "null".into(),
+                        Some((Kind::Number | Kind::Truth, v)) => v.to_string(),
+                        Some((Kind::Moment, v)) => text(&v.replace(' ', "T")),
+                        Some((_, v)) => text(v),
                     };
                     format!("{name}: {v}")
                 })
@@ -110,7 +114,7 @@ pub fn sql(b: &mut Workbook, view: u64, table: &str, to: &mut impl Write) -> Res
         .iter()
         .map(|c| {
             let kind = match c.kind {
-                Kind::Text | Kind::Choice => "TEXT",
+                Kind::Text | Kind::Choice | Kind::Free => "TEXT",
                 Kind::Number => "NUMERIC",
                 Kind::Date => "DATE",
                 Kind::Moment => "TIMESTAMP",
@@ -133,6 +137,7 @@ pub fn sql(b: &mut Workbook, view: u64, table: &str, to: &mut impl Write) -> Res
                         .zip(&columns)
                         .map(|(v, c)| match (c.kind, v.as_deref()) {
                             (_, None) => "NULL".into(),
+                            (Kind::Free, Some(v)) => text(c.kind.of(v).1),
                             (Kind::Number | Kind::Truth, Some(v)) => v.to_string(),
                             (_, Some(v)) => text(v),
                         })
@@ -263,13 +268,14 @@ fn day(v: &str) -> Option<f64> {
 fn write_cell(
     w: &mut Worksheet,
     (r, c): (u32, u16),
-    column: &Column,
+    kind: Kind,
     v: &str,
     f: &Format,
     l: Language,
     notes: &mut Notes,
 ) -> Result<(), XlsxError> {
-    let number = match column.kind {
+    let (kind, v) = kind.of(v);
+    let number = match kind {
         Kind::Number => v.parse::<f64>().ok().inspect(|n| {
             if n.to_string() != v {
                 *notes.entry("rounded").or_default() += 1;
@@ -285,13 +291,13 @@ fn write_cell(
             let s = t.next()? * 3600.0 + t.next()? * 60.0 + t.next().unwrap_or(0.0);
             Some(day(d)? + s / 86_400.0)
         }),
-        Kind::Text | Kind::Choice => None,
+        Kind::Text | Kind::Choice | Kind::Free => None,
     };
     if let Some(n) = number {
         w.write_number_with_format(r, c, n, f)?;
         return Ok(());
     }
-    let mut t = l.show(column.kind, v);
+    let mut t = l.show(kind, v);
     if t.encode_utf16().count() > 32_767 {
         *notes.entry("cut").or_default() += 1;
         t = t.chars().take(16_000).collect();
@@ -388,7 +394,12 @@ pub fn excel(
         let look = b.last_look(sheet);
         let locks = b.any_locked(sheet)?;
         let columns = b.columns_seen(view)?;
-        let w = book.add_worksheet_with_constant_memory().map_err(wrong)?;
+        // Its cells begin where they are named; merged ones are written over.
+        let free = b.is_free(sheet);
+        let first = u32::from(!free);
+        let merged = b.merged(view)?;
+        let w = if free { Ok(book.add_worksheet()) } else { book.add_worksheet_with_constant_memory() };
+        let w = w.map_err(wrong)?;
         w.set_name(sheet_name(&name, &mut taken)).map_err(wrong)?;
         // Beyond the last row a cell looks as its column does.
         let mut above = vec![];
@@ -398,8 +409,11 @@ pub fn excel(
             let at = j as u16;
             w.set_column_format(at, &cell_format(c.kind, None, &s, locks, l)).map_err(wrong)?;
             above.push(s);
-            let width =
-                look.widths.get(&c.id).copied().unwrap_or(if c.kind == Kind::Number { 110.0 } else { 150.0 });
+            let width = look
+                .widths
+                .get(&c.id)
+                .copied()
+                .unwrap_or(if matches!(c.kind, Kind::Number | Kind::Free) { 110.0 } else { 150.0 });
             w.set_column_width_pixels(at, width.round() as u32).map_err(wrong)?;
             if look.hidden.contains(&c.id) {
                 w.set_column_hidden(at).map_err(wrong)?;
@@ -413,7 +427,7 @@ pub fn excel(
         if look.lines > 1 {
             w.set_default_row_height(15.0 * look.lines as f64);
         }
-        w.set_freeze_panes(1, look.frozen as u16).map_err(wrong)?;
+        w.set_freeze_panes(first, look.frozen as u16).map_err(wrong)?;
         if locks {
             w.protect();
         }
@@ -421,12 +435,12 @@ pub fn excel(
         if locks {
             head = head.set_locked();
         }
-        for (j, c) in columns.iter().enumerate() {
+        for (j, c) in columns.iter().enumerate().filter(|_| !free) {
             w.write_string_with_format(0, j as u16, &c.name, &head).map_err(wrong)?;
         }
         // Each look once, and each format of it.
         let mut styles: Vec<Style> = vec![];
-        let mut formats: HashMap<(usize, usize, usize, bool), Format> = HashMap::new();
+        let mut formats: HashMap<(usize, usize, usize, bool, Kind), Format> = HashMap::new();
         all += each_part(b, view, |b, from, rows| {
             let ids: Vec<Id> = rows.iter().map(|r| r.0).collect();
             let looks = b.looks(view, &ids)?;
@@ -447,25 +461,40 @@ pub fn excel(
                         continue;
                     }
                     let v = v.as_deref();
-                    let part = if c.kind == Kind::Number {
+                    let part = if v.is_some_and(|v| c.kind.of(v).0 == Kind::Number) {
                         v.and_then(|v| v.split_once('.')).map_or(0, |p| p.1.len())
                     } else {
                         0
                     };
-                    let digits =
-                        v.is_some_and(|v| v.starts_with(|c: char| c.is_ascii_digit() || "=+-@".contains(c)));
+                    let digits = v.is_some_and(|v| {
+                        c.kind.of(v).1.starts_with(|c: char| c.is_ascii_digit() || "=+-@".contains(c))
+                    });
                     let f = formats
-                        .entry((s, j, part, digits))
+                        .entry((s, j, part, digits, v.map_or(c.kind, |v| c.kind.of(v).0)))
                         .or_insert_with(|| cell_format(c.kind, v, &styles[s], locks, l));
-                    let at = ((from + i + 1) as u32, j as u16);
+                    let at = ((from + i) as u32 + first, j as u16);
                     match v {
-                        Some(v) => write_cell(w, at, c, v, f, l, &mut notes).map_err(wrong)?,
+                        Some(v) => write_cell(w, at, c.kind, v, f, l, &mut notes).map_err(wrong)?,
                         None => w.write_blank(at.0, at.1, f).map(drop).map_err(wrong)?,
                     }
                 }
             }
             Ok(())
         })?;
+        for a in merged {
+            // Written with nothing, it leaves the first cell its value only if that comes after.
+            let top = b.rows(view, a.top, 1)?.pop();
+            let ids = b.ids(view, a.top, a.top + 1)?;
+            let looks = b.looks(view, &ids)?;
+            let style = &looks.each[looks.cells.first().and_then(|c| Some(c.as_ref()?[a.left])).unwrap_or(0)];
+            let v = top.and_then(|mut r| r.1[a.left].take());
+            let f = cell_format(Kind::Free, v.as_deref(), style, locks, l);
+            let (r, c) = (a.top as u32, a.left as u16);
+            w.merge_range(r, c, a.bottom as u32 - 1, a.right as u16 - 1, "", &f).map_err(wrong)?;
+            if let Some(v) = v {
+                write_cell(w, (r, c), Kind::Free, &v, &f, l, &mut Notes::new()).map_err(wrong)?;
+            }
+        }
         b.close_view(view);
     }
     book.save_to_writer(to).map_err(wrong)?;

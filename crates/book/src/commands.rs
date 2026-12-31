@@ -383,6 +383,17 @@ pub fn register(r: &mut Registry) -> Result<(), Taken> {
     on("view.fill", |b, q| {
         b.fill(arg(q, "view")?, arg(q, "from")?, arg(q, "to")?, &arg(q, "how")?).map(|()| Value::Null)
     })?;
+    on("view.repeat", |b, q| {
+        b.repeat(arg(q, "view")?, arg(q, "from")?, arg(q, "to")?).map(|()| Value::Null)
+    })?;
+    on("view.merged", |b, q| Ok(json!(b.merged(arg(q, "view")?)?)))?;
+    on("view.merge", |b, q| {
+        b.merge(arg(q, "view")?, arg(q, "at")?, q["apart"] == true, q["over"] == true).map(|()| Value::Null)
+    })?;
+    on("view.frame", |b, q| {
+        let line: Option<String> = arg(q, "line")?;
+        b.frame(arg(q, "view")?, arg(q, "at")?, line.as_deref()).map(|()| Value::Null)
+    })?;
     on("view.empty", |b, q| b.empty(arg(q, "view")?, arg(q, "at")?).map(|()| Value::Null))?;
     on("view.delete_rows", |b, q| {
         b.delete_rows(arg(q, "view")?, arg(q, "from")?, arg(q, "to")?).map(|()| Value::Null)
@@ -426,7 +437,9 @@ pub fn register(r: &mut Registry) -> Result<(), Taken> {
     on("view.names", |b, q| {
         b.names_from(arg(q, "view")?, arg(q, "row")?, arg(q, "language")?).map(|()| Value::Null)
     })?;
-    on("view.copy", |b, q| Ok(json!(b.copy(arg(q, "view")?, arg(q, "at")?, arg(q, "language")?)?)))?;
+    on("view.copy", |b, q| {
+        Ok(json!(b.copy(arg(q, "view")?, arg(q, "at")?, arg(q, "language")?, q["cut"] == true)?))
+    })?;
     on("view.rows", |b, q| {
         let view = arg(q, "view")?;
         let (from, count) = (arg(q, "from")?, arg(q, "count")?);
@@ -455,6 +468,18 @@ pub fn register(r: &mut Registry) -> Result<(), Taken> {
             is["reasons"] = json!(b.reasons(view, &ids)?);
             is["own"] = json!(b.own_cells(view, &ids)?);
             is["left"] = json!(b.leaving(view, &ids)?);
+            if b.is_free(b.sheet_of(view)?) {
+                // Which stand on the right, as their columns do not tell it.
+                let right = |v: &Option<String>| {
+                    let kind = v.as_deref().map(|v| Kind::Free.of(v).0);
+                    matches!(kind, Some(Kind::Number | Kind::Date | Kind::Moment))
+                };
+                let rows = b.rows(view, from, count)?;
+                let at = |(_, r): &(crate::Id, Vec<Option<String>>)| -> Vec<usize> {
+                    r.iter().enumerate().filter(|(_, v)| right(v)).map(|(j, _)| j).collect()
+                };
+                is["right"] = json!(rows.iter().map(at).collect::<Vec<_>>());
+            }
         }
         if let Some(l) = looks {
             (is["styles"], is["looks"]) = (json!(l.each), json!(l.cells));
