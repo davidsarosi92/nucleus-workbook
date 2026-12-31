@@ -257,7 +257,7 @@ const KEPT: usize = 10_000_000;
 type Order = Vec<(Place, Id)>;
 
 /// What steps do to the order of rows.
-enum Moved {
+pub(crate) enum Moved {
     In(Id, Order),
     Out(Id, HashSet<Id>),
     To(Id, HashMap<Id, Place>),
@@ -320,6 +320,10 @@ const NAMED: usize = 100;
 /// An open workbook.
 pub struct Workbook {
     pub(crate) engine: Engine,
+    /// It is shared: see [`crate::synced`].
+    pub(crate) apart: Option<crate::synced::Apart>,
+    /// How often a table was made or got a column since.
+    pub(crate) when: u64,
     sheets: Vec<Sheet>,
     columns: Vec<Column>,
     undo: Vec<Done>,
@@ -409,6 +413,8 @@ impl Workbook {
         let has_made = made::any(&mut engine)?;
         let mut b = Self {
             engine,
+            apart: None,
+            when: 0,
             sheets,
             columns,
             undo: vec![],
@@ -433,6 +439,29 @@ impl Workbook {
         };
         b.hold_all()?;
         Ok(b)
+    }
+
+    /// Reads all that describes it again; whether anything formulas depend on
+    /// is another.
+    pub(crate) fn reread(&mut self) -> Result<bool, Fault> {
+        let e = &mut self.engine;
+        let sheets = step::sheets(e)?;
+        let mut columns = step::columns(e)?;
+        settle(&mut columns);
+        let outs = leave::read(e, &columns)?;
+        let conditions = when::conditions(e)?;
+        let other = sheets != self.sheets
+            || columns != self.columns
+            || outs != self.outs
+            || conditions != self.conditions;
+        self.saved = step::saved(e)?;
+        self.styles = style::wide(e)?;
+        self.sources = step::sources(e)?;
+        self.shapes = step::shapes(e)?;
+        self.pages = page::pages(e)?;
+        self.named = when::named(e)?;
+        (self.sheets, self.columns, self.outs, self.conditions) = (sheets, columns, outs, conditions);
+        Ok(other)
     }
 
     /// Its database.
@@ -679,6 +708,7 @@ impl Workbook {
         drawn: Option<Id>,
         more: impl FnOnce(&mut Engine) -> Result<(), Fault>,
     ) -> Result<Vec<Step>, Fault> {
+        self.before(&steps)?;
         let worked: HashMap<String, Id> = steps
             .iter()
             .filter_map(|s| match s {
@@ -796,6 +826,7 @@ impl Workbook {
             self.styles = style::wide(&mut self.engine)?;
         }
         self.follow(moved);
+        self.ring();
         Ok(back)
     }
 
@@ -1316,7 +1347,7 @@ impl Workbook {
     }
 
     /// Brings the orders and the windows after what was done.
-    fn follow(&mut self, moved: Vec<Moved>) {
+    pub(crate) fn follow(&mut self, moved: Vec<Moved>) {
         // A sheet that is gone is seen no more.
         let there: HashSet<Id> = self.sheets().map(|s| s.id).collect();
         self.views.retain(|_, w| there.contains(&w.sheet));

@@ -779,5 +779,18 @@
   "errHub": "A megosztó gép hibát jelzett: {why}",
   "errHubDisk": "A megosztó gépen a lemezzel van baj, talán megtelt.",
   "errShared": "Megosztott munkafüzetnél ez nem lehetséges. Mentsen belőle másolatot.",
-  "inviteCopied": "Másolva"
+  "inviteCopied": "Másolva",
+  "syncOffline": "Offline",
+  "syncOfflineWaits": "Offline, {n} módosítás vár",
+  "syncShutOut": "A megosztó számítógép nem engedi be ezt az eszközt",
+  "unsentWaits": "{n} saját módosítása nem került be a közös munkafüzetbe.",
+  "unsentText": "Ezek a saját módosításai nem kerültek be a közös munkafüzetbe. A táblázatban az látszik, ami a többieknél is van.",
+  "unsentGone": "A sort közben valaki törölte. Ez volt benne az önnél:",
+  "unsentKept": "Ön törölte a sort, de közben valaki módosította, ezért megmaradt.",
+  "unsentLater": "Ezt a lapot vagy oszlopot önnél később más is módosította, az övé maradt.",
+  "unsentRefused": "A közös munkafüzet nem fogadta el: {why}",
+  "unsentShow": "Megmutatás",
+  "unsentPutBack": "Sor visszatétele",
+  "unsentDelete": "Törlés mégis",
+  "unsentOverAll": "Mind az enyém legyen"
 }

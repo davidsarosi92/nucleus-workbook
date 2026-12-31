@@ -3039,4 +3039,65 @@ class WordsEn extends Words {
 
   @override
   String get inviteCopied => 'Copied';
+
+  @override
+  String get syncOffline => 'Offline';
+
+  @override
+  String syncOfflineWaits(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'Offline, $n changes waiting',
+      one: 'Offline, 1 change waiting',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get syncShutOut => 'The sharing computer does not let this device in';
+
+  @override
+  String unsentWaits(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n changes of yours did not get into the shared workbook.',
+      one: 'One change of yours did not get into the shared workbook.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get unsentText =>
+      'These changes of yours did not get into the shared workbook. The sheets show what the others have too.';
+
+  @override
+  String get unsentGone =>
+      'Somebody deleted the row meanwhile. With you it had:';
+
+  @override
+  String get unsentKept =>
+      'You deleted the row, but somebody changed it meanwhile, so it stayed.';
+
+  @override
+  String get unsentLater =>
+      'Somebody changed this sheet or column later than you, and theirs stayed.';
+
+  @override
+  String unsentRefused(String why) {
+    return 'The shared workbook did not take it: $why';
+  }
+
+  @override
+  String get unsentShow => 'Show it';
+
+  @override
+  String get unsentPutBack => 'Put the row back';
+
+  @override
+  String get unsentDelete => 'Delete it anyway';
+
+  @override
+  String get unsentOverAll => 'Mine for all';
 }

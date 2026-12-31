@@ -295,8 +295,18 @@ On a computer that is always on, `nucleus-workbook-hub` does it without a window
 ### On a device
 
 A shared workbook has no file: it is in `shared/<id>` of the program's folder, with `shared.json`, which holds the device's private key. All tables are kept by sync but
-`wb_meta`, `wb_waits` and `wb_made`, which are each device's own. Save as writes a copy that has nothing to do with the shared one. So far it is copied when one
-joins; changes go to and fro from 4.2 on (`PLAN.md`).
+`wb_meta`, `wb_waits` and `wb_made`, which are each device's own. Save as writes a copy that has nothing to do with the shared one.
+
+While it is open, `share::live::Live` keeps it even with the hub, by two sessions there: one waits for what others change, one sends what is changed here. The questions and
+answers go through the workbook's own session (`Workbook::sync_request`, `sync_take`), so an answer is never taken in the middle of a change.
+
+- **The window takes what has come**, when it says so (`share.take`): it speaks of rows by where they are, so they do not move under an open menu or dialog.
+- **A new sheet or column** is made at the hub first (`make`, for owners and editors), then its rows are sent. A sheet's table is made, and given to sync, before the
+  transaction that makes the sheet: `SYNC SHAPE` cannot be in one, and what was written earlier would not be sent. Tables and columns are only added, never taken away.
+- **What is only computed** is computed by each device; only where what a formula reads has changed, not where its result has, or two devices would answer each other for ever.
+- **A hub that went back to a backup** is another state (`wb_state`): devices ask for everything anew, and what they have not sent yet goes there.
+- **What was not taken** (`Workbook::unsent`) is read from `wb_lost`, the values that came second, and from nucleus's `nc_sync_refused`. What nobody has to be asked about is let
+  go: the order of rows, looks, and computed values.
 
 | Command | |
 |---|---|
@@ -304,6 +314,9 @@ joins; changes go to and fro from 4.2 on (`PLAN.md`).
 | `share.join` | by a `link`, as `person` on `machine`: the number of the workbook opened |
 | `share.bring` | shares a copy of `book` at the hub of `link`, called `name`; the number of the shared one |
 | `share.list`, `share.open`, `share.forget` | those on this computer, by `id` |
+| `share.state` | how it stands with the hub, once that is not version `seen`: `online`, `waiting`, `asks`, `arrived`, `trouble` (`shut_out`) |
+| `share.take` | takes in what has `arrived`; whether anything changed |
+| `share.unsent`, `share.answer` | what of one's own is not in it; answers `which` of them, each with the value shown, `over` or not |
 | `share.manage` | an owner's question, `ask`, as above; an invitation comes back as a link |
 | `hub.ask` | this computer's hub: `state`, `set` (`open`, `port`, `also`), `link`, `end`, `backups`, `go_back` |
 | `hub.wake` | runs it here if it is to be open and nobody does |
@@ -317,6 +330,7 @@ joins; changes go to and fro from 4.2 on (`PLAN.md`).
 | Test in `crates/hub/tests` | What it does |
 |---|---|
 | `join` | joining by a link alone, once; a lost answer; another workbook, another hub; shutting out a device and a person; the hub opened again, its backups |
+| `live` | three people at random, sheets, columns, rows and values, the hub away now and then, the workbook closed and opened: all have the same, and each value is in it, or was, or is asked about; a hub that goes back; a change seen by five devices with 10,000 rows |
 | `run` | the service and a window on one computer: sharing, joining, one taking over from the other, a day's backup |
 | `door` | who is let in and who is not; closing; a lost device; silence |
 | `bad_network` | devices sync over TLS through connections that break after some bytes, and a hub closed now and then. `NET_RUNS=300 cargo test --release -p workbook-hub --test bad_network`; a failure names its `NET_SEED` |
@@ -365,14 +379,14 @@ black or white, whichever can be read. On an edge of two cells the wider border 
 
 ## Pictures
 
-`docs/screenshots` shows the window as it is, light and dark, in English, the default language. The window's test makes them, on macOS:
+`docs/screenshots` shows the window as it is, light and dark, in English, the default language. The window's test makes them, all of them with every full `tools/check.py` on a Mac, so that none shows the window of long ago; it fails on one that no test makes any more. By themselves:
 
 ```sh
 cd app
 flutter test integration_test/app_test.dart -d macos --dart-define=SHOTS=$PWD/../docs/screenshots
 ```
 
-A new page or dialog gets its picture in that test; a changed one is made again with the change. Only made-up data is in them.
+A new page or dialog gets its picture in that test. Only made-up data is in them.
 
 ## The nucleus built in
 

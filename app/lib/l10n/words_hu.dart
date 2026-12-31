@@ -2963,4 +2963,54 @@ class WordsHu extends Words {
 
   @override
   String get inviteCopied => 'Másolva';
+
+  @override
+  String get syncOffline => 'Offline';
+
+  @override
+  String syncOfflineWaits(int n) {
+    return 'Offline, $n módosítás vár';
+  }
+
+  @override
+  String get syncShutOut =>
+      'A megosztó számítógép nem engedi be ezt az eszközt';
+
+  @override
+  String unsentWaits(int n) {
+    return '$n saját módosítása nem került be a közös munkafüzetbe.';
+  }
+
+  @override
+  String get unsentText =>
+      'Ezek a saját módosításai nem kerültek be a közös munkafüzetbe. A táblázatban az látszik, ami a többieknél is van.';
+
+  @override
+  String get unsentGone =>
+      'A sort közben valaki törölte. Ez volt benne az önnél:';
+
+  @override
+  String get unsentKept =>
+      'Ön törölte a sort, de közben valaki módosította, ezért megmaradt.';
+
+  @override
+  String get unsentLater =>
+      'Ezt a lapot vagy oszlopot önnél később más is módosította, az övé maradt.';
+
+  @override
+  String unsentRefused(String why) {
+    return 'A közös munkafüzet nem fogadta el: $why';
+  }
+
+  @override
+  String get unsentShow => 'Megmutatás';
+
+  @override
+  String get unsentPutBack => 'Sor visszatétele';
+
+  @override
+  String get unsentDelete => 'Törlés mégis';
+
+  @override
+  String get unsentOverAll => 'Mind az enyém legyen';
 }

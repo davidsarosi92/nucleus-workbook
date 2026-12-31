@@ -246,6 +246,7 @@ class _ConditionsState extends State<_Conditions> {
       TextField(
         controller: _value,
         autofocus: true,
+        onChanged: (_) => _wrong == null ? null : setState(() => _wrong = null),
         onSubmitted: (_) => _keep(),
         decoration: InputDecoration(
           labelText: _how == 'formula' ? words.condFormulaIs : words.condValue,

@@ -5,7 +5,7 @@
 //! [`take`], which gives it a copy of its own that sync keeps up to date.
 
 use nucleus_client::{Client, Value, sync};
-use workbook_book::Fault;
+use workbook_book::{Fault, Kind};
 
 use crate::merge::{LOST, by_cell, make_lost};
 
@@ -13,7 +13,13 @@ use crate::merge::{LOST, by_cell, make_lost};
 /// wait to be sent to a data source, and what an assistant wrote.
 const OWN: [&str; 3] = ["wb_meta", "wb_waits", "wb_made"];
 /// Who the workbook is shared with: the hub's business alone.
-const HUBS: [&str; 3] = ["wb_user", "wb_device", "wb_invite"];
+const HUBS: [&str; 5] = ["wb_user", "wb_device", "wb_invite", STATE, "wb_ready"];
+/// The hub's: which state of it this is. A backup put in its place is another.
+const STATE: &str = "wb_state";
+/// The roles that may change a workbook, and those that may only read it.
+pub const WRITERS: [&str; 2] = ["wb_owner", "wb_editor"];
+/// See [`WRITERS`].
+pub const READERS: [&str; 2] = ["wb_contributor", "wb_reader"];
 
 fn fault(e: nucleus_client::Error) -> Fault {
     Fault::new("sync", e.to_string())
@@ -40,21 +46,78 @@ pub fn tables(c: &mut Client) -> Result<Vec<String>, Fault> {
 }
 
 /// Makes a workbook at the hub ready for devices: what two of them changed
-/// meets by the cells in sheets, and elsewhere the later change stays; the
-/// roles in `writers` may change all of it, those in `readers` may read.
-/// Stopped midway, it is run again; no device is let in before it is done.
-pub fn make_ready(admin: &mut Client, writers: &[&str], readers: &[&str]) -> Result<(), Fault> {
+/// meets by the cells in sheets, and elsewhere the later change stays; then
+/// come the rights. Stopped midway, it is run again; no device is let in before it is done.
+pub fn make_ready(admin: &mut Client) -> Result<(), Fault> {
     run(admin, &make_lost())?;
+    run(admin, "CREATE TABLE IF NOT EXISTS wb_ready (name text PRIMARY KEY)")?;
     for t in tables(admin)? {
-        if is_sheet(&t) {
-            by_cell(&t).iter().try_for_each(|sql| run(admin, sql))?;
-        } else if t != LOST {
-            run(admin, &format!("ALTER TABLE {t} SET (sync_conflict = 'last_writer_wins')"))?;
+        ready(admin, &t)?;
+    }
+    another_state(admin)
+}
+
+fn ready(admin: &mut Client, t: &str) -> Result<(), Fault> {
+    if is_sheet(t) {
+        by_cell(t).iter().try_for_each(|sql| run(admin, sql))?;
+    } else if t != LOST {
+        run(admin, &format!("ALTER TABLE {t} SET (sync_conflict = 'last_writer_wins')"))?;
+    }
+    let all = WRITERS.map(|r| (r, "SELECT, INSERT, UPDATE, DELETE"));
+    for (role, may) in all.into_iter().chain(READERS.map(|r| (r, "SELECT"))) {
+        run(admin, &format!("GRANT {may} ON {t} TO {role}"))?;
+    }
+    run(admin, &format!("INSERT INTO wb_ready VALUES ('{t}') ON CONFLICT (name) DO NOTHING"))
+}
+
+/// Says that what the hub has is not what it had: the devices ask for all of
+/// it anew, and do not count from what they last heard.
+pub fn another_state(admin: &mut Client) -> Result<(), Fault> {
+    run(admin, &format!("CREATE TABLE IF NOT EXISTS {STATE} (id uuid PRIMARY KEY)"))?;
+    run(admin, "BEGIN")?;
+    let done = run(admin, &format!("DELETE FROM {STATE}"))
+        .and_then(|()| run(admin, &format!("INSERT INTO {STATE} VALUES (uuidv7())")));
+    run(admin, if done.is_ok() { "COMMIT" } else { "ROLLBACK" })?;
+    done?;
+    let mut all = WRITERS.iter().chain(&READERS);
+    all.try_for_each(|r| run(admin, &format!("GRANT SELECT ON {STATE} TO {r}")))
+}
+
+/// Which state of the hub `c` is a session of.
+pub fn state(c: &mut Client) -> Result<String, nucleus_client::Error> {
+    match c.rows(&format!("SELECT id::text FROM {STATE}"), &[])?.pop().and_then(|mut r| r.pop()) {
+        Some(Value::Text(s)) => Ok(s),
+        _ => Err(nucleus_client::Error::Protocol("the hub does not say in what state it is".into())),
+    }
+}
+
+/// Makes the sheets' tables and columns that a device has and the hub does not
+/// yet, by `made`, as [`workbook_book::Made`] says them. What is there stays as
+/// it is, so it can be asked again; none is ever taken away.
+pub fn make(admin: &mut Client, made: &serde_json::Value) -> Result<(), Fault> {
+    let no = || Fault::new("hub", "that is no sheet's table".into());
+    for t in made.as_array().ok_or_else(no)? {
+        let table = t["table"].as_str().filter(|t| is_sheet(t)).ok_or_else(no)?;
+        let mut there: Vec<String> = vec![];
+        let sql = "SELECT name FROM nc_catalog.columns WHERE table_name = $1";
+        for r in admin.rows(sql, &[Value::Text(table.into())]).map_err(fault)? {
+            there.extend(r.into_iter().filter_map(|v| if let Value::Text(n) = v { Some(n) } else { None }));
         }
-        for (roles, may) in [(writers, "SELECT, INSERT, UPDATE, DELETE"), (readers, "SELECT")] {
-            for role in roles {
-                run(admin, &format!("GRANT {may} ON {t} TO {role}"))?;
+        if there.is_empty() {
+            run(admin, &format!("CREATE TABLE {table} (id uuid PRIMARY KEY, place numeric NOT NULL)"))?;
+        }
+        for f in t["fields"].as_array().ok_or_else(no)? {
+            let name =
+                f[0].as_str().filter(|n| n.strip_prefix("c_").is_some_and(|i| is_sheet(&format!("s_{i}"))));
+            let kind = f[1].as_str().and_then(Kind::named);
+            let (name, kind) = name.zip(kind).ok_or_else(no)?;
+            if !there.iter().any(|n| n == name) {
+                run(admin, &format!("ALTER TABLE {table} ADD COLUMN {name} {}", kind.sql()))?;
             }
+        }
+        let is = admin.rows("SELECT name FROM wb_ready WHERE name = $1", &[Value::Text(table.into())]);
+        if is.map_err(fault)?.is_empty() {
+            ready(admin, table)?;
         }
     }
     Ok(())

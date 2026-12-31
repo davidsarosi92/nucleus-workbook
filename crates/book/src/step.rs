@@ -376,7 +376,7 @@ pub fn sources(e: &mut Engine) -> Result<HashMap<Id, Source>, Fault> {
 }
 
 /// Every field of a sheet's table.
-fn fields(e: &mut Engine, sheet: Id) -> Result<Vec<(String, Kind)>, Fault> {
+pub(crate) fn fields(e: &mut Engine, sheet: Id) -> Result<Vec<(String, Kind)>, Fault> {
     let rows = e.rows(
         "SELECT field, kind FROM wb_field WHERE sheet = $1::uuid ORDER BY field",
         &[&sheet.to_string()],
@@ -397,8 +397,11 @@ impl Step {
         match self {
             Self::Table(id) => {
                 let t = table(id);
-                e.rows(&format!("CREATE TABLE {t} (id uuid PRIMARY KEY, place numeric NOT NULL)"), &[])?;
-                e.rows(&format!("CREATE INDEX {t}_place ON {t} (place, id)"), &[])?;
+                e.rows(
+                    &format!("CREATE TABLE IF NOT EXISTS {t} (id uuid PRIMARY KEY, place numeric NOT NULL)"),
+                    &[],
+                )?;
+                e.rows(&format!("CREATE INDEX IF NOT EXISTS {t}_place ON {t} (place, id)"), &[])?;
                 Ok(None)
             }
             Self::Field { sheet, field, kind } => {

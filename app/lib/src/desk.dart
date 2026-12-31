@@ -8,6 +8,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui' show AppExitResponse;
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -23,8 +24,9 @@ import 'files.dart';
 import 'paper.dart' show sheetPdf;
 import 'print.dart';
 import 'share.dart';
-import 'states.dart';
 import 'sheets.dart';
+import 'states.dart';
+import 'unsent.dart';
 
 class DeskPage extends StatefulWidget {
   const DeskPage({super.key, required this.parts, required this.args});
@@ -91,6 +93,7 @@ class _DeskPageState extends State<DeskPage> {
     book?.removeListener(redraw);
     if (!keep) book?.dispose();
     b?.addListener(redraw);
+    b?.mayMove = () => mounted && (ModalRoute.of(context)?.isCurrent ?? true);
     setState(() {
       book = b;
       sheets = GlobalKey();
@@ -501,10 +504,11 @@ class _DeskPageState extends State<DeskPage> {
                     : b.saving
                     ? words.saving
                     : b.sharedAs != null
-                    ? words.sharedState
+                    ? null
                     : b.unsaved || b.path == null
                     ? words.notSaved
                     : words.saved,
+                together: b?.sharedAs == null ? null : b!.together,
                 menu: [
                   MenuItemButton(onPressed: can ? create : null, shortcut: key(.keyN), child: Text(words.create)),
                   MenuItemButton(onPressed: can ? open : null, shortcut: key(.keyO), child: Text(words.open)),
@@ -708,10 +712,13 @@ class _DeskPageState extends State<DeskPage> {
 /// The top of the window: the menu, the workbook's name, and whether it is
 /// saved.
 class _Bar extends StatelessWidget {
-  const _Bar({required this.title, required this.state, required this.menu, this.undo});
+  const _Bar({required this.title, required this.state, required this.menu, this.undo, this.together});
   final String title;
   final String? state;
   final List<Widget> menu;
+
+  /// How it stands with the others, if it is shared.
+  final ValueListenable<Together>? together;
 
   /// Taking back, and doing again; each null if there is nothing.
   final (VoidCallback?, VoidCallback?)? undo;
@@ -750,6 +757,15 @@ class _Bar extends StatelessWidget {
           if (state case final s?) ...[
             const SizedBox(width: 12),
             Text(s, style: TextStyle(color: ColorScheme.of(context).onSurfaceVariant)),
+          ] else if (together case final t?) ...[
+            const SizedBox(width: 12),
+            ValueListenableBuilder(
+              valueListenable: t,
+              builder: (context, is_, _) => Text(
+                standing(Words.of(context), is_),
+                style: TextStyle(color: ColorScheme.of(context).onSurfaceVariant),
+              ),
+            ),
           ],
         ],
       ),

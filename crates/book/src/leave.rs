@@ -30,6 +30,13 @@ pub struct Out {
     some: HashSet<Id>,
 }
 
+/// Whether the same cells are; the number is another each time they are read.
+impl PartialEq for Out {
+    fn eq(&self, o: &Self) -> bool {
+        (self.all, &self.some) == (o.all, &o.some)
+    }
+}
+
 /// By column; one of which nothing is left out has none.
 pub(crate) type Outs = HashMap<Id, Arc<Out>>;
 

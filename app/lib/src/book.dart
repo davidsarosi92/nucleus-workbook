@@ -14,9 +14,31 @@ import 'core.dart';
 @visibleForTesting
 Duration pause = const Duration(seconds: 2);
 
+/// How a shared workbook stands with its hub.
+class Together {
+  const Together({this.known = false, this.online = false, this.waiting = 0, this.asks = 0, this.trouble});
+  Together.of(Map<String, dynamic> s)
+    : this(
+        known: true,
+        online: s['online'] as bool,
+        waiting: s['waiting'] as int,
+        asks: s['asks'] as int,
+        trouble: s['trouble'] as String?,
+      );
+
+  /// It was heard of at all.
+  final bool known;
+  final bool online;
+
+  /// Changes made here that are not there yet, and those not taken there.
+  final int waiting, asks;
+  final String? trouble;
+}
+
 class Book extends ChangeNotifier {
   Book._(this._number) {
     _read();
+    if (sharedAs != null) unawaited(_follow());
   }
 
   /// A new one, with a sheet of this name if there is one.
@@ -169,6 +191,62 @@ class Book extends ChangeNotifier {
   Future<List<Map<String, dynamic>>> differences(Book then, int limit) async =>
       (await askBeside('states.compare', {'with': then._number, 'language': _language, 'limit': limit}) as List).cast();
 
+  /// How it stands with the others, if it is shared.
+  final together = ValueNotifier(const Together());
+
+  /// Whether rows may move now. Not while a menu is open: it speaks of rows
+  /// by where they were when it was opened.
+  bool Function() mayMove = () => true;
+
+  /// The cells something of one's own waits at, by row and column.
+  Set<(String, String)> asking = const {};
+
+  /// What of one's own did not get into the shared workbook.
+  List<Map<String, dynamic>> unsent() {
+    final all = (ask('share.unsent') as List).cast<Map<String, dynamic>>();
+    asking = {
+      for (final u in all)
+        if (u case {'row': final String row, 'column': final String column}) (row, column),
+    };
+    return all;
+  }
+
+  /// Hears of the others for as long as it is open.
+  Future<void> _follow() async {
+    var seen = 0, wait = 0, asks = 0;
+    while (!_closed) {
+      try {
+        final is_ = await askBeside('share.state', {'seen': seen}) as Map<String, dynamic>;
+        if (_closed) return;
+        final state = is_['state'] as Map<String, dynamic>;
+        seen = is_['version'] as int;
+        together.value = Together.of(state);
+        wait = state['arrived'] as int;
+        if (wait > 0) {
+          while (_working || !mayMove()) {
+            await Future<void>.delayed(const Duration(milliseconds: 50));
+            if (_closed) return;
+          }
+          // Much of it is taken beside the window.
+          if (wait > 200000) {
+            await askLater('share.take', const {});
+          } else if (ask('share.take') == true) {
+            changed();
+          }
+        }
+        if (asks != together.value.asks && !_working) {
+          asks = together.value.asks;
+          unsent();
+          notifyListeners();
+        }
+      } on CoreError catch (e) {
+        if (_closed) return;
+        debugPrint('$e');
+        await Future<void>.delayed(const Duration(seconds: 1));
+      }
+    }
+  }
+
   /// Something in it as it is in the other.
   Future<void> takeBack(Book then, Object what) => actLater('states.take_back', {'with': then._number, 'what': what});
 
@@ -220,6 +298,7 @@ class Book extends ChangeNotifier {
   void dispose() {
     _soon?.cancel();
     _closed = true;
+    together.dispose();
     super.dispose();
   }
 }

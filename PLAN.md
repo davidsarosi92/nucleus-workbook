@@ -1097,6 +1097,13 @@ The trial's code is in `trial/` and is thrown away. What 0.2 made stays, in `cra
 
 **4.2 Sync, status, To review** — `share` made anew from 0.2's lessons; "Offline, 12 changes waiting"; D5's question; To review; structure changes. *Done when* 0.2's random test passes on the real program, and §12's 300 ms holds.
 
+- **Done** (2026-12-31): 60 random runs lost nothing without a word; at 10,000 rows a change is seen on all 5 devices within 13 ms, on one computer. *Still to do:* two real computers.
+- **What others do waits while a menu or dialog is open.** The window speaks of rows by where they are: with a row put in above meanwhile, the wrong one would be deleted.
+- **Tables and columns are only added at the hub.** Undoing or deleting a column hides it. A deleted column's values stay in the database.
+- **A new column brings the whole sheet anew to every device**, as nucleus makes the table again when its columns change. Slow only for large sheets.
+- **A hub that went back to a backup** tells its devices by a state of its own; without that they would count on from what they had last heard.
+- **The question does not say who and when yet:** that is known from the change log (4.3).
+
 **4.3 Roles, change log, switching off** — the four roles, who changed what and when, locks kept by the hub, the read-only copy (D9). *Done when* with sharing off there is no open port and no connection out.
 
 ### Steps 5 and 6

@@ -473,6 +473,7 @@ impl Workbook {
         self.held = held;
         back.reverse();
         self.passed_over(back);
+        self.ring();
         Ok(())
     }
 }

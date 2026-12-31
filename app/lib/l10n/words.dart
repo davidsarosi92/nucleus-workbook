@@ -4770,6 +4770,84 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'Copied'**
   String get inviteCopied;
+
+  /// No description provided for @syncOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline'**
+  String get syncOffline;
+
+  /// No description provided for @syncOfflineWaits.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{Offline, 1 change waiting} other{Offline, {n} changes waiting}}'**
+  String syncOfflineWaits(int n);
+
+  /// No description provided for @syncShutOut.
+  ///
+  /// In en, this message translates to:
+  /// **'The sharing computer does not let this device in'**
+  String get syncShutOut;
+
+  /// No description provided for @unsentWaits.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{One change of yours did not get into the shared workbook.} other{{n} changes of yours did not get into the shared workbook.}}'**
+  String unsentWaits(int n);
+
+  /// No description provided for @unsentText.
+  ///
+  /// In en, this message translates to:
+  /// **'These changes of yours did not get into the shared workbook. The sheets show what the others have too.'**
+  String get unsentText;
+
+  /// No description provided for @unsentGone.
+  ///
+  /// In en, this message translates to:
+  /// **'Somebody deleted the row meanwhile. With you it had:'**
+  String get unsentGone;
+
+  /// No description provided for @unsentKept.
+  ///
+  /// In en, this message translates to:
+  /// **'You deleted the row, but somebody changed it meanwhile, so it stayed.'**
+  String get unsentKept;
+
+  /// No description provided for @unsentLater.
+  ///
+  /// In en, this message translates to:
+  /// **'Somebody changed this sheet or column later than you, and theirs stayed.'**
+  String get unsentLater;
+
+  /// No description provided for @unsentRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'The shared workbook did not take it: {why}'**
+  String unsentRefused(String why);
+
+  /// No description provided for @unsentShow.
+  ///
+  /// In en, this message translates to:
+  /// **'Show it'**
+  String get unsentShow;
+
+  /// No description provided for @unsentPutBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Put the row back'**
+  String get unsentPutBack;
+
+  /// No description provided for @unsentDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete it anyway'**
+  String get unsentDelete;
+
+  /// No description provided for @unsentOverAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Mine for all'**
+  String get unsentOverAll;
 }
 
 class _WordsDelegate extends LocalizationsDelegate<Words> {

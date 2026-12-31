@@ -10,22 +10,27 @@
 
 pub mod copy;
 pub mod link;
+pub mod live;
 pub mod merge;
 pub mod reach;
 
-use std::sync::Arc;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use nucleus_client::{Client, Config};
 use serde_json::{Value, json};
 use workbook_book::file::{self, Mark};
-use workbook_book::{Fault, Id, Paper, Part, Registry, Shared, Taken, arg, commands};
+use workbook_book::{Desk, Fault, Id, Open, Paper, Part, Registry, Shared, Taken, arg, commands};
 
 use link::{For, Link};
+use live::Live;
 use reach::{Device, Way};
 
 /// How long nothing may be heard of the hub.
 const SILENCE: Duration = Duration::from_secs(30);
+/// How long a question how it stands is kept back.
+const LOOK: Duration = Duration::from_secs(2);
 
 fn text(q: &Value, name: &str) -> Result<String, Fault> {
     arg(q, name)
@@ -43,18 +48,51 @@ fn again<T>(f: impl Fn() -> Result<T, Fault>) -> Result<T, Fault> {
     }
 }
 
-/// This computer's copy of the workbook `way` leads to.
-fn copied(way: Way, name: String) -> Result<Paper, Fault> {
+/// This computer's copy, on `desk`, of the workbook `way` leads to.
+pub fn copied(desk: &Desk, way: Way, name: String) -> Result<Paper, Fault> {
     let kept = Shared { name, way: serde_json::to_value(&way).map_err(|e| e.to_string())? };
-    commands::desk()?.new_shared(kept, |db| {
+    desk.new_shared(kept, |db| {
         let mut hub = way.connect(SILENCE).map_err(|e| Fault::new("hub_unreachable", e.to_string()))?;
-        copy::take(&mut Client::over(Box::new(db.connect()?), Config::default())?, &mut hub)
+        let mut device = Client::over(Box::new(db.connect()?), Config::default())?;
+        // Which state of the hub it is a copy of; if that changes meanwhile, it is asked for anew.
+        let state = copy::state(&mut hub)?;
+        copy::take(&mut device, &mut hub)?;
+        let sql =
+            "INSERT INTO wb_meta VALUES ('hub', $1) ON CONFLICT (key) DO UPDATE SET value = excluded.value";
+        device.rows(sql, &[state.into()])?;
+        Ok(())
     })
 }
 
 fn way_of(paper: &Paper) -> Result<Way, Fault> {
     let is = paper.shared().ok_or_else(|| Fault::new("not_shared", "it is not shared".into()))?;
     serde_json::from_value(is.way.clone()).map_err(|e| e.to_string().into())
+}
+
+/// The shared workbooks that are open, each kept even with its hub.
+#[derive(Default)]
+struct Lives(Mutex<HashMap<Id, Arc<Live>>>);
+
+impl Lives {
+    fn lock(&self) -> MutexGuard<'_, HashMap<Id, Arc<Live>>> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Takes one in among the open ones: its number.
+    fn open(&self, books: &Open, paper: Paper) -> Result<Value, Fault> {
+        let way = way_of(&paper)?;
+        let n = books.add(paper);
+        let paper = books.get(&json!({"book": n}))?;
+        if let Some(old) = self.lock().insert(paper.id(), Live::start(&paper, way, true)?) {
+            old.stop();
+        }
+        Ok(json!(n))
+    }
+
+    fn of(&self, paper: &Paper) -> Result<Arc<Live>, Fault> {
+        let is = self.lock().get(&paper.id()).cloned();
+        is.ok_or_else(|| Fault::new("not_shared", "it is not shared".into()))
+    }
 }
 
 /// Working together.
@@ -74,20 +112,19 @@ impl Part for Share {
             let all = commands::desk()?.shared()?;
             Ok(json!(all.into_iter().map(|(id, s)| json!({"id": id, "name": s.name})).collect::<Vec<_>>()))
         })?;
-        let books = r.books();
-        r.command("share.open", move |q| {
-            Ok(json!(books.add(commands::desk()?.open_shared(arg(q, "id")?)?)))
-        })?;
+        let lives = Arc::new(Lives::default());
+        let (books, of) = (r.books(), Arc::clone(&lives));
+        r.command("share.open", move |q| of.open(&books, commands::desk()?.open_shared(arg(q, "id")?)?))?;
         r.command("share.forget", |q| commands::desk()?.forget_shared(arg(q, "id")?).map(|()| Value::Null))?;
-        let books = r.books();
+        let (books, of) = (r.books(), Arc::clone(&lives));
         r.command("share.join", move |q| {
             let device = Device::new()?;
             let (way, name) =
                 again(|| reach::join(&link_of(q)?, &device, &text(q, "person")?, &text(q, "machine")?))?;
-            Ok(json!(books.add(copied(way, name)?)))
+            of.open(&books, copied(&commands::desk()?, way, name)?)
         })?;
         // The workbook stays as it was, with its file; the shared one is another.
-        let books = r.books();
+        let (books, of) = (r.books(), Arc::clone(&lives));
         r.command("share.bring", move |q| {
             let paper = books.get(q)?;
             let link = link_of(q)?;
@@ -102,7 +139,35 @@ impl Part for Share {
             });
             let _ = std::fs::remove_file(&file);
             let (way, name) = done?;
-            Ok(json!(books.add(copied(way, name)?)))
+            of.open(&books, copied(&commands::desk()?, way, name)?)
+        })?;
+        // How it stands with its hub, once that is another than version `seen`;
+        // or after a while, as whoever asks may be gone.
+        let (books, of) = (r.books(), Arc::clone(&lives));
+        r.command("share.state", move |q| {
+            let live = of.of(&*books.get(q)?)?;
+            let (version, state) = live.state(q["seen"].as_u64().unwrap_or(0), LOOK);
+            Ok(json!({"version": version, "state": state}))
+        })?;
+        // Takes in what has arrived from others; whether anything is another now.
+        let (books, of) = (r.books(), Arc::clone(&lives));
+        r.command("share.take", move |q| {
+            let paper = books.get(q)?;
+            Ok(json!(of.of(&paper)?.take(&paper)?))
+        })?;
+        // What of one's own is not in it, and the answers to that.
+        let (books, of) = (r.books(), Arc::clone(&lives));
+        r.command("share.unsent", move |q| {
+            let paper = books.get(q)?;
+            Ok(json!(of.of(&paper)?.count(&paper)?))
+        })?;
+        let (books, of) = (r.books(), lives);
+        r.command("share.answer", move |q| {
+            let paper = books.get(q)?;
+            let which: Vec<(String, Option<String>)> = arg(q, "which")?;
+            let n = paper.with(|b| b.answer_unsent(&which, q["over"] == true))?;
+            of.of(&paper)?.count(&paper)?;
+            Ok(json!(n))
         })?;
         // Who it is shared with, for its owners: see the hub's `managed`. An
         // invitation comes back as a link.

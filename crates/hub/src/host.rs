@@ -172,6 +172,9 @@ impl Rooms for Inside {
                 self.get(name).ok_or_else(|| Fault::new("not_shared", "it is not shared here".into()))?;
             let id: Id = name.parse().map_err(|_| "no id")?;
             let is = people::whose(&mut lock(&room.inside), who)?;
+            if ask["do"] == "make" && is.is_some_and(|(_, r)| matches!(r, Role::Owner | Role::Editor)) {
+                return copy::make(&mut lock(&room.inside), &ask["made"]).map(|()| Value::Null);
+            }
             if is.is_none_or(|(_, r)| r != Role::Owner) {
                 return Err(Fault::new("not_owner", "only an owner may".into()));
             }
@@ -303,7 +306,7 @@ fn fill(at: &Path, from: &Path, name: &str, owner: &str) -> Result<(Room, Id), F
         file::check(&db)?;
         let mut c = session(&db)?;
         people::prepare(&mut c)?;
-        copy::make_ready(&mut c, &["wb_owner", "wb_editor"], &["wb_contributor", "wb_reader"])?;
+        copy::make_ready(&mut c)?;
         people::add(&mut c, owner, Role::Owner)?
     };
     secret(&at.join("name"), &people::tidy(name)).map_err(io)?;
@@ -535,6 +538,7 @@ impl Host {
             let db =
                 Database::open(new.to_str().ok_or("the folder's name is no text")?, OPTIONS).map_err(hub)?;
             file::load(&backup, None, &db)?;
+            copy::another_state(&mut session(&db)?)?;
         }
         lock(&self.inside.books.0).remove(&book.to_string());
         shut_out_all(&mut lock(&room.inside)).map_err(hub)?;

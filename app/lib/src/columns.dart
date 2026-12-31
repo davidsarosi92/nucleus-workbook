@@ -192,6 +192,9 @@ class _RulesState extends State<_Rules> {
   late String? _from = rules['from'] as String?;
   String? _wrong;
 
+  /// What was wrong is being corrected.
+  void _again() => _wrong == null ? null : setState(() => _wrong = null);
+
   /// The columns of other sheets it can have its values from.
   late final List<(String, String)> _others = [
     if (kind != 'choice' && kind != 'truth')
@@ -249,10 +252,11 @@ class _RulesState extends State<_Rules> {
           controlAffinity: ListTileControlAffinity.leading,
           contentPadding: EdgeInsets.zero,
         ),
-        if (ordered(kind)) FromTo(from: _min, to: _max, done: _done),
+        if (ordered(kind)) FromTo(from: _min, to: _max, done: _done, changed: _again),
         if (kind == 'choice')
           TextField(
             controller: _choices,
+            onChanged: (_) => _again(),
             minLines: 5,
             maxLines: 12,
             decoration: InputDecoration(labelText: words.ruleChoices, border: const OutlineInputBorder()),
@@ -280,9 +284,9 @@ class _RulesState extends State<_Rules> {
 
 /// The least and the greatest.
 class FromTo extends StatelessWidget {
-  const FromTo({super.key, required this.from, required this.to, required this.done});
+  const FromTo({super.key, required this.from, required this.to, required this.done, required this.changed});
   final TextEditingController from, to;
-  final VoidCallback done;
+  final VoidCallback done, changed;
 
   @override
   Widget build(BuildContext context) => Row(
@@ -292,6 +296,7 @@ class FromTo extends StatelessWidget {
         Expanded(
           child: TextField(
             controller: c,
+            onChanged: (_) => changed(),
             onSubmitted: (_) => done(),
             decoration: InputDecoration(labelText: label),
           ),
@@ -342,6 +347,9 @@ class _FilterState extends State<_Filter> {
   };
   String? _wrong;
 
+  /// What was wrong is being corrected.
+  void _again() => _wrong == null ? null : setState(() => _wrong = null);
+
   @override
   void dispose() {
     for (final c in [_text, _min, _max]) {
@@ -384,7 +392,7 @@ class _FilterState extends State<_Filter> {
       ],
       children: [
         if (ordered(kind))
-          FromTo(from: _min, to: _max, done: _done)
+          FromTo(from: _min, to: _max, done: _done, changed: _again)
         else if (kind != 'truth')
           TextField(
             controller: _text,

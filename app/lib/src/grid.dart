@@ -1686,6 +1686,16 @@ class _RenderGrid extends RenderBox {
           }
           if (look?.is_('left') ?? false) _corner(canvas, Offset(x + 1, y + h - 1));
           if (look?.is_('made') ?? false) _made(canvas, Offset(x + width, y));
+          if (look?.is_('asks') ?? false) {
+            // Something of one's own waits for an answer here.
+            canvas.drawRect(
+              Rect.fromLTWH(x + 2, y + 2, width - 4, h - 4),
+              Paint()
+                ..color = _w.colors.error
+                ..style = PaintingStyle.stroke
+                ..strokeWidth = 1.5,
+            );
+          }
           // It is not as the rest of its column: a formula or a value of its own.
           if (look?.is_('own') ?? false) {
             _ownFormula(canvas, Offset(x, y));

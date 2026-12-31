@@ -29,6 +29,7 @@ import 'form.dart' hide Json;
 import 'search.dart';
 import 'sources.dart' hide Json;
 import 'summary.dart';
+import 'unsent.dart';
 
 class SheetsPage extends StatefulWidget {
   const SheetsPage({super.key, required this.book});
@@ -146,6 +147,17 @@ class SheetsPageState extends State<SheetsPage> {
     if (sheet?.grid.finish() == false) return;
     setState(() => _now = id);
     WidgetsBinding.instance.addPostFrameCallback((_) => sheet?.grid.focus());
+  }
+
+  /// Goes to a cell, if it can be seen.
+  void _toCell(String id, String row, String? column) {
+    if (!book.sheets.any((s) => s['id'] == id)) return;
+    _to(id);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final s = sheet, at = s?.find(row);
+      if (s == null || at == null) return;
+      s.grid.go(at, math.max(0, s.columns.indexWhere((c) => c['id'] == column)));
+    });
   }
 
   void _add() {
@@ -297,6 +309,7 @@ class SheetsPageState extends State<SheetsPage> {
     return Column(
       children: [
         if (_helper.there) ProposalsBar(helper: _helper),
+        if (book.sharedAs != null) UnsentBar(book: book, go: _toCell),
         if (sheet case final s? when !book.readOnly) FormatBar(sheet: s),
         if (_searching) SearchBarRow(key: _search, sheet: () => sheet, readOnly: book.readOnly, close: _found),
         if (all.firstWhere((s) => s['id'] == _now) case final s when s['link'] != null)
@@ -976,10 +989,17 @@ class SheetViewState extends State<SheetView> implements GridSource {
       final its = own[i], lacks = left[i], filled = made[i];
       final out = of != null && of.any((l) => l.is_('left_out') && l.set['color'] == null);
       final numbers = right?[i] ?? const [];
+      final id = ((got['rows'] as List)[i] as List).first as String;
+      final asks = {
+        if (book.asking.isNotEmpty)
+          for (var c = 0; c < wide; c++)
+            if (book.asking.contains((id, columns[c]['id']))) c,
+      };
       if ((wrong == null || wrong.isEmpty) &&
           its == null &&
           lacks == null &&
           filled == null &&
+          asks.isEmpty &&
           !out &&
           numbers.isEmpty) {
         return of;
@@ -992,6 +1012,7 @@ class SheetViewState extends State<SheetView> implements GridSource {
               (its?.contains(c) ?? false) ||
               (lacks?.contains(c) ?? false) ||
               (filled?.contains(c) ?? false) ||
+              asks.contains(c) ||
               numbers.contains(c))
             CellLook({
               ...?of?[c].set,
@@ -1002,6 +1023,7 @@ class SheetViewState extends State<SheetView> implements GridSource {
               if (its?.contains(c) ?? false) 'own': 'true',
               if (lacks?.contains(c) ?? false) 'left': 'true',
               if (filled?.contains(c) ?? false) 'made': 'true',
+              if (asks.contains(c)) 'asks': 'true',
             })
           else
             of?[c] ?? CellLook(const {}),

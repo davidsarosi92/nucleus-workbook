@@ -8,6 +8,7 @@
     python3 tools/check.py --quick    without the app's window
 """
 
+import os
 import pathlib
 import shutil
 import subprocess
@@ -35,11 +36,15 @@ FLUTTER = [
      "lib/main.dart lib/workbook.dart lib/src hook integration_test", APP),
     ("flutter analyze", APP),
 ]
+# The pictures are of one system's window, so that they are alike: all of them are
+# made anew on a Mac with every check, or some would show the window of long ago.
+PICTURES = ROOT / "docs/screenshots"
+SHOTS = f" --dart-define=SHOTS={PICTURES}" if DEVICE == "macos" and not os.environ.get("CI") else ""
 # A test that hangs is to be told, not waited for.
 WINDOW = [
     # The other program of a test of the window.
     ("cargo build --locked -p workbook-sources --example shop", ROOT),
-    (f"flutter test integration_test/app_test.dart -d {DEVICE} --timeout 120s", APP),
+    (f"flutter test integration_test/app_test.dart -d {DEVICE} --timeout 120s{SHOTS}", APP),
 ]
 OTHER = [
     (f"{sys.executable} scripts/cla.py selftest", ROOT),
@@ -71,13 +76,24 @@ def row(steps):
     return True
 
 
+def stale(since):
+    """Says which pictures no test made since: they show what is no more."""
+    old = sorted(p.name for p in PICTURES.glob("*.png") if p.stat().st_mtime < since) if SHOTS else []
+    if old:
+        print(f"FAIL docs/screenshots: no test makes {', '.join(old)}", flush=True)
+    return not old
+
+
 def main():
+    start = time.time()
     # Alone: on a new machine it installs the toolchain, which two cannot do at once.
     if not row([("cargo --version", ROOT)]):
         sys.exit(1)
     with ThreadPoolExecutor() as pool:
         long = [RUST] + ([] if "--quick" in sys.argv[1:] else [WINDOW])
         good = all(list(pool.map(row, [FORMAT, FLUTTER, OTHER]))) and all(list(pool.map(row, long)))
+        if good and "--quick" not in sys.argv[1:]:
+            good = stale(start)
     sys.exit(0 if good else 1)
 
 

@@ -2056,5 +2056,39 @@
   },
   "errHubDisk": "The computer it is shared from has a problem with its disk; it may be full.",
   "errShared": "This cannot be done with a shared workbook. Save a copy of it.",
-  "inviteCopied": "Copied"
+  "inviteCopied": "Copied",
+  "syncOffline": "Offline",
+  "syncOfflineWaits": "{n, plural, =1{Offline, 1 change waiting} other{Offline, {n} changes waiting}}",
+  "@syncOfflineWaits": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "syncShutOut": "The sharing computer does not let this device in",
+  "unsentWaits": "{n, plural, =1{One change of yours did not get into the shared workbook.} other{{n} changes of yours did not get into the shared workbook.}}",
+  "@unsentWaits": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "unsentText": "These changes of yours did not get into the shared workbook. The sheets show what the others have too.",
+  "unsentGone": "Somebody deleted the row meanwhile. With you it had:",
+  "unsentKept": "You deleted the row, but somebody changed it meanwhile, so it stayed.",
+  "unsentLater": "Somebody changed this sheet or column later than you, and theirs stayed.",
+  "unsentRefused": "The shared workbook did not take it: {why}",
+  "@unsentRefused": {
+    "placeholders": {
+      "why": {
+        "type": "String"
+      }
+    }
+  },
+  "unsentShow": "Show it",
+  "unsentPutBack": "Put the row back",
+  "unsentDelete": "Delete it anyway",
+  "unsentOverAll": "Mine for all"
 }

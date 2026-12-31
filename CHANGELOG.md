@@ -4,7 +4,9 @@ What a user or a program built on this one will notice. There is no release yet.
 
 ## Unreleased
 
-- A workbook can be shared from this computer, or from one that is always on, and others join it by a link: nothing else has to be typed in. Its owner sees who has it on which devices, and can shut out any of them. (Changes do not go to and fro yet: that comes next.)
+- A workbook can be shared from this computer, or from one that is always on, and others join it by a link: nothing else has to be typed in. Its owner sees who has it on which devices, and can shut out any of them.
+- In a shared workbook everybody sees at once what the others change: values, rows, columns, sheets and looks. Without the network the work goes on, and the window tells how many changes wait; they go when it is back.
+- Where two people changed the same cell, the first to arrive stays, and the other is asked: the cell has a red frame, and Review shows both values, to overwrite or to keep. The same for a row that one deleted and the other changed. Nothing is lost without a word.
 - Workbooks are files (`.ncwb`): new, open, save, save as, recent files, a password, in English and Hungarian.
 - Sheets with a grid: typing, selecting, copying and pasting with Excel both ways, filling down and along, rows and columns put in and deleted, columns kept in view, undo.
 - Columns: moved, hidden, put in between, made to hold something else after a preview, with rules for what may be written into them, and lists to choose from.

@@ -48,7 +48,7 @@ class Answers extends Files {
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  late Directory dir;
+  late Directory dir, data;
   late Answers answers;
 
   setUp(() {
@@ -56,8 +56,13 @@ void main() {
     // for one: it is not told that it is.
     SystemChannels.lifecycle.setMessageHandler(null);
     WidgetsBinding.instance.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    dir = Directory(Directory.systemTemp.createTempSync('workbook').resolveSymbolicLinksSync());
-    Core.ask('desk.at', {'folder': '${dir.path}/data'});
+    // Its path is seen in some pictures: there it is the same each time.
+    dir = shots.isEmpty
+        ? Directory(Directory.systemTemp.createTempSync('workbook').resolveSymbolicLinksSync())
+        : (Directory('/private/tmp/nucleus-workbook-pictures/Files')..createSync(recursive: true));
+    // The program's own is another for each test: a hub may still be running in the last one's.
+    data = Directory.systemTemp.createTempSync('workbook');
+    Core.ask('desk.at', {'folder': '${data.path}/data'});
     Files.of = answers = Answers();
     pause = const Duration(milliseconds: 100);
     // A clipboard of the test's own: the user's is left alone.
@@ -70,7 +75,10 @@ void main() {
       },
     );
   });
-  tearDown(() => dir.deleteSync(recursive: true));
+  tearDown(() {
+    dir.deleteSync(recursive: true);
+    data.deleteSync(recursive: true);
+  });
 
   final key = GlobalKey();
 
@@ -268,7 +276,7 @@ void main() {
         for (final f in list) {
           f.writeAsStringSync('');
         }
-        File('${dir.path}/data/recent.json')
+        File('${data.path}/data/recent.json')
           ..createSync(recursive: true)
           ..writeAsStringSync(jsonEncode([for (final f in list) f.path]));
         await show(t, language: language, brightness: brightness);
@@ -573,6 +581,8 @@ void main() {
     await t.tap(find.widgetWithText(TextField, 'At most'));
     await settle(t);
     await t.enterText(find.widgetWithText(TextField, 'At most'), '100');
+    await settle(t);
+    expect(find.text('The least is more than the greatest.'), findsNothing);
     await picture(t, 'rules');
     await tap(t, 'OK');
     await settle(t);
@@ -1108,6 +1118,7 @@ void main() {
     await settle(t);
     await t.enterText(find.widgetWithText(TextField, 'Value'), '100');
     await tap(t, 'yellow');
+    expect(find.text('This column holds numbers.'), findsNothing);
     await picture(t, 'condition');
     await tap(t, 'Keep');
     await see(t, '=Quantity < 100');
@@ -1674,15 +1685,16 @@ void main() {
     await tap(t, 'File');
     await tap(t, 'Save as PDF…');
     await see(t, 'The sheet on paper');
-    await t.enterText(find.widgetWithText(TextField, 'Title'), 'Árjegyzék őszre');
+    await t.enterText(find.widgetWithText(TextField, 'Title'), 'Prices this autumn');
     await settle(t);
     await picture(t, 'print');
+    await t.enterText(find.widgetWithText(TextField, 'Title'), 'Árjegyzék őszre');
+    await settle(t);
     answers.save = '${dir.path}/list.pdf';
     await tap(t, 'Save as PDF…');
     await until(t, () => File('${dir.path}/list.pdf').existsSync(), 'the PDF');
     final pdf = File('${dir.path}/list.pdf').readAsBytesSync();
     expect(String.fromCharCodes(pdf.take(5)), '%PDF-');
-    if (shots.isNotEmpty) File('$shots/../paper.pdf').writeAsBytesSync(pdf);
     await tap(t, 'File');
     await tap(t, 'Print…');
     await see(t, 'Only the selected rows and columns');
@@ -2175,6 +2187,105 @@ void main() {
     await see(t, 'Shared workbooks');
     expect(find.text('Stock'), findsWidgets);
     await picture(t, 'shared');
+  });
+
+  testWidgets('two work in one workbook, and what met is asked about', (t) async {
+    final free = await ServerSocket.bind('127.0.0.1', 0);
+    final port = free.port;
+    await free.close();
+    await Sharing.hub({'do': 'set', 'port': port});
+    Sharing.machine = 'office-pc';
+    addTearDown(() => Sharing.hub({'do': 'set', 'open': false}));
+    await goods(t);
+    await tap(t, 'File');
+    await tap(t, 'Share…');
+    await t.enterText(find.widgetWithText(TextField, 'Name of the workbook'), 'Stock');
+    await t.enterText(find.widgetWithText(TextField, 'Your name, as others see it'), 'Anna');
+    await settle(t);
+    await tap(t, 'Share');
+    await see(t, 'People and devices');
+    await t.enterText(find.widgetWithText(TextField, 'Whom do you invite?'), 'Béla');
+    await settle(t);
+    await tap(t, 'Invite');
+    await tap(t, 'Copy the link');
+    await see(t, 'Copied');
+    final link = (await Clipboard.getData('text/plain'))!.text!;
+    await tap(t, 'Close');
+    await see(t, 'Shared');
+    // Another person's computer, without a window.
+    final other = await Book.join(link, person: 'Béla', machine: 'laptop');
+    final sheet = other.sheets.first['id'] as String;
+    final view = (other.ask('view.open', {'sheet': sheet}) as Map)['view'];
+    void enter(int row, int column, String value) => other.act('view.enter', {
+      'view': view,
+      'top': row,
+      'left': column,
+      'cells': [
+        [value],
+      ],
+      'how': {'language': 'en', 'column': 'Column {n}'},
+    });
+    String there(int row, int column) =>
+        ((((other.ask('view.rows', {'view': view, 'from': row, 'count': 1, 'language': 'en'}) as Map)['rows'] as List)
+                    .first
+                as List)[column + 1]
+            as String?) ??
+        '';
+    final mine = t.state<SheetViewState>(find.byType(SheetView).first);
+    String here(int row) => all(mine).split('\n')[row];
+
+    // What one writes the other sees, and a menu that is open holds it back.
+    enter(0, 1, '26');
+    await until(t, () => here(0).split('\t')[1] == '26', 'the change of the other');
+    mine.grid.go(1, 1);
+    await type(t, '13');
+    await until(t, () => there(1, 1) == '13', 'the change made here');
+    await tap(t, 'File');
+    await tap(t, 'People and devices…');
+    await see(t, 'Béla');
+    other.act('view.delete_rows', {'view': view, 'from': 0, 'to': 1});
+    await t.pump(const Duration(milliseconds: 300));
+    expect(here(0), startsWith('Bolt M8'));
+    await tap(t, 'Close');
+    await until(t, () => here(0).startsWith('Nut M8'), 'the row to go');
+
+    // The other writes into a cell, and before that is seen here the hub is
+    // away, and the same cell is written into.
+    final may = mine.book.mayMove;
+    mine.book.mayMove = () => false;
+    enter(0, 1, '14');
+    await until(t, () => other.together.value.waiting == 0, 'the change of the other at the hub');
+    await t.pump(const Duration(milliseconds: 200));
+    await Sharing.hub({'do': 'set', 'open': false});
+    mine.grid.go(0, 1);
+    await type(t, '15');
+    mine.grid.go(1, 1);
+    await type(t, '5');
+    mine.book.mayMove = may;
+    await see(t, 'Offline, 2 changes waiting');
+    await picture(t, 'offline');
+    await Sharing.hub({'do': 'set', 'open': true});
+    await see(t, 'Shared');
+    await tap(t, 'Review');
+    await see(t, 'Yours: 15');
+    await see(t, 'There now: 14');
+    await picture(t, 'unsent');
+    await tap(t, 'Show it');
+    await settle(t);
+    expect((mine.grid.range.top, mine.grid.range.left), (0, 1));
+    expect(here(0).split('\t')[1], '14');
+    mine.grid.go(3, 0);
+    await settle(t);
+    await picture(t, 'unsent-cell');
+    await until(t, () => there(1, 1) == '5', 'the other change');
+    await tap(t, 'Review');
+    await tap(t, 'Overwrite with mine');
+    await tap(t, 'Close');
+    await until(t, () => there(0, 1) == '15' && here(0).split('\t')[1] == '15', 'mine for both');
+    expect(find.text('Review'), findsNothing);
+    await other.close(lose: true);
+    other.dispose();
+    expect(t.takeException(), isNull);
   });
 
   testWidgets('what the core refuses is an error with its reason', (t) async {

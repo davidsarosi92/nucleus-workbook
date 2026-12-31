@@ -13,11 +13,12 @@ pub const LOST: &str = "wb_lost";
 
 /// Makes [`LOST`] at the hub. The values are text, `NULL` for an empty cell:
 /// a `json` column's `null` would come to the devices as no value at all.
+/// `whole` is the row as its author had it.
 pub fn make_lost() -> String {
     format!(
         "CREATE TABLE IF NOT EXISTS {LOST} (id uuid PRIMARY KEY DEFAULT uuidv7(), author text NOT NULL,
             at timestamptz NOT NULL DEFAULT now(), sheet text NOT NULL, row_id uuid NOT NULL,
-            col text NOT NULL, mine text, theirs text)"
+            col text NOT NULL, mine text, theirs text, whole text NOT NULL)"
     )
 }
 
@@ -47,8 +48,8 @@ BEGIN
         CONTINUE WHEN c.mine IS NOT DISTINCT FROM c.was        -- not changed here
                    OR c.mine IS NOT DISTINCT FROM c.theirs;    -- the same from both
         IF c.theirs IS DISTINCT FROM c.was THEN
-            INSERT INTO {LOST} (author, sheet, row_id, col, mine, theirs)
-            VALUES (current_user, '{sheet}', (server ->> 'id')::uuid, c.key, device ->> c.key, server ->> c.key);
+            INSERT INTO {LOST} (author, sheet, row_id, col, mine, theirs, whole)
+            VALUES (current_user, '{sheet}', (server ->> 'id')::uuid, c.key, device ->> c.key, server ->> c.key, device::text);
         ELSE
             merged := merged || json_build_object(c.key, c.mine);
         END IF;

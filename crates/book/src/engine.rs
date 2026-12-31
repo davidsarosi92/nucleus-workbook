@@ -121,6 +121,12 @@ impl Engine {
             .collect())
     }
 
+    /// Runs `sql`; what it says it did.
+    pub fn tag(&mut self, sql: &str, with: &[&str]) -> Result<String, Fault> {
+        let with: Vec<Value> = with.iter().map(|w| Value::Text((*w).into())).collect();
+        Ok(self.client.execute(sql, &with)?.command)
+    }
+
     /// The places and ids `sql` answers.
     pub fn order(&mut self, sql: &str) -> Result<Vec<(Place, Id)>, Fault> {
         let rows = self.client.rows(sql, &[])?;

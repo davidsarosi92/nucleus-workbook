@@ -140,6 +140,11 @@ fn unshared(folder: &Path, from: &Path) -> Result<Workbook, Fault> {
 }
 
 impl Paper {
+    /// To speak of it by, among those here.
+    pub fn id(&self) -> Id {
+        self.id
+    }
+
     /// What it is shared by, if it is.
     pub fn shared(&self) -> Option<&Shared> {
         self.shared.as_ref()

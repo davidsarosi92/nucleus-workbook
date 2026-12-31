@@ -40,6 +40,7 @@ mod shared;
 mod step;
 mod style;
 mod summary;
+mod synced;
 pub mod template;
 mod typed;
 mod when;
@@ -71,6 +72,7 @@ pub use summary::{
     Chart, ChartKind, Gathering, Group, MOST_ACROSS, MOST_GROUPS, Measure, Order, Part as DatePart, Shape,
     Summary,
 };
+pub use synced::{Asking, Got, Made, Unsent};
 pub use typed::{Language, between, later};
 pub use work::{Question, Sent, Waiting};
 pub use workbook::{Change, Set, Workbook};
