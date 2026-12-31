@@ -14,7 +14,7 @@
 //! settings.json          what the user set, for every workbook
 //! open/<id>/lock         held as long as the workbook is open
 //!           about.json   which file it is, and what of it is saved
-//!           db/          the database
+//!           db/          the database, encrypted if the file has a password
 //! damaged/<id>           a working copy that could not be opened
 //! ```
 
@@ -28,9 +28,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::Id;
-use crate::engine::OPTIONS;
+use crate::engine::{self, Key};
 use crate::fault::Fault;
-use crate::file::{self, Lock, Mark};
+use crate::file::{self, Lock, Mark, Whole};
 use crate::only_data;
 use crate::workbook::Workbook;
 
@@ -60,9 +60,31 @@ struct About {
     unsaved: bool,
     /// What tells its password from another.
     check: Option<Vec<u8>>,
+    /// The key of `db`, sealed with the password. None: it is not encrypted,
+    /// or the key is in `bare`.
+    sealed: Option<Vec<u8>>,
+    /// The key of `db` where the password was taken off since.
+    bare: Option<[u8; 32]>,
 }
 
 impl About {
+    /// With this password, and `db` under this key.
+    fn locked(mut self, lock: Option<&Lock>, key: Option<&Key>) -> Result<Self, Fault> {
+        self.check = lock.map(Lock::check).transpose().map_err(io)?;
+        self.sealed = lock.zip(key).map(|(l, k)| l.wrap(k)).transpose().map_err(io)?;
+        self.bare = key.filter(|_| lock.is_none()).map(|k| k.0);
+        Ok(self)
+    }
+
+    /// The key of `db`.
+    fn key(&self, lock: Option<&Lock>) -> Result<Option<Key>, Fault> {
+        match (&self.sealed, lock) {
+            (Some(s), Some(l)) => Ok(Some(l.unwrap(s)?)),
+            (Some(_), None) => Err(file::Error::Locked.into()),
+            (None, _) => Ok(self.bare.map(Key)),
+        }
+    }
+
     fn read(folder: &Path) -> Option<Self> {
         serde_json::from_slice(&std::fs::read(folder.join("about.json")).ok()?).ok()
     }
@@ -214,7 +236,7 @@ impl Desk {
         f(&mut book)?;
         book.forget_undo();
         let about = About { saved: book.changes()?, ..About::default() };
-        self.paper(id, held, book, about, None, false)
+        self.paper(id, held, book, about, (None, None), false)
     }
 
     fn paper(
@@ -223,7 +245,7 @@ impl Desk {
         held: File,
         book: Workbook,
         about: About,
-        key: Option<Lock>,
+        (lock, key): (Option<Lock>, Option<Key>),
         recovered: bool,
     ) -> Result<Paper, Fault> {
         about.write(&self.folder(id))?;
@@ -232,7 +254,7 @@ impl Desk {
             id,
             recovered,
             saving: Mutex::new(()),
-            state: Mutex::new(State { about, key }),
+            state: Mutex::new(State { about, lock, key }),
             book: Mutex::new(Some(book)),
             held: Some(held),
         })
@@ -263,17 +285,17 @@ impl Desk {
         // The password is looked at before a folder is made.
         let (id, folder, held) = self.make()?;
         match self.load(&path, password, &folder.join("db")) {
-            Ok((mut book, key, mark)) => {
+            Ok((mut book, lock, key, mark)) => {
                 let about = About {
                     path: Some(path.clone()),
                     read_only,
                     mark: Some(mark),
                     saved: book.changes()?,
-                    unsaved: false,
-                    check: key.as_ref().map(Lock::check).transpose().map_err(io)?,
+                    ..About::default()
                 };
+                let about = about.locked(lock.as_ref(), key.as_ref())?;
                 self.remember(&path);
-                self.paper(id, held, book, about, key, false)
+                self.paper(id, held, book, about, (lock, key), false)
             }
             Err(e) => {
                 drop(held);
@@ -290,9 +312,10 @@ impl Desk {
         let _turn = self.turn()?;
         let (id, folder, held) = self.make()?;
         match self.load(&path, password, &folder.join("db")) {
-            Ok((mut book, _, _)) => {
+            Ok((mut book, _, key, _)) => {
                 let about = About { saved: book.changes()?, ..About::default() };
-                self.paper(id, held, book, about, None, false)
+                let about = about.locked(None, key.as_ref())?;
+                self.paper(id, held, book, about, (None, key), false)
             }
             Err(e) => {
                 drop(held);
@@ -307,17 +330,19 @@ impl Desk {
         path: &Path,
         password: Option<&str>,
         db: &Path,
-    ) -> Result<(Workbook, Option<Lock>, Mark), Fault> {
-        let options = nucleus_embedded::options(OPTIONS, false)?;
+    ) -> Result<(Workbook, Option<Lock>, Option<Key>, Mark), Fault> {
+        let read = Whole::read(path, password)?;
+        let (lock, mark) = (read.lock().cloned(), read.mark);
+        let key = lock.as_ref().map(|_| Key::new()).transpose().map_err(io)?;
         // The engine alone, so that nothing of the file runs before it is
         // looked at.
-        let kv =
-            nucleus_kv::Database::open(db, options).map_err(|e| Fault::new("database", e.to_string()))?;
+        let kv = nucleus_kv::Database::open(db, engine::options(key.as_ref())?)
+            .map_err(|e| Fault::new("database", e.to_string()))?;
         let kv: Arc<dyn Kv> = Arc::new(kv);
-        let (key, mark) = file::load_into(path, password, &kv)?;
+        read.fill(&kv)?;
         only_data::check(&kv)?;
         drop(kv);
-        Ok((Workbook::open(db)?, key, mark))
+        Ok((Workbook::open_with(db, key.as_ref())?, lock, key, mark))
     }
 
     /// Goes on with a working copy that was left; none if everything in it is
@@ -330,7 +355,19 @@ impl Desk {
         password: Option<&str>,
     ) -> Result<Option<Paper>, Fault> {
         let folder = self.folder(id);
-        let mut book = match Workbook::open(&folder.join("db")) {
+        let lock = match (&about.check, password) {
+            (Some(c), Some(p)) => Some(Lock::again(p, c)?),
+            _ => None,
+        };
+        let key = about.key(lock.as_ref())?;
+        let db = folder.join("db");
+        // Killed before it was: a full disk now is no reason to put it aside.
+        if let Some(key) = &key
+            && db.join("data").exists()
+        {
+            engine::encrypt(&db, key)?;
+        }
+        let mut book = match Workbook::open_with(&db, key.as_ref()) {
             Ok(b) => b,
             Err(_) => {
                 // Not thrown away: something may still be got out of it.
@@ -346,15 +383,14 @@ impl Desk {
             let _ = std::fs::remove_dir_all(&folder);
             return Ok(None);
         }
-        let key = match (&about.check, password) {
-            (None, _) => None,
-            (Some(_), None) => return Err(file::Error::Locked.into()),
-            (Some(c), Some(p)) => Some(Lock::again(p, c)?),
-        };
-        self.paper(id, held, book, about, key, true).map(Some)
+        if about.check.is_some() && lock.is_none() {
+            return Err(file::Error::Locked.into());
+        }
+        self.paper(id, held, book, about, (lock, key), true).map(Some)
     }
 
-    /// The working copies left with changes no file has.
+    /// The working copies left with changes no file has. One that is encrypted
+    /// cannot be looked into without its password, and is told of anyway.
     pub fn left(&self) -> Result<Vec<Left>, Fault> {
         let turn = self.turn()?;
         let mut all = vec![];
@@ -362,10 +398,11 @@ impl Desk {
             let Found::Left(held) = found else { continue };
             let folder = self.folder(id);
             // One that does not open is told about when it is asked for.
-            let keep = match Workbook::open(&folder.join("db")) {
-                Ok(mut b) => !about.read_only && unsaved(&mut b, &about, id)?,
-                Err(_) => !about.read_only,
-            };
+            let keep = !about.read_only
+                && match about.key(None).and_then(|k| Workbook::open_with(&folder.join("db"), k.as_ref())) {
+                    Ok(mut b) => unsaved(&mut b, &about, id)?,
+                    Err(_) => true,
+                };
             drop(held);
             if keep {
                 let at = std::fs::metadata(folder.join("db")).and_then(|m| m.modified()).ok();
@@ -386,12 +423,20 @@ impl Desk {
         }
     }
 
-    /// Goes on with one of those.
+    /// Goes on with one of those; with its file, if that has all of it.
     pub fn recover(&self, id: Id, password: Option<&str>) -> Result<Paper, Fault> {
         let turn = self.turn()?;
         let (about, held) = self.one_left(&turn, id)?;
-        self.again(id, about, held, password)?
-            .ok_or_else(|| Fault::new("damaged", "what was left cannot be read".into()))
+        let path = about.path.clone();
+        if let Some(paper) = self.again(id, about, held, password)? {
+            return Ok(paper);
+        }
+        drop(turn);
+        // Put aside, it could not be read; else it is gone, as its file has it all.
+        match path.filter(|_| !self.root.join("damaged").join(id.to_string()).exists()) {
+            Some(path) => self.open(&path, password),
+            None => Err(Fault::new("damaged", "what was left cannot be read".into())),
+        }
     }
 
     /// Throws one of those away.
@@ -453,7 +498,9 @@ fn unsaved(book: &mut Workbook, about: &About, id: Id) -> Result<bool, Fault> {
 struct State {
     about: About,
     /// What it is saved with.
-    key: Option<Lock>,
+    lock: Option<Lock>,
+    /// What its working copy is encrypted with.
+    key: Option<Key>,
 }
 
 /// An open workbook.
@@ -510,9 +557,9 @@ impl Paper {
     /// A file somebody else wrote meanwhile is written over only if `over`.
     pub fn save(&self, to: Option<&Path>, over: bool) -> Result<(), Fault> {
         let _one = lock(&self.saving);
-        let (about, key) = {
+        let (about, with) = {
             let s = lock(&self.state);
-            (s.about.clone(), s.key.clone())
+            (s.about.clone(), s.lock.clone())
         };
         let to = match to {
             Some(p) => canonical(p)?,
@@ -548,19 +595,16 @@ impl Paper {
         // taken as not saved: never the other way round.
         let (changes, db) = self.with(|b| Ok((b.changes()?, Arc::clone(b.engine().database()))))?;
         let mark = Mark { session: Some(self.id), changes };
-        file::save(&db, &to, key.as_ref(), mark)?;
-        let check = key.as_ref().map(Lock::check).transpose().map_err(io)?;
+        file::save(&db, &to, with.as_ref(), mark)?;
         {
             let mut s = lock(&self.state);
-            // A password given meanwhile is not in the file.
-            let newer = s.about.check != about.check;
             s.about = About {
                 path: Some(to.clone()),
                 read_only: false,
                 mark: Some(mark),
                 saved: changes,
-                unsaved: newer,
-                check: if newer { s.about.check.take() } else { check },
+                unsaved: false,
+                ..about
             };
             s.about.write(&self.desk.folder(self.id))?;
         }
@@ -588,16 +632,39 @@ impl Paper {
     }
 
     /// Gives it a password, or takes it away; the file has it after the next
-    /// save.
+    /// save. With the first one its working copy is encrypted, which holds the
+    /// work up a moment: 0.1 s for a million short rows.
     pub fn set_password(&self, password: Option<&str>) -> Result<(), Fault> {
         self.writable()?;
-        let key = password.map(Lock::new).transpose().map_err(io)?;
-        let check = key.as_ref().map(Lock::check).transpose().map_err(io)?;
-        let mut s = lock(&self.state);
-        s.key = key;
-        s.about.check = check;
-        s.about.unsaved = true;
-        s.about.write(&self.desk.folder(self.id))
+        let with = password.map(Lock::new).transpose().map_err(io)?;
+        // Never within a save, which has the database open.
+        let _one = lock(&self.saving);
+        let folder = self.desk.folder(self.id);
+        let (before, had) = {
+            let s = lock(&self.state);
+            (s.about.clone(), s.key.clone())
+        };
+        let first = had.is_none() && with.is_some();
+        let key = if first { Some(Key::new().map_err(io)?) } else { had };
+        let about = About { unsaved: true, ..before.clone() }.locked(with.as_ref(), key.as_ref())?;
+        // The key is kept before anything is encrypted with it.
+        about.write(&folder)?;
+        if first && let Some(key) = &key {
+            let mut book = lock(&self.book);
+            let b = book.take().ok_or_else(|| Fault::new("no_book", "it is closed".into()))?;
+            let (b, done) = b.encrypt(&folder.join("db"), key);
+            *book = b;
+            if let Err(why) = done {
+                // Without a workbook, what was written stays: with it the
+                // folder can be opened, encrypted or not.
+                if book.is_some() {
+                    before.write(&folder)?;
+                }
+                return Err(why);
+            }
+        }
+        *lock(&self.state) = State { about, lock: with, key };
+        Ok(())
     }
 
     /// Closes it, and its working copy goes. With something not saved, only

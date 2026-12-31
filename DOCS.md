@@ -110,7 +110,7 @@ An open workbook is a database in a folder. `file::save(&db, path, lock)` writes
 
 - **Saving** writes beside the old file, puts it on the disk, reads it back, and only then takes the old one's place. A program killed can leave `.<name>.saving-…` there.
 - **In it** are the parts of a full nucleus backup, with hashes of each, so a file cut short or changed by accident is told. `file.rs` describes the format. Its extension is `ncwb`.
-- **A password** is made into a `Lock` once, which takes most of a second; `load` gives it back for the savings after. All but the head is sealed then. The database's folder is **not** encrypted.
+- **A password** is made into a `Lock` once, which takes most of a second; `load` gives it back for the savings after. All but the head is sealed then. The working copy's folder is encrypted then too, with a key of its own (`Workbook::open_with`), which `about.json` keeps sealed with the lock.
 - Without a password anyone can change a file so that it seems whole: what is loaded is not to be trusted by that.
 
 | In `crates/book` | What it does |

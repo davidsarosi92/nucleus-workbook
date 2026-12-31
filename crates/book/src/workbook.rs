@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 
 use crate::Id;
 use crate::again::Source;
-use crate::engine::{Engine, Row};
+use crate::engine::{Engine, Key, Row, encrypt};
 use crate::fault::Fault;
 use crate::formula::Known;
 use crate::kind::{Kind, Rules};
@@ -251,7 +251,30 @@ impl Workbook {
 
     /// The one whose database is in `folder`; a new one if nothing is there.
     pub fn open(folder: &Path) -> Result<Self, Fault> {
-        Self::over(Engine::open(folder)?)
+        Self::open_with(folder, None)
+    }
+
+    /// The same, where the folder is encrypted with `key`.
+    pub fn open_with(folder: &Path, key: Option<&Key>) -> Result<Self, Fault> {
+        Self::over(Engine::open(folder, key)?)
+    }
+
+    /// Encrypts the folder it is in with `key`; what can be undone and what is
+    /// looked at stay. After an error the workbook is given back as it was, or
+    /// none if it cannot be opened again: its folder is all there is then.
+    pub(crate) fn encrypt(mut self, folder: &Path, key: &Key) -> (Option<Self>, Result<(), Fault>) {
+        // Closed meanwhile: only what nobody has open can be encrypted.
+        match Engine::in_memory() {
+            Ok(e) => self.engine = e,
+            Err(e) => return (Some(self), Err(e.into())),
+        }
+        let done = encrypt(folder, key);
+        let is = !matches!(nucleus_kv::is_encrypted(folder), Ok(Some(false)));
+        match Engine::open(folder, is.then_some(key)) {
+            Ok(e) => self.engine = e,
+            Err(e) => return (None, Err(e.into())),
+        }
+        (Some(self), if is { Ok(()) } else { done.map_err(Fault::from) })
     }
 
     fn over(mut engine: Engine) -> Result<Self, Fault> {

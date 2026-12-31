@@ -879,7 +879,7 @@ The trial's code is in `trial/` and is thrown away. What 0.2 made stays, in `cra
 - **Killed** 60 times, 39 of them while saving: the file was whole each time. On a **full disk** the old file stays and the work goes on.
 - *Found:* a program killed while saving left something in the folder that let no later save through; each save now clears it first.
 - *Found:* opening 1,000,000 rows took 1.8 GB of memory, with `cache=256MB` 0.6 GB, and was quicker (1.1 sets it).
-- *Open:* **the embedded edition cannot encrypt its folder**, so the working copy of a workbook with a password would lie open on the disk. To be asked of nucleus before 1.2.
+- *Found:* the embedded edition could not encrypt its folder; since nucleus 0.5.5 it can (#87), and 1.2 uses it.
 
 **0.5 Measuring and decision**
 - The table of §12: rows × devices × both `sync_changes`; the history's size on disk.
@@ -916,8 +916,10 @@ The trial's code is in `trial/` and is thrown away. What 0.2 made stays, in `cra
 - §15 "The file": working copy, saving beside and swapping, saving by itself, recovery, second opening, changed outside, password, versions.
 - New, Open, Save, Save as, recent files, double click.
 - *Done when* it is killed at random points a thousand times and no typed change is lost and no file is half written.
-- **Done** (2026-12-30): killed 1,000 times, 970 of them with unsaved work: nothing was lost, and every file was whole. Encrypting the working copy waits
-  for [nucleus #87](https://github.com/davidsarosi92/nucleus/issues/87); until then `SECURITY.md` says it is not.
+- **Done** (2026-12-30): killed 1,000 times, 970 of them with unsaved work: nothing was lost, and every file was whole.
+- **Encrypted working copy** (2026-12-31, with nucleus 0.5.5): where the file has a password, its working copy is encrypted from the first, or when the password is given.
+  40 kills around that moment lost nothing. A million short rows: 0.1 s to encrypt; saving 0.95 s instead of 0.82.
+- *Decided:* the folder has a random key, sealed with the password, so a new password seals the key again and not the folder.
 - *Decided:* the extension is `.ncwb`. One window holds one workbook, and a second is a second program.
 - *Decided:* a file is refused if its database holds anything this program does not make: functions, triggers, views, schedules, roles, settings.
 - *Still to come with the installers (6.1):* the file type on Windows and Linux.

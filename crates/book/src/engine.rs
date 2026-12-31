@@ -7,7 +7,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use nucleus_client::{Client, Config, Value};
-use nucleus_embedded::{Database, MEMORY};
+use nucleus_embedded::{Database, MEMORY, PageCipher};
 
 use crate::Id;
 use crate::fault::Fault;
@@ -17,6 +17,42 @@ use crate::session::Session;
 /// How a workbook's database is opened. A million rows opened from a file take
 /// a third of the memory they take without (`PLAN.md`, 0.4).
 pub const OPTIONS: &str = "cache=256MB; checkpoint=64MB";
+
+/// What a workbook's folder is encrypted with, if its file has a password.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Key(pub(crate) [u8; 32]);
+
+impl Key {
+    /// A new one, of nothing but chance.
+    pub fn new() -> std::io::Result<Self> {
+        let mut k = [0; 32];
+        getrandom::fill(&mut k).map_err(std::io::Error::other)?;
+        Ok(Self(k))
+    }
+}
+
+/// Never the key.
+impl std::fmt::Debug for Key {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Key")
+    }
+}
+
+/// [`OPTIONS`], and `key`.
+pub fn options(key: Option<&Key>) -> Result<nucleus_kv::Options, String> {
+    let mut o = nucleus_embedded::options(OPTIONS, false)?;
+    o.encryption_key = key.map(|k| PageCipher::new(k.0));
+    Ok(o)
+}
+
+/// Encrypts the database in `folder`, which nobody has open, with `key`;
+/// nothing if it is encrypted. Stopped midway, it is one or the other.
+pub fn encrypt(folder: &Path, key: &Key) -> Result<(), String> {
+    if nucleus_kv::is_encrypted(folder).map_err(|e| e.to_string())? == Some(false) {
+        nucleus_kv::encrypt(folder, &options(None)?, &PageCipher::new(key.0)).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
 
 /// A database in this process and one session of it.
 pub struct Engine {
@@ -34,10 +70,11 @@ impl Engine {
         Self::over(Database::open(MEMORY, "")?)
     }
 
-    /// The database in `folder`, made if there is none.
-    pub fn open(folder: &Path) -> Result<Self, String> {
-        let folder = folder.to_str().ok_or("the folder's name is no text")?;
-        Self::over(Database::open(folder, OPTIONS)?)
+    /// The database in `folder`, made if there is none; encrypted with `key`,
+    /// if there is one.
+    pub fn open(folder: &Path, key: Option<&Key>) -> Result<Self, String> {
+        let name = folder.to_str().ok_or("the folder's name is no text")?;
+        Self::over(Database::open_with(name, options(key)?).map_err(|e| e.to_string())?)
     }
 
     fn over(db: Database) -> Result<Self, String> {

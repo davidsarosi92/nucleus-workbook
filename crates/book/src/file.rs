@@ -31,9 +31,11 @@ use nucleus_crypto::{aead, pbkdf2_sha256, sha256};
 use nucleus_embedded::Database;
 use nucleus_kv::Kv;
 use nucleus_sql::backup::{BRANCH_PREFIX, Target, backup, register_target, restore};
+use nucleus_sql::keys::{Custody, KeyInfo, KeyProvider, set_custody};
 use serde::{Deserialize, Serialize};
 
 use crate::Id;
+use crate::engine::Key;
 
 /// How every workbook file begins.
 pub const MAGIC: &[u8; 8] = b"NCWBOOK\0";
@@ -176,6 +178,17 @@ impl Lock {
         Ok(lock)
     }
 
+    /// The key of a folder, sealed.
+    pub(crate) fn wrap(&self, key: &Key) -> io::Result<Vec<u8>> {
+        self.seal(0, FOLDER, &key.0)
+    }
+
+    /// The key [`wrap`](Self::wrap) sealed.
+    pub(crate) fn unwrap(&self, sealed: &[u8]) -> Result<Key, Error> {
+        let key = self.open(0, FOLDER, sealed).and_then(|k| k.try_into().ok());
+        Ok(Key(key.ok_or_else(|| damaged("the working copy's key"))?))
+    }
+
     fn seal(&self, number: u64, name: &str, data: &[u8]) -> io::Result<Vec<u8>> {
         let mut nonce = [0; aead::XNONCE_LEN];
         getrandom::fill(&mut nonce).map_err(io::Error::other)?;
@@ -211,6 +224,7 @@ fn place(number: u64, name: &str) -> Vec<u8> {
 /// The names of what is sealed beside the parts: no part is called so.
 const CHECK: &str = "check";
 const END: &str = "end";
+const FOLDER: &str = "folder";
 
 fn head(with: Option<&Lock>, mark: Mark) -> io::Result<Vec<u8>> {
     let mut head = MAGIC.to_vec();
@@ -501,6 +515,26 @@ impl Target for One {
     }
 }
 
+/// nucleus does not write a backup of an encrypted database in the clear unless
+/// whoever keeps its keys says so. Said here: what it gives goes into our file,
+/// which is sealed with the password, or has none because the user wants none.
+struct Ours;
+
+impl Custody for Ours {
+    fn dek(&self, _: &str, _: bool) -> Result<Option<nucleus_sql::keys::Key>, String> {
+        Ok(None)
+    }
+    fn root(&self, _: bool) -> Result<Option<Arc<dyn KeyProvider>>, String> {
+        Ok(None)
+    }
+    fn encrypt_backups(&self) -> bool {
+        false
+    }
+    fn list(&self) -> Result<Vec<KeyInfo>, String> {
+        Ok(vec![])
+    }
+}
+
 // ------------------------------------------------------------------ the two
 
 /// Writes `db`, as it is now, to `to`; how many bytes.
@@ -508,6 +542,8 @@ fn write(db: &Database, to: Box<dyn Write + Send>, with: Option<&Lock>, mark: Ma
     // One at a time: each clears up what is kept.
     static ONE: Mutex<()> = Mutex::new(());
     let _one = lock(&ONE);
+    static KEEPS: std::sync::Once = std::sync::Once::new();
+    KEEPS.call_once(|| set_custody(Some(Arc::new(Ours))));
     let kv = db.kv().ok_or_else(|| Error::Engine("the workbook is closed".into()))?;
     let engine = |e: &dyn std::fmt::Display| Error::Engine(e.to_string());
     // nucleus keeps the moment saved, for a next backup that goes on from it.
@@ -576,22 +612,37 @@ pub fn save(db: &Database, path: &Path, with: Option<&Lock>, mark: Mark) -> Resu
 /// error what is in it is of no use. With a password, what it is saved with.
 pub fn load(path: &Path, password: Option<&str>, db: &Database) -> Result<Option<Lock>, Error> {
     let kv = db.kv().ok_or_else(|| Error::Engine("the workbook is closed".into()))?;
-    Ok(load_into(path, password, &kv)?.0)
+    let read = Whole::read(path, password)?;
+    let lock = read.lock().cloned();
+    read.fill(&kv)?;
+    Ok(lock)
 }
 
-/// The same into the engine itself, where nothing runs yet; and the file's
-/// mark, of the very file that was read.
-pub fn load_into(
-    path: &Path,
-    password: Option<&str>,
-    kv: &Arc<dyn Kv>,
-) -> Result<(Option<Lock>, Mark), Error> {
-    let mut file = File::open(path)?;
-    let mark = begin(&mut file)?.1;
-    file.rewind()?;
-    let reader = Reader::new(file, &With::Password(password))?;
-    let lock = reader.lock.clone();
-    let address = Address::new(Arc::new(Mutex::new(Side::From(reader))));
-    restore(kv, &nucleus_embedded::registry(), &address.url()).map_err(|e| Error::Engine(e.to_string()))?;
-    Ok((lock, mark))
+/// A file found whole, before a database is made of it.
+pub(crate) struct Whole {
+    reader: Reader,
+    /// Of the very file that was read.
+    pub mark: Mark,
+}
+
+impl Whole {
+    pub fn read(path: &Path, password: Option<&str>) -> Result<Self, Error> {
+        let mut file = File::open(path)?;
+        let mark = begin(&mut file)?.1;
+        file.rewind()?;
+        Ok(Self { reader: Reader::new(file, &With::Password(password))?, mark })
+    }
+
+    /// What it is saved with.
+    pub fn lock(&self) -> Option<&Lock> {
+        self.reader.lock.as_ref()
+    }
+
+    /// Into the engine itself, where nothing runs yet.
+    pub fn fill(self, kv: &Arc<dyn Kv>) -> Result<(), Error> {
+        let address = Address::new(Arc::new(Mutex::new(Side::From(self.reader))));
+        restore(kv, &nucleus_embedded::registry(), &address.url())
+            .map_err(|e| Error::Engine(e.to_string()))?;
+        Ok(())
+    }
 }

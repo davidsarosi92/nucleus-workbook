@@ -304,7 +304,7 @@ fn one_of_a_newer_program_is_left_alone() {
     let dir = Folder::new("newer");
     drop(Workbook::open(&dir.0).unwrap());
     let set = |v: &str| {
-        let mut e = workbook_book::engine::Engine::open(&dir.0).unwrap();
+        let mut e = workbook_book::engine::Engine::open(&dir.0, None).unwrap();
         e.rows("UPDATE wb_meta SET value = $1 WHERE key = 'format'", &[v]).unwrap();
     };
     set("999");

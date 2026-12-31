@@ -48,9 +48,11 @@ There is no release yet, and the program speaks to no network. In scope today:
   To Excel it is written as text.
 - **What is stored** (`crates/book/src/desk.rs`): each open workbook is a folder in the user's own
   data (on macOS `~/Library/Application Support/Nucleus Workbook`), which only they may read on macOS
-  and Linux. It is **not encrypted**, even if the file has a password, and goes when the
-  workbook is closed. Names of recent files and settings are there too.
-- **A password** seals the file, not that folder.
+  and Linux. It goes when the
+  workbook is closed. If the file has a password, the folder is encrypted too, with a key of its own that is kept beside it sealed with the password.
+  Without a password it is not. Where a password is first given to a workbook that is open, what lay there unencrypted is deleted, but a disk may
+  keep deleted blocks for a while. Where one is taken off, the key lies beside the folder until the workbook is closed. Names of recent files and settings are there too.
+- **A password** seals the file and that folder. Names of files and when they were worked on are not secret: `about.json`, `recent.json`.
 
 Also in scope: the C interface between the window and the core
 (`crates/ffi`), the rule that merges what devices send (`crates/share/src/merge.rs`), the hub's port and certificates (`crates/hub`), a device's

@@ -14,7 +14,7 @@ use std::time::Duration;
 use nucleus_client::{Client, Config};
 use nucleus_embedded::{Database, MEMORY};
 use workbook_book::file::{self, Mark};
-use workbook_book::{Change, Desk, Fault, Id, Kind, Paper, Rules, Set};
+use workbook_book::{Area, Change, Desk, Entry, Fault, Id, Kind, Language, Paper, Rules, Set, Workbook};
 
 /// A program being started holds for a moment what this one has open, locks
 /// too, on Linux at least: nothing is started while others open and close.
@@ -237,6 +237,194 @@ fn a_password_is_asked_for_everywhere() {
     p.close(false).unwrap();
     drop(p);
     assert_eq!(numbers(&desk.open(&file, None).unwrap()), [1, 2]);
+}
+
+/// Whether any file under `at` has `word` in it.
+fn on_disk(at: &Path, word: &str) -> bool {
+    std::fs::read_dir(at).unwrap().any(|e| {
+        let p = e.unwrap().path();
+        if p.is_dir() {
+            return on_disk(&p, word);
+        }
+        let all = std::fs::read(&p).unwrap_or_default();
+        all.windows(word.len()).any(|w| w == word.as_bytes())
+    })
+}
+
+/// A word that is in the workbook as a sheet's name.
+fn hide(p: &Paper, word: &str) {
+    p.with(|b| b.change(&Change::AddSheet { name: word.into(), before: None })).unwrap();
+}
+
+fn undo(p: &Paper) {
+    p.with(Workbook::undo).unwrap();
+}
+
+#[test]
+fn with_a_password_the_working_copy_is_encrypted_too() {
+    let d = Folder::new("encrypted");
+    let desk = d.desk();
+    let (file, open) = (d.at("one.ncwb"), d.at("data/open"));
+    let p = desk.new_book().unwrap();
+    begin(&p);
+    add(&p, 1);
+    hide(&p, "Fizetesek");
+    assert!(on_disk(&open, "Fizetesek"), "or this test finds nothing");
+    p.set_password(Some("titok")).unwrap();
+    assert!(!on_disk(&open, "Fizetesek"));
+    // What was done before can be undone still, and done again.
+    undo(&p);
+    undo(&p);
+    assert_eq!(numbers(&p), [0u64; 0]);
+    add(&p, 1);
+    hide(&p, "Jutalmak");
+    p.save(Some(&file), false).unwrap();
+    add(&p, 2);
+    p.set_password(Some("masik")).unwrap();
+    add(&p, 3);
+    assert!(!on_disk(&d.0, "Jutalmak"), "nor in the file");
+    drop(p); // As if killed: told of, though nobody can look into it.
+    let left = desk.left().unwrap();
+    assert_eq!(left.len(), 1);
+    assert_eq!(code(desk.recover(left[0].id, None)), "locked");
+    assert_eq!(code(desk.recover(left[0].id, Some("titok"))), "wrong_password");
+    let p = desk.recover(left[0].id, Some("masik")).unwrap();
+    assert_eq!(numbers(&p), [1, 2, 3]);
+    p.save(None, false).unwrap();
+    drop(p);
+    // Its file has all of it: gone on with from there.
+    let left = desk.left().unwrap();
+    let p = desk.recover(left[0].id, Some("masik")).unwrap();
+    assert_eq!(numbers(&p), [1, 2, 3]);
+    assert!(!on_disk(&d.0, "Jutalmak"), "one opened from a file is encrypted from the first");
+    // Without the password again.
+    p.set_password(None).unwrap();
+    add(&p, 4);
+    drop(p);
+    let p = desk.recover(desk.left().unwrap()[0].id, None).unwrap();
+    assert_eq!(numbers(&p), [1, 2, 3, 4]);
+    p.set_password(Some("titok")).unwrap();
+    p.save(None, false).unwrap();
+    p.close(false).unwrap();
+    drop(p);
+    assert_eq!(numbers(&desk.open(&file, Some("titok")).unwrap()), [1, 2, 3, 4]);
+}
+
+#[test]
+fn killed_before_it_was_encrypted_it_is_later() {
+    let d = Folder::new("half");
+    let desk = d.desk();
+    let p = desk.new_book().unwrap();
+    begin(&p);
+    add(&p, 1);
+    hide(&p, "Fizetesek");
+    let about = |d: &Folder| {
+        let copy = std::fs::read_dir(d.at("data/open")).unwrap().next().unwrap().unwrap().path();
+        copy.join("about.json")
+    };
+    // What is on the disk then: what tells of the password, and the database as it was.
+    let other = Folder(d.at("other"), None);
+    std::fs::create_dir_all(&other.0).unwrap();
+    let q = other.desk().new_book().unwrap();
+    q.set_password(Some("titok")).unwrap();
+    let locked = std::fs::read(about(&other)).unwrap();
+    drop(p);
+    std::fs::write(about(&d), locked).unwrap();
+    let p = desk.recover(desk.left().unwrap()[0].id, Some("titok")).unwrap();
+    assert_eq!(numbers(&p), [1]);
+    assert!(!on_disk(&d.at("data/open"), "Fizetesek"));
+}
+
+/// The program that is killed while it encrypts.
+#[test]
+fn child_that_encrypts() {
+    let Some(dir) = std::env::var_os("DESK_ENCRYPT_DIR") else { return };
+    let p = Desk::at(Path::new(&dir).join("data")).unwrap().new_book().unwrap();
+    begin(&p);
+    (1..=300).for_each(|n| add(&p, n));
+    println!("begun");
+    p.set_password(Some("titok")).unwrap();
+    println!("done");
+    std::thread::sleep(Duration::from_secs(60));
+}
+
+#[test]
+fn killed_while_it_is_encrypted_nothing_is_lost() {
+    let kills: u64 = std::env::var("DESK_KILLS").map_or(6, |k| k.parse().unwrap());
+    let d = Folder::with("encrypting", None);
+    let mut s = std::env::var("DESK_SEED").map_or(1, |k| k.parse().unwrap());
+    let (mut before, mut between, mut after) = (0, 0, 0);
+    // How long it takes from `begun` to `done`, here and now.
+    let mut takes = 0;
+    for k in 0..=kills {
+        let starting = STARTING.write().unwrap_or_else(|e| e.into_inner());
+        let mut c = Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "child_that_encrypts", "--nocapture"])
+            .env("DESK_ENCRYPT_DIR", &d.0)
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap();
+        drop(starting);
+        let mut out = BufReader::new(c.stdout.take().unwrap()).lines();
+        assert!(out.any(|l| l.unwrap().contains("begun")), "kill {k}: it ended");
+        let t = std::time::Instant::now();
+        if k == 0 {
+            assert!(out.any(|l| l.unwrap().contains("done")));
+            takes = t.elapsed().as_micros() as usize;
+        } else {
+            // Most of it is the password's hashing; the rest is at the end.
+            std::thread::sleep(Duration::from_micros((takes / 2 + dice(&mut s, takes * 6 / 10)) as u64));
+        }
+        c.kill().unwrap();
+        c.wait().unwrap();
+        let _quiet = quiet();
+        let copy = std::fs::read_dir(d.at("data/open")).unwrap().next().unwrap().unwrap().path();
+        let about = std::fs::read_to_string(copy.join("about.json")).unwrap();
+        let told = !about.contains(r#""sealed":null"#);
+        let is = nucleus_kv::is_encrypted(copy.join("db")).unwrap().unwrap();
+        assert!(told || !is, "kill {k}: encrypted, and its key is nowhere");
+        *(if is {
+            &mut after
+        } else if told {
+            &mut between
+        } else {
+            &mut before
+        }) += 1;
+        let id = d.desk().left().unwrap()[0].id;
+        let p = d.desk().recover(id, Some("titok")).unwrap_or_else(|e| panic!("kill {k}: {e}"));
+        assert!(numbers(&p).into_iter().eq(1..=300), "kill {k}");
+        p.close(true).unwrap();
+    }
+    println!("{before} before, {between} between, {after} after; {takes} \u{b5}s");
+}
+
+/// `cargo test --release -p workbook-book --test desk -- --ignored --nocapture`
+#[test]
+#[ignore = "a measurement"]
+fn how_long_encrypting_takes() {
+    let d = Folder::new("large");
+    let desk = d.desk();
+    let p = desk.new_book().unwrap();
+    begin(&p);
+    let text: String = (0..1_000_000).map(|i| format!("{i}\n")).collect();
+    let how = Entry { language: Language::En, column: "Column".into(), lenient: false };
+    p.with(|b| {
+        let s = b.sheets().next().unwrap().id;
+        let v = b.view(s)?.0;
+        b.paste(v, Area { top: 0, left: 0, bottom: 1, right: 1 }, &text, &how)
+    })
+    .unwrap();
+    let time = |what: &str, f: &mut dyn FnMut()| {
+        let t = std::time::Instant::now();
+        f();
+        println!("{what} {:?}", t.elapsed());
+    };
+    let (plain, locked) = (d.at("plain.ncwb"), d.at("locked.ncwb"));
+    time("save", &mut || p.save(Some(&plain), false).unwrap());
+    time("password", &mut || p.set_password(Some("titok")).unwrap());
+    time("save, encrypted", &mut || p.save(Some(&locked), false).unwrap());
+    time("open", &mut || drop(desk.open(&plain, None).unwrap()));
+    time("open, encrypted", &mut || drop(desk.new_from(&locked, Some("titok")).unwrap()));
 }
 
 #[test]
