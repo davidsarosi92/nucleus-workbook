@@ -720,6 +720,8 @@ class _DeskPageState extends State<DeskPage> {
                   ('stock', words.templateStock, Icons.inventory_2_outlined),
                   ('orders', words.templateOrders, Icons.receipt_long_outlined),
                   ('working_time', words.templateTime, Icons.schedule),
+                  ('money', words.templateMoney, Icons.payments_outlined),
+                  ('tasks', words.templateTasks, Icons.task_alt),
                 ])
                   ActionChip(
                     avatar: Icon(icon),
@@ -791,9 +793,18 @@ class _DeskPageState extends State<DeskPage> {
             ],
             for (final p in widget.parts) ?p.onStart?.call(context),
             const SizedBox(height: 12),
-            TextButton(
-              onPressed: () => showAboutThis(context, updates, restart: restart),
-              child: Text(words.aboutThis),
+            Wrap(
+              spacing: 8,
+              children: [
+                TextButton(
+                  onPressed: () => browse('$home/blob/main/docs/${language == 'hu' ? 'guide.hu.md' : 'guide.md'}'),
+                  child: Text(words.guide),
+                ),
+                TextButton(
+                  onPressed: () => showAboutThis(context, updates, restart: restart),
+                  child: Text(words.aboutThis),
+                ),
+              ],
             ),
           ],
         ),

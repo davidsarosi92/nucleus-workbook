@@ -991,13 +991,13 @@ void main() {
     await settle(t);
     await write(t, '=KEREKITS(Egységár; 1)');
     await press(t, LogicalKeyboardKey.enter);
-    await tap(t, 'Nincs „KEREKITS” nevű függvény. Erre gondoltál: „KEREKÍTÉS”?');
+    await tap(t, 'Nincs „KEREKITS” nevű függvény. Erre gondolt: „KEREKÍTÉS”?');
     await settle(t);
     expect(written(t), '=KEREKÍTÉS(Egységár; 1)');
     await write(t, '=Egységar*2');
     await press(t, LogicalKeyboardKey.enter);
     // By another accent it is found all the same, or offered.
-    if (s.grid.editing) await tap(t, 'Nincs „Egységar” nevű oszlop. Erre gondoltál: „Egységár”?');
+    if (s.grid.editing) await tap(t, 'Nincs „Egységar” nevű oszlop. Erre gondolt: „Egységár”?');
     await press(t, LogicalKeyboardKey.enter);
     expect(s.columns[3]['formula'], '=Egységár * 2');
   });
@@ -2070,6 +2070,50 @@ void main() {
     await see(t, 'Customers');
     final s = t.state<SheetViewState>(find.byType(SheetView).last);
     expect(s.columns.first['name'], 'Order number');
+    // It computes as soon as there is something in it.
+    void rows(int sheet, List<Map<String, String>> all) {
+      final of = s.book.sheets[sheet];
+      final ids = {for (final c in (of['columns'] as List).cast<Map>()) c['name'] as String: c['id'] as String};
+      s.book.change({
+        'what': 'add_rows',
+        'sheet': of['id'],
+        'rows': [
+          for (final r in all) {for (final MapEntry(:key, :value) in r.entries) ids[key]!: value},
+        ],
+      });
+    }
+
+    rows(1, [
+      {'Name': 'Kovács Bt.'},
+      {'Name': 'Alma Kft.'},
+    ]);
+    Map<String, String> order(
+      String n,
+      String on,
+      String who,
+      String what,
+      String many,
+      String price,
+      String due,
+      String state,
+    ) => {
+      'Order number': n,
+      'Ordered on': on,
+      'Customer': who,
+      'Product': what,
+      'Amount': many,
+      'Unit price': price,
+      'Due on': due,
+      'State': state,
+    };
+    rows(0, [
+      order('R-101', '2026-01-05', 'Kovács Bt.', 'Shelf, oak', '4', '18500', '2026-01-20', 'done'),
+      order('R-102', '2026-01-07', 'Alma Kft.', 'Table leg', '40', '1250', '2026-01-23', 'in progress'),
+      order('R-103', '2026-01-08', 'Kovács Bt.', 'Hinge', '200', '180', '2026-02-02', 'sent'),
+    ]);
+    await until(t, () => s.rows == 3, 'the orders');
+    expect(all(s), allOf(contains('74000'), contains('50000'), contains('36000')));
+    await settle(t);
     await picture(t, 'template');
     s.book.change({'what': 'rename_sheet', 'sheet': s.book.sheets.first['id'], 'name': 'Our orders'});
     answers.save = '${dir.path}/Our way.ncwt';

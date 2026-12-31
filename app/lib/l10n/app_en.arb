@@ -2373,5 +2373,8 @@
         "type": "String"
       }
     }
-  }
+  },
+  "templateMoney": "Money in and out",
+  "templateTasks": "Tasks",
+  "guide": "Guide"
 }

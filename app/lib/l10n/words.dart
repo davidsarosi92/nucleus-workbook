@@ -5274,6 +5274,24 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'The update did not succeed: {why}'**
   String errUpdate(String why);
+
+  /// No description provided for @templateMoney.
+  ///
+  /// In en, this message translates to:
+  /// **'Money in and out'**
+  String get templateMoney;
+
+  /// No description provided for @templateTasks.
+  ///
+  /// In en, this message translates to:
+  /// **'Tasks'**
+  String get templateTasks;
+
+  /// No description provided for @guide.
+  ///
+  /// In en, this message translates to:
+  /// **'Guide'**
+  String get guide;
 }
 
 class _WordsDelegate extends LocalizationsDelegate<Words> {

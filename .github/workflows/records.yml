@@ -19,6 +19,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: python3 tools/provenance.py
+      - run: python3 tools/guide.py
       - run: pipx run --spec "reuse[charset-normalizer]==6.3.0" reuse lint
 
   advisories:

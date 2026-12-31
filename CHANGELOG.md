@@ -14,6 +14,8 @@ What a user or a program built on this one will notice. There is no release yet.
 - The program can replace itself with a newer version, which it takes only with our signature, and never unasked. For now it does not look for one, as there is no release.
 - On the first page, About and licences: which version this is, and the licences of what is built in.
 - The program has an icon of its own.
+- A guide in English and Hungarian, opened from the first page.
+- The templates compute: stock counts itself from what came and went, orders and working time add up, what is late or running out is coloured, and names are chosen from their own sheet. Two more: money in and out, and tasks.
 - A hub that starts by itself goes on from its own copy, so that the app can be moved and updated meanwhile, and becomes the newer one after an update.
 - Who else is in a shared workbook is seen in the header, and at the cell they are at: a frame in their colour, thicker while they write. A click on their letters goes there. What they change flashes. File, Live updates, Show others where I am switches off that one is seen.
 - Live updates can be paused, and sharing ended: the others keep a copy that can be looked at and saved as a workbook of their own, and this computer's port is closed.

@@ -50,6 +50,7 @@ OTHER = [
     (f"{sys.executable} scripts/cla.py selftest", ROOT),
     (f"{sys.executable} tools/third_party.py check", ROOT),
     (f"{sys.executable} tools/provenance.py", ROOT),
+    (f"{sys.executable} tools/guide.py", ROOT),
 ]
 
 

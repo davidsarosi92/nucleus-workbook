@@ -414,6 +414,11 @@ flutter test integration_test/app_test.dart -d macos --dart-define=SHOTS=$PWD/..
 
 A new page or dialog gets its picture in that test. Only made-up data is in them.
 
+## The guide
+
+`docs/guide.md` and `docs/guide.hu.md` are for who uses the program, and are changed together; the first page opens the one in its language. What is in bold there is what the program says, letter for letter:
+`tools/guide.py` compares them with the window's texts, and fails if one was renamed.
+
 ## The nucleus built in
 
 `Cargo.toml` names the release by its tag. To raise it: change the tag there, `cargo update`, run the checks,

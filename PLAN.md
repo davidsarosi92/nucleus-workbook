@@ -1135,6 +1135,9 @@ holds the texts of the licences and the notices of what is built in, also of the
 **6.2 Release** — encryption and access looked at by someone from outside, a guide, templates, a name and icon clearly unlike the workbench's. Before it: a nucleus in which a connection that breaks
 during a sync is no refusal of what was written ([#89](https://github.com/davidsarosi92/nucleus/issues/89)).
 
+- **Done** (2026-12-31): the guide in two languages, its words compared with the program's by a tool; five templates that compute; a page for the reviewer ([docs/review.md](docs/review.md)).
+- **Still to come:** the review itself, the final name and icon, the storage and the keys of 6.1. None of these is code.
+
 ### Decisions and when they are due
 
 | Decision | By | How |

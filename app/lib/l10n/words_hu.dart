@@ -1364,7 +1364,7 @@ class WordsHu extends Words {
 
   @override
   String didYouMean(String name) {
-    return 'Erre gondoltál: „$name”?';
+    return 'Erre gondolt: „$name”?';
   }
 
   @override
@@ -1376,7 +1376,7 @@ class WordsHu extends Words {
   String get library => 'Függvények';
 
   @override
-  String get librarySearch => 'Mit szeretnél kiszámolni?';
+  String get librarySearch => 'Mit szeretne kiszámolni?';
 
   @override
   String get libraryNone => 'Nincs ilyen függvény.';
@@ -3284,4 +3284,13 @@ class WordsHu extends Words {
   String errUpdate(String why) {
     return 'A frissítés nem sikerült: $why';
   }
+
+  @override
+  String get templateMoney => 'Bevétel és kiadás';
+
+  @override
+  String get templateTasks => 'Feladatok';
+
+  @override
+  String get guide => 'Útmutató';
 }

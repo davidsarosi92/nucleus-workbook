@@ -3376,4 +3376,13 @@ class WordsEn extends Words {
   String errUpdate(String why) {
     return 'The update did not succeed: $why';
   }
+
+  @override
+  String get templateMoney => 'Money in and out';
+
+  @override
+  String get templateTasks => 'Tasks';
+
+  @override
+  String get guide => 'Guide';
 }

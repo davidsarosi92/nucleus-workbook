@@ -4,6 +4,8 @@
 //! Templates: workbooks without data, to begin others with. Any workbook can
 //! be saved as one, and a few come with the program.
 
+use std::collections::{BTreeMap, HashMap};
+
 use crate::Id;
 use crate::again::Source;
 use crate::fault::Fault;
@@ -13,7 +15,7 @@ use crate::place::Place;
 use crate::step::{Column, Saved, Sheet, Step};
 use crate::style::{Style, Target};
 use crate::typed::Language;
-use crate::workbook::Workbook;
+use crate::workbook::{Change, Workbook};
 
 /// The extension of a template's file.
 pub const EXTENSION: &str = "ncwt";
@@ -85,7 +87,27 @@ pub enum Own {
     Orders,
     /// Who worked when.
     WorkingTime,
+    /// What came in and what went out.
+    Money,
+    /// Who does what, and by when.
+    Tasks,
 }
+
+/// In English and Hungarian.
+type Text = (&'static str, &'static str);
+
+/// What is done once the sheets are there; sheets and columns by their English names.
+enum Then {
+    /// What a column takes is what another sheet's column has.
+    From(&'static str, &'static str, &'static str, &'static str),
+    /// A new column of a sheet, before another, by a formula.
+    Computed(&'static str, Text, &'static str, Text),
+    /// The sum of a column stands below it.
+    Sum(&'static str, &'static str),
+    /// Rows in a colour where a formula gives yes.
+    Mark(&'static str, Text, &'static str),
+}
+use Then::{Computed, From, Mark, Sum};
 
 /// A column: its name in English and Hungarian, what it holds, what can be
 /// chosen, how it looks, and how wide it is.
@@ -134,7 +156,7 @@ const STOCK: &[Page] = &[
                 &[("piece", "db"), ("kg", "kg"), ("litre", "liter"), ("metre", "méter"), ("box", "doboz")],
             ),
             col("Place", "Tárolóhely", Kind::Text, 120.0),
-            amount("In stock", "Készlet"),
+            amount("At first", "Nyitó készlet"),
             from_zero(amount("At least", "Minimum")),
             from_zero(amount("Unit price", "Egységár")),
             col("Note", "Megjegyzés", Kind::Text, 240.0),
@@ -157,10 +179,10 @@ const ORDERS: &[Page] = &[
     (
         ("Orders", "Rendelések"),
         &[
-            needed(col("Order number", "Rendelésszám", Kind::Text, 130.0)),
+            needed(col("Order number", "Rendelésszám", Kind::Text, 120.0)),
             col("Ordered on", "Rendelés napja", Kind::Date, 120.0),
-            col("Customer", "Vevő", Kind::Text, 200.0),
-            col("Product", "Termék", Kind::Text, 220.0),
+            col("Customer", "Vevő", Kind::Text, 130.0),
+            col("Product", "Termék", Kind::Text, 130.0),
             from_zero(amount("Amount", "Mennyiség")),
             from_zero(amount("Unit price", "Egységár")),
             col("Due on", "Határidő", Kind::Date, 120.0),
@@ -224,24 +246,235 @@ const WORKING_TIME: &[Page] = &[
     ),
 ];
 
+const MONEY: &[Page] = &[
+    (
+        ("Money", "Pénzmozgás"),
+        &[
+            needed(col("Day", "Nap", Kind::Date, 110.0)),
+            col("What for", "Megnevezés", Kind::Text, 260.0),
+            col("Category", "Kategória", Kind::Text, 150.0),
+            from_zero(amount("In", "Bevétel")),
+            from_zero(amount("Out", "Kiadás")),
+            choice(
+                "Paid by",
+                "Fizetés módja",
+                &[("cash", "készpénz"), ("card", "kártya"), ("transfer", "átutalás")],
+            ),
+            col("Document", "Bizonylat", Kind::Text, 140.0),
+            col("Note", "Megjegyzés", Kind::Text, 240.0),
+        ],
+    ),
+    (
+        ("Categories", "Kategóriák"),
+        &[
+            needed(col("Name", "Név", Kind::Text, 180.0)),
+            from_zero(amount("Planned", "Terv")),
+            col("Note", "Megjegyzés", Kind::Text, 240.0),
+        ],
+    ),
+];
+
+const TASKS: &[Page] = &[
+    (
+        ("Tasks", "Feladatok"),
+        &[
+            needed(col("Task", "Feladat", Kind::Text, 300.0)),
+            col("Who", "Felelős", Kind::Text, 160.0),
+            col("Due on", "Határidő", Kind::Date, 120.0),
+            choice(
+                "Importance",
+                "Fontosság",
+                &[("high", "magas"), ("normal", "közepes"), ("low", "alacsony")],
+            ),
+            choice(
+                "State",
+                "Állapot",
+                &[
+                    ("to do", "teendő"),
+                    ("in progress", "folyamatban"),
+                    ("waiting", "várakozik"),
+                    ("done", "kész"),
+                ],
+            ),
+            col("Note", "Megjegyzés", Kind::Text, 300.0),
+        ],
+    ),
+    (
+        ("People", "Emberek"),
+        &[
+            needed(col("Name", "Név", Kind::Text, 180.0)),
+            col("E-mail", "E-mail", Kind::Text, 200.0),
+            col("Phone", "Telefon", Kind::Text, 130.0),
+        ],
+    ),
+];
+
+const STOCK_THEN: &[Then] = &[
+    From("Movements", "Item number", "Items", "Item number"),
+    Computed(
+        "Movements",
+        ("Name", "Megnevezés"),
+        "Direction",
+        (
+            "=IF(ISBLANK([Item number]), \"\", XLOOKUP([Item number], Items[Item number], Items[Name], \"\"))",
+            "=HA(ÜRES(Cikkszám); \"\"; XKERES(Cikkszám; Cikkek[Cikkszám]; Cikkek[Megnevezés]; \"\"))",
+        ),
+    ),
+    Computed(
+        "Movements",
+        ("Change", "Változás"),
+        "Document",
+        (
+            "=IF(OR(ISBLANK(Amount), ISBLANK(Direction)), 0, IF(Direction=\"in\", Amount, -Amount))",
+            "=HA(VAGY(ÜRES(Mennyiség); ÜRES(Irány)); 0; HA(Irány=\"be\"; Mennyiség; -Mennyiség))",
+        ),
+    ),
+    Computed(
+        "Items",
+        ("In stock", "Készlet"),
+        "At least",
+        (
+            "=IF(ISBLANK([At first]), 0, [At first]) + SUMIF(Movements[Item number], [Item number], Movements[Change])",
+            "=HA(ÜRES([Nyitó készlet]); 0; [Nyitó készlet]) + SZUMHA(Mozgások[Cikkszám]; Cikkszám; Mozgások[Változás])",
+        ),
+    ),
+    Computed(
+        "Items",
+        ("Value", "Érték"),
+        "Note",
+        (
+            "=IF(ISBLANK([Unit price]), 0, [In stock]*[Unit price])",
+            "=HA(ÜRES(Egységár); 0; Készlet*Egységár)",
+        ),
+    ),
+    Sum("Items", "Value"),
+    Mark(
+        "Items",
+        (
+            "=IF(ISBLANK([At least]), FALSE, [In stock]<[At least])",
+            "=HA(ÜRES(Minimum); HAMIS; Készlet<Minimum)",
+        ),
+        "orange",
+    ),
+];
+
+const ORDERS_THEN: &[Then] = &[
+    From("Orders", "Customer", "Customers", "Name"),
+    Computed(
+        "Orders",
+        ("Total", "Összesen"),
+        "Due on",
+        (
+            "=IF(OR(ISBLANK(Amount), ISBLANK([Unit price])), 0, Amount*[Unit price])",
+            "=HA(VAGY(ÜRES(Mennyiség); ÜRES(Egységár)); 0; Mennyiség*Egységár)",
+        ),
+    ),
+    Sum("Orders", "Total"),
+    Mark(
+        "Orders",
+        (
+            "=IF(OR(ISBLANK([Due on]), ISBLANK(State)), FALSE, AND([Due on]<TODAY(), OR(State=\"new\", State=\"in progress\")))",
+            "=HA(VAGY(ÜRES(Határidő); ÜRES(Állapot)); HAMIS; ÉS(Határidő<MA(); VAGY(Állapot=\"új\"; Állapot=\"folyamatban\")))",
+        ),
+        "orange",
+    ),
+    Computed(
+        "Customers",
+        ("Ordered", "Rendelt"),
+        "Note",
+        (
+            "=SUMIF(Orders[Customer], Name, Orders[Total])",
+            "=SZUMHA(Rendelések[Vevő]; Név; Rendelések[Összesen])",
+        ),
+    ),
+];
+
+const WORKING_TIME_THEN: &[Then] = &[
+    From("Working time", "Name", "People", "Name"),
+    Sum("Working time", "Hours"),
+    Computed(
+        "People",
+        ("Hours worked", "Ledolgozott óra"),
+        "Since",
+        (
+            "=SUMIF([Working time][Name], Name, [Working time][Hours])",
+            "=SZUMHA(Munkaidő[Név]; Név; Munkaidő[Óra])",
+        ),
+    ),
+];
+
+const MONEY_THEN: &[Then] = &[
+    From("Money", "Category", "Categories", "Name"),
+    Sum("Money", "In"),
+    Sum("Money", "Out"),
+    Computed(
+        "Categories",
+        ("In", "Bevétel"),
+        "Note",
+        (
+            "=SUMIF(Money[Category], Name, Money[In])",
+            "=SZUMHA(Pénzmozgás[Kategória]; Név; Pénzmozgás[Bevétel])",
+        ),
+    ),
+    Computed(
+        "Categories",
+        ("Out", "Kiadás"),
+        "Note",
+        (
+            "=SUMIF(Money[Category], Name, Money[Out])",
+            "=SZUMHA(Pénzmozgás[Kategória]; Név; Pénzmozgás[Kiadás])",
+        ),
+    ),
+    Sum("Categories", "In"),
+    Sum("Categories", "Out"),
+    Mark(
+        "Categories",
+        ("=IF(ISBLANK(Planned), FALSE, Out>Planned)", "=HA(ÜRES(Terv); HAMIS; Kiadás>Terv)"),
+        "orange",
+    ),
+];
+
+const TASKS_THEN: &[Then] = &[
+    From("Tasks", "Who", "People", "Name"),
+    Mark(
+        "Tasks",
+        (
+            "=IF(ISBLANK([Due on]), FALSE, AND([Due on]<TODAY(), IF(ISBLANK(State), TRUE, State<>\"done\")))",
+            "=HA(ÜRES(Határidő); HAMIS; ÉS(Határidő<MA(); HA(ÜRES(Állapot); IGAZ; Állapot<>\"kész\")))",
+        ),
+        "orange",
+    ),
+    Computed(
+        "People",
+        ("Tasks", "Feladatok"),
+        "E-mail",
+        ("=COUNTIF(Tasks[Who], Name)", "=DARABTELI(Feladatok[Felelős]; Név)"),
+    ),
+];
+
 /// Puts one of the program's own into a workbook.
 pub fn put(own: Own, l: Language, b: &mut Workbook) -> Result<(), Fault> {
-    let pages = match own {
-        Own::Stock => STOCK,
-        Own::Orders => ORDERS,
-        Own::WorkingTime => WORKING_TIME,
+    let (pages, then) = match own {
+        Own::Stock => (STOCK, STOCK_THEN),
+        Own::Orders => (ORDERS, ORDERS_THEN),
+        Own::WorkingTime => (WORKING_TIME, WORKING_TIME_THEN),
+        Own::Money => (MONEY, MONEY_THEN),
+        Own::Tasks => (TASKS, TASKS_THEN),
     };
+    let (mut sheets, mut ids) = (HashMap::new(), HashMap::new());
     let say = |(en, hu): (&str, &str)| if l == Language::Hu { hu.to_string() } else { en.to_string() };
     let mut steps = vec![];
     let places = Place::between(None, None, pages.len()).ok_or("no room for sheets")?;
     for ((name, columns), place) in pages.iter().zip(places) {
         let sheet = Id::new();
+        sheets.insert(name.0, sheet);
         steps.push(Step::Table(sheet));
         steps.push(Step::Sheet(Sheet { id: sheet, name: say(*name), place, deleted: false }));
         let (mut look, mut styles) = (Look { frozen: 1, ..Look::default() }, vec![]);
         let places = Place::between(None, None, columns.len()).ok_or("no room for columns")?;
         for (c, place) in columns.iter().zip(places) {
             let id = Id::new();
+            ids.insert((name.0, c.name.0), id);
             let mut rules = Rules::default();
             (c.rules)(&mut rules);
             rules.choices = c.choices.iter().map(|v| say(*v)).collect();
@@ -271,5 +504,50 @@ pub fn put(own: Own, l: Language, b: &mut Workbook) -> Result<(), Fault> {
         steps.push(Step::Styles { sheet, styles });
         steps.push(Step::View(Saved { id: sheet, sheet, name: String::new(), look, deleted: false }));
     }
-    b.go(steps).map(drop)
+    b.go(steps)?;
+    for t in then {
+        match *t {
+            From(sheet, column, there, source) => {
+                let column = ids[&(sheet, column)];
+                let c = b.columns(sheets[sheet]).find(|c| c.id == column).ok_or("no such column")?;
+                let rules = Rules { from: Some(ids[&(there, source)]), ..c.rules.clone() };
+                b.change(&Change::SetRules { column, rules })?;
+            }
+            Computed(at, name, before, text) => {
+                let sheet = sheets[at];
+                // What it holds is what its formula gives.
+                let (kind, rules) = (Kind::Text, Rules::default());
+                let before = Some(ids[&(at, before)]);
+                let new = Change::AddColumn { sheet, name: say(name), kind, rules, before };
+                let column = b.change(&new)?[0];
+                b.change(&Change::SetFormula { column, text: Some(say(text)), language: l })?;
+                let kind = b.columns(sheet).find(|c| c.id == column).map(|c| c.kind);
+                if kind == Some(Kind::Number) {
+                    let of = GROUPED.iter().map(|(k, v)| ((*k).to_string(), (*v).to_string()));
+                    b.go(vec![Step::Styles {
+                        sheet,
+                        styles: vec![(Target::Column(column), Style::of(of)?)],
+                    }])?;
+                }
+                ids.insert((at, name.0), column);
+            }
+            Sum(sheet, column) => {
+                let (column, by) = (ids[&(sheet, column)], Some("sum".into()));
+                b.change(&Change::SetBelow { column, text: None, by, every: false, language: l })?;
+            }
+            Mark(sheet, text, colour) => {
+                let style = BTreeMap::from([("fill".into(), colour.into())]);
+                let (sheet, text) = (sheets[sheet], say(text));
+                b.change(&Change::SetCondition {
+                    id: None,
+                    sheet,
+                    columns: vec![],
+                    text,
+                    style,
+                    language: l,
+                })?;
+            }
+        }
+    }
+    Ok(())
 }

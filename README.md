@@ -5,6 +5,7 @@ Excel files.
 
 > **It is being built, and there is no release yet.** What is still to come, and in
 > which order, is in [PLAN.md](PLAN.md); how what is there works, in [DOCS.md](DOCS.md).
+> For who uses it there is a [guide](docs/guide.md), also [in Hungarian](docs/guide.hu.md).
 
 ![The window as it is now](docs/screenshots/sheet.png)
 

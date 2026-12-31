@@ -325,10 +325,10 @@
   "errNoSuchFunction": "Nincs „{name}” nevű függvény.",
   "errArgumentsFew": "A függvénynek több értékre van szüksége.",
   "errArgumentsMany": "A függvény ennyi értéket nem fogad.",
-  "didYouMean": "Erre gondoltál: „{name}”?",
+  "didYouMean": "Erre gondolt: „{name}”?",
   "formulaGives": "Itt az eredmény: {value}",
   "library": "Függvények",
-  "librarySearch": "Mit szeretnél kiszámolni?",
+  "librarySearch": "Mit szeretne kiszámolni?",
   "libraryNone": "Nincs ilyen függvény.",
   "libraryInsert": "Beillesztés",
   "libraryEnglish": "Angolul: {name}",
@@ -863,5 +863,8 @@
   "errUpdateUnreachable": "A letöltési kiszolgáló nem érhető el.",
   "errUpdateNone": "Ehhez a rendszerhez kézzel kell letölteni.",
   "errUpdateMoved": "Előbb húzza a programot az Alkalmazások mappába, és onnan nyissa meg.",
-  "errUpdate": "A frissítés nem sikerült: {why}"
+  "errUpdate": "A frissítés nem sikerült: {why}",
+  "templateMoney": "Bevétel és kiadás",
+  "templateTasks": "Feladatok",
+  "guide": "Útmutató"
 }

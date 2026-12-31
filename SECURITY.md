@@ -89,6 +89,8 @@ There is no release yet. The program speaks to no network but this computer's ow
   Where a user is, which sheet and cell, is told to the others in the workbook unless it is switched off; it is not stored. A device let in could say so in another's name.
 - **A password** seals the file and that folder. Names of files and when they were worked on are not secret: `about.json`, `recent.json`.
 
+For a review of all this there is a [page to begin with](docs/review.md).
+
 Also in scope: the C interface between the window and the core
 (`crates/ffi`), the rule that merges what devices send (`crates/share/src/merge.rs`), what is built in ([THIRD_PARTY.md](THIRD_PARTY.md)), and this
 repository's own workflows. What is opened, stored, sent or received is added
