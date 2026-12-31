@@ -23,7 +23,7 @@ to be told. A copy is kept offline by the maintainer; it is never in a repositor
 
 ### The storage
 
-A DigitalOcean Space of its own, with a name for downloads. Its files are public to read, but not to list. A key of this Space alone, with read, write and delete.
+A DigitalOcean Space of its own, `nucleus-workbook-storage` in `fra1`, its CDN on `download.workbook.nucleusdb.org` with a Let's Encrypt certificate. Its files are public to read, but not to list. A key of this Space alone, with read, write and delete.
 
 ### In GitHub
 
@@ -36,6 +36,16 @@ An environment `release`, which only tags `v*` may use, with these in it:
 | `SPACES_BUCKET`, `SPACES_REGION`, `SPACES_URL` | variables: the Space's name, its region (`fra1`), and the address people download from |
 
 Then `SPACES_URL` goes into `Channel.own` (`app/lib/src/updates.dart`), `packaging/install.sh` and `packaging/install.ps1`. Until then they ask GitHub alone.
+
+### Checked before a release for production
+
+GitHub never shows a secret again, so it is no copy of one. Before the first release that people are to rely on, and once a year after it:
+
+- [ ] The private key of the updates is kept in two places outside GitHub, one of them not on the computer in daily use, and the maintainer knows where.
+- [ ] That copy was tried: its public half, by the second command above, is what `crates/update/src/update.pub` has.
+- [ ] An installed program of the version before was updated to a new one.
+- [ ] No secret's value lies in a plain file on a computer: neither the key nor the storage's.
+- [ ] The storage's key reaches that storage alone, and the download server's certificate is valid.
 
 ## Steps
 
