@@ -9,7 +9,7 @@
 
 use std::collections::BTreeMap;
 use std::io;
-use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, Shutdown, SocketAddr, TcpListener, TcpStream};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::JoinHandle;
@@ -136,7 +136,8 @@ impl Door {
         }
         let sessions = std::mem::take(&mut *self.inside.sessions());
         for (stream, _) in sessions.values() {
-            let _ = stream.shutdown(Shutdown::Both);
+            // (`shutdown` alone leaves a read that waits waiting on Windows.)
+            let _ = nucleus_platform::net::shutdown_waking(stream);
         }
         // One that waits in `SYNC` sees it within two looks (`THERE`).
         let start = Instant::now();

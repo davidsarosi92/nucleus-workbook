@@ -376,7 +376,12 @@ impl Reader {
         let mut at = head.len() as u64;
         let mut parts = HashMap::new();
         let mut number = 0;
-        while let [1] = take(&mut from)? {
+        loop {
+            match take(&mut from)? {
+                [0] => break,
+                [1] => {}
+                _ => return Err(damaged("where a part begins").into()),
+            }
             number += 1;
             let [n] = take(&mut from)?;
             let mut name = vec![0; usize::from(n)];

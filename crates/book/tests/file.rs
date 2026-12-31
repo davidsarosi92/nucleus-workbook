@@ -175,6 +175,14 @@ fn a_damaged_file_is_told_and_harms_nothing() {
         refused(&b, &format!("a bit at {at}"));
     }
     refused(&[&whole[..], b"x"].concat(), "longer");
+    // The byte that says that no part follows, before the count and the hash.
+    let end = whole.len() - 41;
+    assert_eq!(whole[end], 0);
+    for bit in 0..8 {
+        let mut b = whole.clone();
+        b[end] ^= 1 << bit;
+        refused(&b, &format!("bit {bit} of the end"));
+    }
 }
 
 /// The same with a password, where each try costs its hashing: fewer.
