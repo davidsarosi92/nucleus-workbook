@@ -449,16 +449,18 @@ fn worked(w: &Window, place: &Value, connect: &dyn Fn() -> Other) {
     // Two write to one cell at the same time, the other adding ones and we thousands: nothing added is lost.
     sql("UPDATE stock SET n = 0 WHERE id = 1");
     renew();
-    // The other goes on until they have met, however fast the machine is.
-    let met = Arc::new(AtomicBool::new(false));
+    // The other goes on until they have met, however fast the machine is, and writes ever more rarely until
+    // we were first twice, however slow it is.
+    let (met, won) = (Arc::new(AtomicBool::new(false)), Arc::new(AtomicBool::new(false)));
     let other = std::thread::spawn({
-        let (mut sql, met) = (connect(), Arc::clone(&met));
+        let (mut sql, met, won) = (connect(), Arc::clone(&met), Arc::clone(&won));
         move || {
             let mut count = 0;
             while count < 150 || !met.load(Ordering::Relaxed) {
                 sql("UPDATE stock SET n = n + 1 WHERE id = 1");
                 count += 1;
-                std::thread::sleep(std::time::Duration::from_millis(count % 20));
+                let rarer = if won.load(Ordering::Relaxed) { 0 } else { count };
+                std::thread::sleep(std::time::Duration::from_millis(count % 20 + rarer));
             }
             count
         }
@@ -482,6 +484,7 @@ fn worked(w: &Window, place: &Value, connect: &dyn Fn() -> Other) {
             asked += 1;
             answer(&questions()[0], false);
         }
+        won.store(ours > 1, Ordering::Relaxed);
         met.store(asked > 0 && ours > 1, Ordering::Relaxed);
     }
     let theirs = other.join().unwrap();
