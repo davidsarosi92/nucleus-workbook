@@ -37,7 +37,10 @@ impl Folder {
     fn with(name: &str, quiet: Option<Quiet>) -> Self {
         let p = std::env::temp_dir().join(format!("workbook-desk-{name}-{}", std::process::id()));
         std::fs::create_dir_all(&p).unwrap();
-        Self(p.canonicalize().unwrap(), quiet)
+        // As the program names files: without what Windows puts before a whole path.
+        let p = p.canonicalize().unwrap();
+        let short = p.to_str().and_then(|p| p.strip_prefix(r"\\?\")).map(PathBuf::from);
+        Self(short.unwrap_or(p), quiet)
     }
     fn at(&self, name: &str) -> PathBuf {
         self.0.join(name)

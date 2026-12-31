@@ -1210,16 +1210,22 @@ void main() {
     expect((now().book.readOnly, all(now()).split('\n').first), (true, 'Bolt M8\t25\t100'));
     await picture(t, 'earlier-state');
     await tap(t, 'Back to the present');
-    await until(t, () => find.textContaining('This is an earlier state').evaluate().isEmpty, 'the present');
-    await settle(t);
+    // The notice may go before the sheet is there.
+    Future<void> back(String what) => until(
+      t,
+      () =>
+          find.textContaining('This is an earlier state').evaluate().isEmpty &&
+          find.byType(SheetView).evaluate().isNotEmpty,
+      what,
+    );
+    await back('the present');
     expect(all(now()).split('\n').first, 'Bolt M8\t99\t100');
     await tap(t, 'File');
     await tap(t, 'Earlier states…');
     await tap(t, 'Look at it');
     await tap(t, 'Go back to this');
     await tap(t, 'Go back to this');
-    await until(t, () => find.textContaining('This is an earlier state').evaluate().isEmpty, 'the file');
-    await settle(t);
+    await back('the file');
     expect(
       (now().book.readOnly, now().book.path?.replaceAll(r'\', '/'), all(now()).split('\n').first),
       (false, path.replaceAll(r'\', '/'), 'Bolt M8\t25\t100'),

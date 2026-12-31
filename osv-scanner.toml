@@ -1,0 +1,20 @@
+# SPDX-FileCopyrightText: 2026 Dávid Sárosi
+# SPDX-License-Identifier: AGPL-3.0-only
+
+# Not vulnerabilities: these three were merged into zbus 6, and no keyring
+# that uses it is released yet. Asked again after the day given.
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0370"
+ignoreUntil = 2027-03-31
+reason = "zvariant is only said to live on in zbus 6; it comes with keyring on Linux"
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0371"
+ignoreUntil = 2027-03-31
+reason = "zbus_names is only said to live on in zbus 6; it comes with keyring on Linux"
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0372"
+ignoreUntil = 2027-03-31
+reason = "zvariant_derive is only said to live on in zbus 6; it comes with keyring on Linux"

@@ -7,7 +7,7 @@ use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
 use nucleus_client::{Client, Config, Format};
 use nucleus_embedded::{Database, MEMORY};
@@ -449,17 +449,24 @@ fn worked(w: &Window, place: &Value, connect: &dyn Fn() -> Other) {
     // Two write to one cell at the same time, the other adding ones and we thousands: nothing added is lost.
     sql("UPDATE stock SET n = 0 WHERE id = 1");
     renew();
+    // The other goes on until they have met, however fast the machine is.
+    let met = Arc::new(AtomicBool::new(false));
     let other = std::thread::spawn({
-        let mut sql = connect();
+        let (mut sql, met) = (connect(), Arc::clone(&met));
         move || {
-            for i in 0..150 {
+            let mut count = 0;
+            while count < 150 || !met.load(Ordering::Relaxed) {
                 sql("UPDATE stock SET n = n + 1 WHERE id = 1");
-                std::thread::sleep(std::time::Duration::from_millis(i % 20));
+                count += 1;
+                std::thread::sleep(std::time::Duration::from_millis(count % 20));
             }
+            count
         }
     });
+    let since = std::time::Instant::now();
     let (mut ours, mut asked) = (0, 0);
-    while !other.is_finished() || ours == 0 {
+    while !other.is_finished() {
+        assert!(since.elapsed().as_secs() < 120, "they do not meet: {asked}, {ours}");
         let n: i64 = shown("1", 2).parse().unwrap();
         set("1", "n", json!((n + 1000).to_string()));
         let is = loop {
@@ -475,12 +482,12 @@ fn worked(w: &Window, place: &Value, connect: &dyn Fn() -> Other) {
             asked += 1;
             answer(&questions()[0], false);
         }
+        met.store(asked > 0 && ours > 1, Ordering::Relaxed);
     }
-    other.join().unwrap();
+    let theirs = other.join().unwrap();
     let n = sql("SELECT n::integer::text FROM stock WHERE id = 1")[0][0].clone().unwrap();
     eprintln!("{n} in the end: {ours} of ours went, {asked} were asked about");
-    assert_eq!(n, (150 + 1000 * ours).to_string());
-    assert!(asked > 0 && ours > 1, "they met: {asked}, {ours}");
+    assert_eq!(n, (theirs + 1000 * ours).to_string());
 
     // Saved while something waits, it goes when the file is opened again.
     renew();
