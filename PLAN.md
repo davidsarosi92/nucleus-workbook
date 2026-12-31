@@ -1044,6 +1044,10 @@ The trial's code is in `trial/` and is thrown away. What 0.2 made stays, in `cra
 - *Decided:* into Excel a summary goes as its numbers of that moment, without the chart.
 
 **2.9 Comparing, documents from a row** — §18. *Done when* two states differ in the program exactly where they were changed, and a hundred rows print as a hundred labels.
+- **Done** (2026-12-31): after each of 25 random changes what was told was exactly what had been changed, and all of it taken back gave the first state again. A hundred rows are a hundred labels on five sheets of paper. 200,000 rows are compared in 0.8 s.
+- *Decided:* looks and the order of rows are not compared, and that is told in the window. Of a computed cell the difference is shown, but only what it is computed from can be taken back.
+- *Decided:* rows of files of different origin are matched by the first column in which no value comes twice; if there is none, only by the whole row.
+- *Decided:* a page is lines one below another with places for columns, not a free drawing. A label ends at its edge, and it is told how many do not hold everything; a page of its own goes on on another.
 
 **Then it is used every day**, and what is found decides what comes next.
 

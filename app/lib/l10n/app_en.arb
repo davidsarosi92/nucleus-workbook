@@ -1325,5 +1325,158 @@
     }
   },
   "errIsASummary": "This sheet is itself a summary.",
-  "errNoColumnsYet": "This sheet has no columns yet."
+  "errNoColumnsYet": "This sheet has no columns yet.",
+  "diffMenu": "Compare with a file…",
+  "diffLook": "What changed",
+  "diffTitle": "Differences from {then}",
+  "@diffTitle": {
+    "placeholders": {
+      "then": {
+        "type": "String"
+      }
+    }
+  },
+  "diffNew": "new",
+  "diffGone": "gone",
+  "diffChanged": "changed",
+  "diffSame": "same",
+  "diffColumn": "Column {name}",
+  "@diffColumn": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "diffNamed": "it was called {name}",
+  "@diffNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "diffTyped": "typed values",
+  "diffRow": "Row {n}",
+  "@diffRow": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "diffBack": "Take back",
+  "diffBring": "Bring back",
+  "diffRemove": "Remove",
+  "diffComputed": "computed",
+  "diffComputedTip": "It changed with what it is computed from: that can be taken back.",
+  "diffSheetNew": "This sheet was not there.",
+  "diffSheetGone": "This sheet is only in {then}.",
+  "@diffSheetGone": {
+    "placeholders": {
+      "then": {
+        "type": "String"
+      }
+    }
+  },
+  "diffSummary": "The summary shows something else than it did.",
+  "diffCount": "{fresh} new, {gone} gone, {changed} changed rows; {same} are the same.",
+  "@diffCount": {
+    "placeholders": {
+      "fresh": {
+        "type": "int"
+      },
+      "gone": {
+        "type": "int"
+      },
+      "changed": {
+        "type": "int"
+      },
+      "same": {
+        "type": "int"
+      }
+    }
+  },
+  "diffBy": "Rows are matched by the column {name}.",
+  "@diffBy": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "diffWhole": "No column tells the rows apart, so only those that are wholly alike are matched.",
+  "diffNote": "Undo reverses what is taken back. Formatting and the order of rows are not compared.",
+  "errCannotComeBack": "This is not in the workbook any more, so it cannot come back.",
+  "pagesMenu": "Labels and letters from rows",
+  "pageNew": "New page",
+  "pageNewMenu": "New label or letter…",
+  "pageName": "Name",
+  "pageSize": "Size",
+  "pageWhole": "A whole page for each row",
+  "pageLabels": "{n} labels on a sheet ({mm} mm)",
+  "@pageLabels": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "mm": {
+        "type": "String"
+      }
+    }
+  },
+  "pageOwn": "A size of your own",
+  "pageAcross": "Side by side",
+  "pageDown": "One below another",
+  "pageMarginX": "Margin at the sides, mm",
+  "pageMarginY": "Margin at the top, mm",
+  "pageGapX": "Gap at the sides, mm",
+  "pageGapY": "Gap below, mm",
+  "pagePad": "Within a label, mm",
+  "pageColumn": "Column",
+  "pageToday": "today",
+  "pageHint": "Text; names of columns stand in braces",
+  "pageText": "Text",
+  "pageLine": "A line",
+  "pageSpace": "An empty line",
+  "pageUp": "Up",
+  "pageAll": "From every row that is seen, not only the selected ones",
+  "pageRows": "Rows: {n}. Each begins on a page of its own.",
+  "@pageRows": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "pageSheets": "Labels: {n}, sheets of paper: {sheets}.",
+  "@pageSheets": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "sheets": {
+        "type": "int"
+      }
+    }
+  },
+  "pageCut": "Labels that do not hold everything: {n}. Use smaller letters or fewer lines.",
+  "@pageCut": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "pageDelete": "Delete the page",
+  "errOpenBrace": "A brace is not closed: write it as {example}.",
+  "@errOpenBrace": {
+    "placeholders": {
+      "example": {
+        "type": "String"
+      }
+    }
+  },
+  "errPageSize": "Labels of that size do not fit on the paper.",
+  "errPageLong": "This is too much for a page."
 }

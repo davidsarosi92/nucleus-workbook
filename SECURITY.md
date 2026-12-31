@@ -34,7 +34,7 @@ None yet. Later, the newest release.
 
 There is no release yet, and the program speaks to no network but this computer's own. In scope today:
 
-- **Opening a workbook** (`crates/book/src/file.rs`, `only_data.rs`): a file from elsewhere is
+- **Opening a workbook** (`crates/book/src/file.rs`, `only_data.rs`), also one that is only compared with: a file from elsewhere is
   looked at before anything in it can run, and is refused if it holds more than a workbook's data.
 - **Importing a file** (`crates/exchange`): Excel, CSV and JSON files from elsewhere are read by our own code on top of
   `zip`, `quick-xml` and `serde_json`. Only values and looks are taken: no macro, formula or link in them is run or followed. One part of an

@@ -44,7 +44,7 @@ in `with`, what the window needs besides to say it in the user's language.
 | `desk.at` a `folder` | the data is kept there: for tests, as is `NUCLEUS_WORKBOOK_DATA` in the environment |
 | `desk.clock` with `ahead` | how many minutes the user's clock is before the world's, for `TODAY` and `NOW` |
 | `formula.functions` in a `language` | the register: each function's `id`, `name`, `english` name, `category`, `text`, `params`, an `example`, and whether it takes many `rows` |
-| `formula.read` of a `text` in a `language`, on a `sheet`, as the formula of a `column` or null, or as a `summary` | as it is `stored`, in no language, and what kind it `gives`; or a code with the place in the text, `at` and `length`. The window does not use formulas yet |
+| `formula.read` of a `text` in a `language`, on a `sheet`, as the formula of a `column` or null, or as a `summary` | as it is `stored`, in no language, and what kind it `gives`; or a code with the place in the text, `at` and `length`. |
 | `formula.show` of one `stored`, on a `sheet`, in a `language` | as its user reads it |
 | `formula.help` for a `text` with the `caret` after so many letters, at a `row`, `column` | for one not finished too: `marks`, its parts for the colours; `offers` for the `word` at the caret, and whether the first is to be chosen (`choose`); the `call` the caret is in and which parameter is `now`; the `result` in this row |
 | `view.formula` of a `text` at a `row`, `column`, `whole` or not, `over` or not | writes it. If it names no column, what it gives (answer `null`); else it is the column's (`true`) if that is empty or computed, and in any other the cell's (`false`); `whole` says which it is to be. Code `column_has_values`: only `over` puts a column's over what was typed |
@@ -76,6 +76,9 @@ in `with`, what the window needs besides to say it in the user's language.
 | `agents.renew` | a new key: whoever has the old one is out |
 | `summary.likely` of `columns` of a `view` | the summary one likely wants of what is seen: for `add_summary` |
 | `summary.read` of a `sheet` that is a summary, `limit` | its numbers as they are now: `values`, the columns `across`, `lines` with their `keys` and `cells` (by the columns across, then of all), `total`, and the `count` of lines. Each key has the `filter` that lets its rows through |
+| `states.compare` of a `book` `with` another open one, in a `language`, with a `limit` of rows | for each sheet its `state` (`new`, `gone`, `changed`, `same`), and in `of` how many rows are `new`, `gone`, `changed`, `same`, the `columns` that differ and the `rows`, with their `cells` as each `is` and `was`; `by` what rows were matched: `id`, a `column` (the `key`), or `whole` |
+| `states.take_back` of a `book` `with` another, `what` | makes something of it as it is in the other, in one change: a `sheet`, a `column`, or `rows` (`changed` with the columns, `new`, `gone`). Code `cannot_come_back`: it is not there any more |
+| `page.fill` of a `view` by a `form`, `from`, `count`, in a `language` | for each row the text of each block, `null` where a line has only empty places |
 | `book.compare` of a `path`, `how`, its sheet `at` | how it differs from the sheet it goes `into`: how many are `new`, `changed`, `same`, `gone`, the first of them, and by which `key` |
 | `file.forget` | lets go of what `file.look` read |
 | `book.import` of a `path`, `how` | the ids of the `new` sheets, and of those that were `there`; one change |
@@ -105,10 +108,17 @@ A summary is a sheet of its own kind (`add_summary` with a `shape`, `set_summary
 `shares`) and the `value` it shows. Only the shape is kept, never the numbers. Colours and drawing are in `app/lib/src/chart.dart`: eight colours in a fixed order, checked for the colour-blind;
 what has no room is one together where it adds up, and is told where it does not.
 
+Two states are compared by `crates/book/src/compare.rs`. Sheets, columns and rows are the same if their ids are; between files of different origin sheets and columns meet by name, and rows by the first
+column in which no value comes twice. Looks and the order of rows are not compared.
+
+A page (`set_page` of a `sheet`, `delete_page`; `crates/book/src/page.rs`) has a `form`: the `paper`, `lying` or not, how many are `across` and `down`, `margin_x`, `margin_y`, `gap_x`, `gap_y` and `pad` in millimetres, and
+`blocks`: a `text`, a `line` or a `space`, with a `size`, `bold`, `align`. In a text `{Price}` is the row's value and `{today}` the day; `{{` is a brace. They are kept by the column's id, so a renamed column stays in its place.
+`app/lib/src/pages.dart` lays them out once, for the PDF and for what is seen while it is written.
+
 An area is `top`, `left`, `bottom`, `right`, by numbers as seen, the last two not in it. `how` says how values are typed: the `language`, the name of a new `column`,
 and with `lenient` that what does not fit is left out. Without that the error has `count` and the first `cells`, each with its row, column and code.
 
-A change names itself in `what`: `add_sheet`, `add_summary`, `set_summary`, `rename_sheet`, `move_sheet`, `delete_sheet`, `add_column`, `rename_column`, `move_column`, `delete_column`, `set_rules`,
+A change names itself in `what`: `add_sheet`, `add_summary`, `set_summary`, `set_page`, `delete_page`, `rename_sheet`, `move_sheet`, `delete_sheet`, `add_column`, `rename_column`, `move_column`, `delete_column`, `set_rules`,
 `add_rows`, `delete_rows`, `set_cells`; what each takes is in `Change` (`crates/book/src/workbook.rs`). Values are texts in one form for every language: `-1234.5`, `2026-12-30`,
 `2026-12-30 14:05:00`, `true`.
 
@@ -138,6 +148,8 @@ A column kept from assistants takes with it those computed from it, and those wi
 | `wb_sheet`, `wb_column` | names, places, kinds and rules; what is deleted stays, marked |
 | `wb_field` | every column of the sheets' tables |
 | `wb_view` | ways of looking at a sheet, by name, and how it was last looked at |
+| `wb_summary` | for a sheet that is a summary, what it asks for |
+| `wb_page` | pages filled by a sheet's rows |
 | `wb_source` | for a sheet that was imported, the file's columns and which one of its own each became |
 | `wb_formula` | the formula of a column, and the one below it, in no language. What they give is not kept. `marks` names the field of the sheet's table that tells which cells have something of their own: in it `reason`, a new line, `formula`; both empty for a typed value. What a cell's own formula gives is kept as the cell's value, and computed again in the same change as anything it needs |
 | `wb_style` | how things look: a row for whatever has something set, a column for each property |

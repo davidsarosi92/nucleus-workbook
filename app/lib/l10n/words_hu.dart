@@ -1936,4 +1936,194 @@ class WordsHu extends Words {
 
   @override
   String get errNoColumnsYet => 'Ezen a lapon még nincs oszlop.';
+
+  @override
+  String get diffMenu => 'Összehasonlítás egy fájllal…';
+
+  @override
+  String get diffLook => 'Mi változott';
+
+  @override
+  String diffTitle(String then) {
+    return 'Eltérések ehhez képest: $then';
+  }
+
+  @override
+  String get diffNew => 'új';
+
+  @override
+  String get diffGone => 'törölt';
+
+  @override
+  String get diffChanged => 'változott';
+
+  @override
+  String get diffSame => 'ugyanaz';
+
+  @override
+  String diffColumn(String name) {
+    return '$name oszlop';
+  }
+
+  @override
+  String diffNamed(String name) {
+    return 'korábbi neve: $name';
+  }
+
+  @override
+  String get diffTyped => 'beírt értékek';
+
+  @override
+  String diffRow(int n) {
+    return '$n. sor';
+  }
+
+  @override
+  String get diffBack => 'Visszaállítás';
+
+  @override
+  String get diffBring => 'Visszahozás';
+
+  @override
+  String get diffRemove => 'Eltávolítás';
+
+  @override
+  String get diffComputed => 'számított';
+
+  @override
+  String get diffComputedTip =>
+      'Attól változott, amiből számolódik: azt lehet visszaállítani.';
+
+  @override
+  String get diffSheetNew => 'Ez a lap akkor még nem volt.';
+
+  @override
+  String diffSheetGone(String then) {
+    return 'Ez a lap csak ebben van meg: $then.';
+  }
+
+  @override
+  String get diffSummary => 'Az összesítés mást mutat, mint akkor.';
+
+  @override
+  String diffCount(int fresh, int gone, int changed, int same) {
+    return '$fresh új, $gone törölt, $changed változott sor; $same ugyanaz.';
+  }
+
+  @override
+  String diffBy(String name) {
+    return 'A sorokat ez az oszlop párosítja: $name.';
+  }
+
+  @override
+  String get diffWhole =>
+      'Egyik oszlop sem különbözteti meg a sorokat, ezért csak a teljesen egyformák párosíthatók.';
+
+  @override
+  String get diffNote =>
+      'Ami visszaáll, egy visszavonással megint a mostani lesz. A formázást és a sorok sorrendjét nem hasonlítja össze.';
+
+  @override
+  String get errCannotComeBack =>
+      'Ez már nincs meg a munkafüzetben, ezért nem hozható vissza.';
+
+  @override
+  String get pagesMenu => 'Címkék és levelek a sorokból';
+
+  @override
+  String get pageNew => 'Új oldal';
+
+  @override
+  String get pageNewMenu => 'Új címke vagy levél…';
+
+  @override
+  String get pageName => 'Neve';
+
+  @override
+  String get pageSize => 'Méret';
+
+  @override
+  String get pageWhole => 'Minden sorból egy egész oldal';
+
+  @override
+  String pageLabels(int n, String mm) {
+    return '$n címke egy lapon ($mm mm)';
+  }
+
+  @override
+  String get pageOwn => 'Saját méret';
+
+  @override
+  String get pageAcross => 'Egymás mellett';
+
+  @override
+  String get pageDown => 'Egymás alatt';
+
+  @override
+  String get pageMarginX => 'Margó oldalt, mm';
+
+  @override
+  String get pageMarginY => 'Margó felül, mm';
+
+  @override
+  String get pageGapX => 'Köz oldalt, mm';
+
+  @override
+  String get pageGapY => 'Köz alul, mm';
+
+  @override
+  String get pagePad => 'Belső margó, mm';
+
+  @override
+  String get pageColumn => 'Oszlop';
+
+  @override
+  String get pageToday => 'ma';
+
+  @override
+  String get pageHint => 'Szöveg; az oszlopok nevei kapcsos zárójelben állnak';
+
+  @override
+  String get pageText => 'Szöveg';
+
+  @override
+  String get pageLine => 'Vonal';
+
+  @override
+  String get pageSpace => 'Üres sor';
+
+  @override
+  String get pageUp => 'Feljebb';
+
+  @override
+  String get pageAll => 'Minden látható sorból, nem csak a kijelöltekből';
+
+  @override
+  String pageRows(int n) {
+    return '$n sor, mindegyik új oldalon kezdődik.';
+  }
+
+  @override
+  String pageSheets(int n, int sheets) {
+    return '$n címke $sheets lapon.';
+  }
+
+  @override
+  String pageCut(int n) {
+    return '$n címkére nem fér rá minden: legyen kisebb a betű vagy kevesebb a sor.';
+  }
+
+  @override
+  String get pageDelete => 'Az oldal törlése';
+
+  @override
+  String errOpenBrace(String example) {
+    return 'A kapcsos zárójel nincs bezárva: így kell írni: $example.';
+  }
+
+  @override
+  String get errPageSize => 'Ekkora címkék nem férnek a papírra.';
+
+  @override
+  String get errPageLong => 'Ez túl sok egy oldalnak.';
 }

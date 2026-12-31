@@ -3054,6 +3054,330 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'This sheet has no columns yet.'**
   String get errNoColumnsYet;
+
+  /// No description provided for @diffMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'Compare with a file…'**
+  String get diffMenu;
+
+  /// No description provided for @diffLook.
+  ///
+  /// In en, this message translates to:
+  /// **'What changed'**
+  String get diffLook;
+
+  /// No description provided for @diffTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Differences from {then}'**
+  String diffTitle(String then);
+
+  /// No description provided for @diffNew.
+  ///
+  /// In en, this message translates to:
+  /// **'new'**
+  String get diffNew;
+
+  /// No description provided for @diffGone.
+  ///
+  /// In en, this message translates to:
+  /// **'gone'**
+  String get diffGone;
+
+  /// No description provided for @diffChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'changed'**
+  String get diffChanged;
+
+  /// No description provided for @diffSame.
+  ///
+  /// In en, this message translates to:
+  /// **'same'**
+  String get diffSame;
+
+  /// No description provided for @diffColumn.
+  ///
+  /// In en, this message translates to:
+  /// **'Column {name}'**
+  String diffColumn(String name);
+
+  /// No description provided for @diffNamed.
+  ///
+  /// In en, this message translates to:
+  /// **'it was called {name}'**
+  String diffNamed(String name);
+
+  /// No description provided for @diffTyped.
+  ///
+  /// In en, this message translates to:
+  /// **'typed values'**
+  String get diffTyped;
+
+  /// No description provided for @diffRow.
+  ///
+  /// In en, this message translates to:
+  /// **'Row {n}'**
+  String diffRow(int n);
+
+  /// No description provided for @diffBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Take back'**
+  String get diffBack;
+
+  /// No description provided for @diffBring.
+  ///
+  /// In en, this message translates to:
+  /// **'Bring back'**
+  String get diffBring;
+
+  /// No description provided for @diffRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get diffRemove;
+
+  /// No description provided for @diffComputed.
+  ///
+  /// In en, this message translates to:
+  /// **'computed'**
+  String get diffComputed;
+
+  /// No description provided for @diffComputedTip.
+  ///
+  /// In en, this message translates to:
+  /// **'It changed with what it is computed from: that can be taken back.'**
+  String get diffComputedTip;
+
+  /// No description provided for @diffSheetNew.
+  ///
+  /// In en, this message translates to:
+  /// **'This sheet was not there.'**
+  String get diffSheetNew;
+
+  /// No description provided for @diffSheetGone.
+  ///
+  /// In en, this message translates to:
+  /// **'This sheet is only in {then}.'**
+  String diffSheetGone(String then);
+
+  /// No description provided for @diffSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'The summary shows something else than it did.'**
+  String get diffSummary;
+
+  /// No description provided for @diffCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{fresh} new, {gone} gone, {changed} changed rows; {same} are the same.'**
+  String diffCount(int fresh, int gone, int changed, int same);
+
+  /// No description provided for @diffBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Rows are matched by the column {name}.'**
+  String diffBy(String name);
+
+  /// No description provided for @diffWhole.
+  ///
+  /// In en, this message translates to:
+  /// **'No column tells the rows apart, so only those that are wholly alike are matched.'**
+  String get diffWhole;
+
+  /// No description provided for @diffNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo reverses what is taken back. Formatting and the order of rows are not compared.'**
+  String get diffNote;
+
+  /// No description provided for @errCannotComeBack.
+  ///
+  /// In en, this message translates to:
+  /// **'This is not in the workbook any more, so it cannot come back.'**
+  String get errCannotComeBack;
+
+  /// No description provided for @pagesMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'Labels and letters from rows'**
+  String get pagesMenu;
+
+  /// No description provided for @pageNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New page'**
+  String get pageNew;
+
+  /// No description provided for @pageNewMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'New label or letter…'**
+  String get pageNewMenu;
+
+  /// No description provided for @pageName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get pageName;
+
+  /// No description provided for @pageSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Size'**
+  String get pageSize;
+
+  /// No description provided for @pageWhole.
+  ///
+  /// In en, this message translates to:
+  /// **'A whole page for each row'**
+  String get pageWhole;
+
+  /// No description provided for @pageLabels.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} labels on a sheet ({mm} mm)'**
+  String pageLabels(int n, String mm);
+
+  /// No description provided for @pageOwn.
+  ///
+  /// In en, this message translates to:
+  /// **'A size of your own'**
+  String get pageOwn;
+
+  /// No description provided for @pageAcross.
+  ///
+  /// In en, this message translates to:
+  /// **'Side by side'**
+  String get pageAcross;
+
+  /// No description provided for @pageDown.
+  ///
+  /// In en, this message translates to:
+  /// **'One below another'**
+  String get pageDown;
+
+  /// No description provided for @pageMarginX.
+  ///
+  /// In en, this message translates to:
+  /// **'Margin at the sides, mm'**
+  String get pageMarginX;
+
+  /// No description provided for @pageMarginY.
+  ///
+  /// In en, this message translates to:
+  /// **'Margin at the top, mm'**
+  String get pageMarginY;
+
+  /// No description provided for @pageGapX.
+  ///
+  /// In en, this message translates to:
+  /// **'Gap at the sides, mm'**
+  String get pageGapX;
+
+  /// No description provided for @pageGapY.
+  ///
+  /// In en, this message translates to:
+  /// **'Gap below, mm'**
+  String get pageGapY;
+
+  /// No description provided for @pagePad.
+  ///
+  /// In en, this message translates to:
+  /// **'Within a label, mm'**
+  String get pagePad;
+
+  /// No description provided for @pageColumn.
+  ///
+  /// In en, this message translates to:
+  /// **'Column'**
+  String get pageColumn;
+
+  /// No description provided for @pageToday.
+  ///
+  /// In en, this message translates to:
+  /// **'today'**
+  String get pageToday;
+
+  /// No description provided for @pageHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Text; names of columns stand in braces'**
+  String get pageHint;
+
+  /// No description provided for @pageText.
+  ///
+  /// In en, this message translates to:
+  /// **'Text'**
+  String get pageText;
+
+  /// No description provided for @pageLine.
+  ///
+  /// In en, this message translates to:
+  /// **'A line'**
+  String get pageLine;
+
+  /// No description provided for @pageSpace.
+  ///
+  /// In en, this message translates to:
+  /// **'An empty line'**
+  String get pageSpace;
+
+  /// No description provided for @pageUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Up'**
+  String get pageUp;
+
+  /// No description provided for @pageAll.
+  ///
+  /// In en, this message translates to:
+  /// **'From every row that is seen, not only the selected ones'**
+  String get pageAll;
+
+  /// No description provided for @pageRows.
+  ///
+  /// In en, this message translates to:
+  /// **'Rows: {n}. Each begins on a page of its own.'**
+  String pageRows(int n);
+
+  /// No description provided for @pageSheets.
+  ///
+  /// In en, this message translates to:
+  /// **'Labels: {n}, sheets of paper: {sheets}.'**
+  String pageSheets(int n, int sheets);
+
+  /// No description provided for @pageCut.
+  ///
+  /// In en, this message translates to:
+  /// **'Labels that do not hold everything: {n}. Use smaller letters or fewer lines.'**
+  String pageCut(int n);
+
+  /// No description provided for @pageDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the page'**
+  String get pageDelete;
+
+  /// No description provided for @errOpenBrace.
+  ///
+  /// In en, this message translates to:
+  /// **'A brace is not closed: write it as {example}.'**
+  String errOpenBrace(String example);
+
+  /// No description provided for @errPageSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Labels of that size do not fit on the paper.'**
+  String get errPageSize;
+
+  /// No description provided for @errPageLong.
+  ///
+  /// In en, this message translates to:
+  /// **'This is too much for a page.'**
+  String get errPageLong;
 }
 
 class _WordsDelegate extends LocalizationsDelegate<Words> {

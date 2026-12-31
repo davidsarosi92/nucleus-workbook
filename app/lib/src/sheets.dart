@@ -22,6 +22,7 @@ import 'format.dart';
 import 'formula.dart' hide Json;
 import 'grid.dart';
 import 'looks.dart';
+import 'pages.dart';
 import 'rules.dart' hide Json;
 import 'form.dart' hide Json;
 import 'search.dart';
@@ -128,6 +129,23 @@ class SheetsPageState extends State<SheetsPage> {
       n++;
     }
     _try(() => _now = book.change({'what': 'add_sheet', 'name': words.sheetName(n)}).first);
+  }
+
+  Widget _pages(SheetViewState s) {
+    final all = (s.now['pages'] as List? ?? const []).cast<Json>();
+    void open([Json? page]) => s.book.working || !s.grid.finish() ? null : showPage(context, s, page);
+    return MenuAnchor(
+      menuChildren: [
+        for (final p in all) MenuItemButton(onPressed: () => open(p), child: Text('${p['name']}…')),
+        if (all.isNotEmpty) const Divider(height: 8),
+        MenuItemButton(onPressed: open, child: Text(words.pageNewMenu)),
+      ],
+      builder: (context, c, _) => IconButton(
+        tooltip: words.pagesMenu,
+        icon: const Icon(Icons.label_outline, size: 18),
+        onPressed: () => c.isOpen ? c.close() : c.open(),
+      ),
+    );
   }
 
   /// A summary of what is seen, by the columns selected, with a chart.
@@ -302,6 +320,7 @@ class SheetsPageState extends State<SheetsPage> {
                       icon: const Icon(Icons.insert_chart_outlined, size: 18),
                       onPressed: () => _summary(s),
                     ),
+                  if (sheet case final s? when s.columns.isNotEmpty) _pages(s),
                   if (sheet case final s? when s.columns.isNotEmpty)
                     IconButton(
                       tooltip: Words.of(context).formMenu,
@@ -667,6 +686,9 @@ class SheetViewState extends State<SheetView> implements GridSource {
     await _do('view.clear_style', {'at': at.area, 'level': level}, level == 'cells' ? _there(at).cells : rows);
     if (mounted) grid.focus();
   }
+
+  /// Where paper is measured in inches.
+  bool get letterPaper => const {'US', 'CA', 'MX', 'PH'}.contains(Localizations.localeOf(context).countryCode);
 
   /// Its number in the core, and its name.
   int get view => _view;

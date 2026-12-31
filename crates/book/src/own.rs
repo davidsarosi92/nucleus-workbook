@@ -34,7 +34,7 @@ pub(crate) fn parts(mark: &str) -> (&str, &str) {
     mark.split_once('\n').unwrap_or(("", ""))
 }
 
-fn mark(why: &str, formula: &str) -> String {
+pub(crate) fn mark(why: &str, formula: &str) -> String {
     format!("{why}\n{formula}")
 }
 

@@ -15,6 +15,7 @@ use crate::engine::Engine;
 use crate::fault::Fault;
 use crate::kind::{Kind, Rules};
 use crate::look::Look;
+use crate::page::{self, Page};
 use crate::place::Place;
 use crate::style::{self, Style, Target};
 use crate::summary::Shape;
@@ -60,7 +61,7 @@ pub fn prepare(e: &mut Engine) -> Result<(), Fault> {
         return e.together(|e| {
             TABLES
                 .iter()
-                .chain([&VIEWS, &SOURCES, &SUMMARIES, &FORMULAS])
+                .chain([&VIEWS, &SOURCES, &SUMMARIES, &page::PAGES, &FORMULAS])
                 .chain(&when::TABLES)
                 .try_for_each(|sql| e.rows(sql, &[]).map(drop))?;
             style::tables().iter().try_for_each(|sql| e.rows(sql, &[]).map(drop))
@@ -75,6 +76,7 @@ pub fn prepare(e: &mut Engine) -> Result<(), Fault> {
     e.rows(VIEWS, &[])?;
     e.rows(SOURCES, &[])?;
     e.rows(SUMMARIES, &[])?;
+    e.rows(page::PAGES, &[])?;
     e.rows(FORMULAS, &[])?;
     when::TABLES.iter().try_for_each(|sql| e.rows(sql, &[]).map(drop))?;
     e.rows("ALTER TABLE wb_formula ADD COLUMN IF NOT EXISTS marks text", &[])?;
@@ -208,6 +210,8 @@ pub enum Step {
     Condition(Condition),
     /// What a sheet remembers of the file it came from.
     Source { sheet: Id, source: Option<Source> },
+    /// A page of a sheet is so.
+    Page(Page),
     /// A sheet is a summary, or not.
     Shape { sheet: Id, shape: Option<Shape> },
     /// Rows put elsewhere.
@@ -475,6 +479,7 @@ impl Step {
             }
             Self::Named(n) => Ok(Some(Self::Named(when::go_named(e, n)?))),
             Self::Condition(c) => Ok(Some(Self::Condition(when::go_condition(e, c)?))),
+            Self::Page(p) => Ok(Some(Self::Page(page::go(e, p)?))),
             Self::Shape { sheet, shape } => {
                 let old = shapes(e)?.remove(&sheet);
                 let id = sheet.to_string();

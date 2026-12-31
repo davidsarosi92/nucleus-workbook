@@ -151,6 +151,13 @@ class Book extends ChangeNotifier {
   /// The same as [act] beside the window.
   Future<dynamic> actLater(String command, Map<String, Object?> request) => askLater(command, request);
 
+  /// How it differs from another open one, by sheet.
+  Future<List<Map<String, dynamic>>> differences(Book then, int limit) async =>
+      (await askBeside('states.compare', {'with': then._number, 'language': _language, 'limit': limit}) as List).cast();
+
+  /// Something in it as it is in the other.
+  Future<void> takeBack(Book then, Object what) => actLater('states.take_back', {'with': then._number, 'what': what});
+
   bool undo() => _took('book.undo');
   bool redo() => _took('book.redo');
   bool _took(String command) {

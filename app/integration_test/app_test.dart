@@ -12,11 +12,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:pdf/pdf.dart' show PdfDocument;
 import 'package:workbook/src/book.dart';
 import 'package:workbook/src/chart.dart';
 import 'package:workbook/src/desk.dart';
 import 'package:workbook/src/files.dart';
 import 'package:workbook/src/grid.dart';
+import 'package:workbook/src/pages.dart';
+import 'package:workbook/src/paper.dart';
 import 'package:workbook/src/sheets.dart';
 import 'package:workbook/workbook.dart';
 
@@ -1041,7 +1044,7 @@ void main() {
     expect(all(now()).split('\n').first, 'Bolt M8\t99\t100');
     await tap(t, 'File');
     await tap(t, 'Earlier states…');
-    await t.tap(find.text('Look at it').last);
+    await tap(t, 'Look at it');
     await tap(t, 'Go back to this');
     await tap(t, 'Go back to this');
     await until(t, () => find.textContaining('This is an earlier state').evaluate().isEmpty, 'the file');
@@ -1196,6 +1199,144 @@ void main() {
       again += int.parse(cells[2]!.replaceAll(RegExp('[^0-9]'), ''));
     }
     expect(again, fruit);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('what changed since is seen cell by cell, and taken back', (t) async {
+    final s = await goods(t);
+    s.grid.go(0, 3);
+    await type(t, '=Price*Quantity');
+    final path = '${dir.path}/Goods.ncwb';
+    answers.save = path;
+    await tap(t, 'File');
+    await tap(t, 'Save as…');
+    await until(t, () => File(path).existsSync() && !s.book.unsaved && !s.book.saving, 'the file');
+    File(path).copySync('${dir.path}/Goods in June.ncwb');
+    s.grid.go(0, 1);
+    await type(t, '30');
+    final id = s.now['id'], row = s.read(2, 1)!.first.$1;
+    s.book.change({
+      'what': 'delete_rows',
+      'sheet': id,
+      'rows': [row],
+    });
+    s.book.change({
+      'what': 'add_rows',
+      'sheet': id,
+      'rows': [
+        {s.columns[0]['id']: 'Padlock', s.columns[1]['id']: '900'},
+      ],
+    });
+    await settle(t);
+    answers.open = '${dir.path}/Goods in June.ncwb';
+    await tap(t, 'File');
+    await tap(t, 'Compare with a file…');
+    await see(t, 'Differences from Goods in June');
+    await see(t, '1 new, 1 gone, 1 changed rows; 2 are the same.');
+    expect(find.textContaining('Washer'), findsOneWidget);
+    await picture(t, 'compare');
+    // The price as it was; what is computed from it follows.
+    await tap(t, 'Take back');
+    await see(t, '1 new, 1 gone, 0 changed rows; 3 are the same.');
+    await tap(t, 'Bring back');
+    await see(t, '1 new, 0 gone, 0 changed rows; 4 are the same.');
+    await tap(t, 'Remove');
+    await see(t, '0 new, 0 gone, 0 changed rows; 4 are the same.');
+    await tap(t, 'Close');
+    await until(t, () => find.textContaining('Differences from').evaluate().isEmpty, 'the end');
+    expect(all(s).split('\n').take(3).map((l) => l.split('\t').take(2).join(' ')), [
+      'Bolt M8 25',
+      'Nut M8 12',
+      'Washer 4',
+    ]);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('rows are printed as labels', (t) async {
+    await show(t);
+    await tap(t, 'New workbook');
+    await see(t, 'Sheet 1');
+    final book = t.state<SheetsPageState>(find.byType(SheetsPage)).book, id = book.sheets.first['id'];
+    final c = [
+      for (final (name, kind) in [('Name', 'text'), ('Street', 'text'), ('City', 'text'), ('Owes', 'number')])
+        book.change({'what': 'add_column', 'sheet': id, 'name': name, 'kind': kind}).first,
+    ];
+    book.change({
+      'what': 'add_rows',
+      'sheet': id,
+      'rows': [
+        for (var i = 0; i < 100; i++)
+          {
+            c[0]: '${['Ann', 'Béla', 'Cecil', 'Dóra', 'Ernő'][i % 5]} ${['Smith', 'Kovács', 'Őri', 'Green'][i % 4]}',
+            c[1]: '${i + 1} ${['Main', 'Mill', 'Lake'][i % 3]} Street',
+            c[2]: '${7600 + i} Pécs',
+            c[3]: '${i * 13 % 70}.5',
+          },
+      ],
+    });
+    await settle(t);
+    await t.tap(find.byTooltip('Labels and letters from rows'));
+    await settle(t);
+    await tap(t, 'New label or letter…');
+    await see(t, 'New page');
+    await see(t, 'Labels: 100, sheets of paper: 5.');
+    await t.enterText(find.widgetWithText(TextField, 'Name'), 'Address labels');
+    await settle(t);
+    await picture(t, 'labels');
+    answers.save = '${dir.path}/labels.pdf';
+    await tap(t, 'Save as PDF…');
+    await until(t, () => File('${dir.path}/labels.pdf').existsSync(), 'the labels');
+    final pdf = String.fromCharCodes(File('${dir.path}/labels.pdf').readAsBytesSync());
+    expect(RegExp(r'/Type\s*/Page\b').allMatches(pdf).length, 5);
+    // A letter for the one row selected; what is long goes on on another page.
+    await tap(t, 'From every row that is seen, not only the selected ones');
+    await see(t, 'Labels: 1, sheets of paper: 1.');
+    final pen = Pen(PdfDocument(), await paperFonts());
+    final layout = PageLayout({
+      'across': 1,
+      'down': 1,
+      'margin_x': 20,
+      'margin_y': 20,
+      'blocks': [
+        {'is': 'text'},
+        {'is': 'line'},
+      ],
+    }, pen);
+    expect(
+      layout.lay([
+        [List.filled(120, 'a line').join('\n'), null],
+        ['short', null],
+      ]).length,
+      4,
+    );
+    final label = PageLayout({...layout.form, 'across': 2, 'down': 2}, pen);
+    expect(
+      (
+        label.lay([
+          [List.filled(120, 'a line').join('\n'), null],
+          ['short', null],
+        ]).length,
+        label.cut,
+      ),
+      (1, 1),
+    );
+    // What is wrong is told, and the page is kept in the workbook.
+    final text = find.widgetWithText(TextField, '{Street}');
+    await t.enterText(text, 'At {Stret}');
+    await settle(t);
+    expect(find.textContaining('Stret'), findsNWidgets(2));
+    await t.enterText(find.widgetWithText(TextField, 'At {Stret}'), 'At {street}');
+    await settle(t);
+    await tap(t, 'Save');
+    await settle(t);
+    await tap(t, 'Close');
+    await settle(t);
+    final page = (book.sheets.first['pages'] as List).single as Map;
+    expect((page['name'], ((page['form'] as Map)['blocks'] as List)[1]['text']), ('Address labels', 'At {Street}'));
+    await t.tap(find.byTooltip('Labels and letters from rows'));
+    await settle(t);
+    await tap(t, 'Address labels…');
+    await see(t, 'Delete the page');
     expect(t.takeException(), isNull);
   });
 

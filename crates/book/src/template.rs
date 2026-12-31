@@ -34,6 +34,7 @@ impl Workbook {
             }
             let views = self.every_saved().filter(|v| v.sheet == s.id && !v.deleted);
             steps.extend(views.map(|v| Step::View(Saved { look: look(&v.look), ..v.clone() })));
+            steps.extend(self.pages_of(s.id).cloned().map(Step::Page));
             if let Some(shape) = self.shape(s.id) {
                 // What is filtered or computed can tell of the rows.
                 let mut shape = shape.clone();

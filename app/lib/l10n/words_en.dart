@@ -1976,4 +1976,195 @@ class WordsEn extends Words {
 
   @override
   String get errNoColumnsYet => 'This sheet has no columns yet.';
+
+  @override
+  String get diffMenu => 'Compare with a file…';
+
+  @override
+  String get diffLook => 'What changed';
+
+  @override
+  String diffTitle(String then) {
+    return 'Differences from $then';
+  }
+
+  @override
+  String get diffNew => 'new';
+
+  @override
+  String get diffGone => 'gone';
+
+  @override
+  String get diffChanged => 'changed';
+
+  @override
+  String get diffSame => 'same';
+
+  @override
+  String diffColumn(String name) {
+    return 'Column $name';
+  }
+
+  @override
+  String diffNamed(String name) {
+    return 'it was called $name';
+  }
+
+  @override
+  String get diffTyped => 'typed values';
+
+  @override
+  String diffRow(int n) {
+    return 'Row $n';
+  }
+
+  @override
+  String get diffBack => 'Take back';
+
+  @override
+  String get diffBring => 'Bring back';
+
+  @override
+  String get diffRemove => 'Remove';
+
+  @override
+  String get diffComputed => 'computed';
+
+  @override
+  String get diffComputedTip =>
+      'It changed with what it is computed from: that can be taken back.';
+
+  @override
+  String get diffSheetNew => 'This sheet was not there.';
+
+  @override
+  String diffSheetGone(String then) {
+    return 'This sheet is only in $then.';
+  }
+
+  @override
+  String get diffSummary => 'The summary shows something else than it did.';
+
+  @override
+  String diffCount(int fresh, int gone, int changed, int same) {
+    return '$fresh new, $gone gone, $changed changed rows; $same are the same.';
+  }
+
+  @override
+  String diffBy(String name) {
+    return 'Rows are matched by the column $name.';
+  }
+
+  @override
+  String get diffWhole =>
+      'No column tells the rows apart, so only those that are wholly alike are matched.';
+
+  @override
+  String get diffNote =>
+      'Undo reverses what is taken back. Formatting and the order of rows are not compared.';
+
+  @override
+  String get errCannotComeBack =>
+      'This is not in the workbook any more, so it cannot come back.';
+
+  @override
+  String get pagesMenu => 'Labels and letters from rows';
+
+  @override
+  String get pageNew => 'New page';
+
+  @override
+  String get pageNewMenu => 'New label or letter…';
+
+  @override
+  String get pageName => 'Name';
+
+  @override
+  String get pageSize => 'Size';
+
+  @override
+  String get pageWhole => 'A whole page for each row';
+
+  @override
+  String pageLabels(int n, String mm) {
+    return '$n labels on a sheet ($mm mm)';
+  }
+
+  @override
+  String get pageOwn => 'A size of your own';
+
+  @override
+  String get pageAcross => 'Side by side';
+
+  @override
+  String get pageDown => 'One below another';
+
+  @override
+  String get pageMarginX => 'Margin at the sides, mm';
+
+  @override
+  String get pageMarginY => 'Margin at the top, mm';
+
+  @override
+  String get pageGapX => 'Gap at the sides, mm';
+
+  @override
+  String get pageGapY => 'Gap below, mm';
+
+  @override
+  String get pagePad => 'Within a label, mm';
+
+  @override
+  String get pageColumn => 'Column';
+
+  @override
+  String get pageToday => 'today';
+
+  @override
+  String get pageHint => 'Text; names of columns stand in braces';
+
+  @override
+  String get pageText => 'Text';
+
+  @override
+  String get pageLine => 'A line';
+
+  @override
+  String get pageSpace => 'An empty line';
+
+  @override
+  String get pageUp => 'Up';
+
+  @override
+  String get pageAll =>
+      'From every row that is seen, not only the selected ones';
+
+  @override
+  String pageRows(int n) {
+    return 'Rows: $n. Each begins on a page of its own.';
+  }
+
+  @override
+  String pageSheets(int n, int sheets) {
+    return 'Labels: $n, sheets of paper: $sheets.';
+  }
+
+  @override
+  String pageCut(int n) {
+    return 'Labels that do not hold everything: $n. Use smaller letters or fewer lines.';
+  }
+
+  @override
+  String get pageDelete => 'Delete the page';
+
+  @override
+  String errOpenBrace(String example) {
+    return 'A brace is not closed: write it as $example.';
+  }
+
+  @override
+  String get errPageSize => 'Labels of that size do not fit on the paper.';
+
+  @override
+  String get errPageLong => 'This is too much for a page.';
 }

@@ -15,6 +15,7 @@ import '../l10n/words.dart';
 import 'agents.dart';
 import 'app.dart';
 import 'book.dart';
+import 'compare.dart';
 import 'core.dart';
 import 'dialogs.dart';
 import 'exchange.dart';
@@ -167,8 +168,12 @@ class _DeskPageState extends State<DeskPage> {
   Future<void> earlier() async {
     final b = book!;
     if (sheets.currentState?.sheet?.grid.finish() == false) return;
-    final at = await askEarlier(context, b);
-    if (at == null || !mounted) return;
+    final asked = await askEarlier(context, b);
+    if (asked == null || !mounted) return;
+    final (at, compare) = asked;
+    if (compare) {
+      return _beside(b, nameOf(b.path!), (p) => Book.earlier(b, at, password: p), momentOf(context, at));
+    }
     if (b.unsaved && !await save()) return;
     await run(() async {
       final state = await unlocked(nameOf(b.path!), (p) => Book.earlier(b, at, password: p));
@@ -176,6 +181,24 @@ class _DeskPageState extends State<DeskPage> {
       take(state, keep: true);
       setState(() => present = b);
     });
+  }
+
+  /// The workbook compared with another file, which is only read.
+  Future<void> compare() async {
+    final b = book!;
+    if (sheets.currentState?.sheet?.grid.finish() == false) return;
+    final path = await Files.of.toOpen(words.workbookFiles);
+    if (path == null || !mounted) return;
+    await _beside(b, nameOf(path), (p) => Book.open(path, password: p), nameOf(path));
+  }
+
+  Future<void> _beside(Book b, String name, Future<Book> Function(String?) how, String then) async {
+    Book? other;
+    await run(() async => other = await unlocked(name, how));
+    if (other == null) return;
+    if (mounted) await showDifferences(context, b, other!, then);
+    await other!.close(lose: true);
+    other!.dispose();
   }
 
   /// From an earlier state to the workbook as it is.
@@ -445,6 +468,7 @@ class _DeskPageState extends State<DeskPage> {
                       onPressed: can && b.path != null && !b.readOnly ? earlier : null,
                       child: Text(words.statesMenu),
                     ),
+                    MenuItemButton(onPressed: can ? compare : null, child: Text(words.diffMenu)),
                     CheckboxMenuButton(
                       value: Book.savesItself,
                       onChanged: (on) {

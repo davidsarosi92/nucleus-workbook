@@ -18,8 +18,9 @@ String momentOf(BuildContext context, int at) {
   return '${l.formatFullDate(d)}, ${l.formatTimeOfDay(TimeOfDay.fromDateTime(d), alwaysUse24HourFormat: true)}';
 }
 
-/// Shows them; the one that is to be looked at, by its time.
-Future<int?> askEarlier(BuildContext context, Book book) => showDialog<int>(
+/// Shows them; the one that is to be looked at, by its time, and whether only
+/// what changed since.
+Future<(int, bool)?> askEarlier(BuildContext context, Book book) => showDialog<(int, bool)>(
   context: context,
   builder: (_) => _States(book: book),
 );
@@ -102,7 +103,14 @@ class _StatesState extends State<_States> {
                 trailing: Row(
                   mainAxisSize: .min,
                   children: [
-                    TextButton(onPressed: () => Navigator.pop(context, e['at'] as int), child: Text(words.statesLook)),
+                    TextButton(
+                      onPressed: () => Navigator.pop(context, (e['at'] as int, true)),
+                      child: Text(words.diffLook),
+                    ),
+                    TextButton(
+                      onPressed: () => Navigator.pop(context, (e['at'] as int, false)),
+                      child: Text(words.statesLook),
+                    ),
                     IconButton(
                       tooltip: words.statesDrop,
                       icon: const Icon(Icons.delete_outline, size: 18),

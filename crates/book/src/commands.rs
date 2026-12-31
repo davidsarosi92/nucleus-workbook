@@ -83,6 +83,15 @@ pub fn desk() -> Result<Desk, Fault> {
     Desk::at(data_folder().ok_or_else(|| Fault::new("no_home", "the user has no folder for data".into()))?)
 }
 
+/// The workbook a request is of, and the other one, `with`. Never the same:
+/// it would wait for itself.
+fn both(open: &Open, q: &Value) -> Result<(Arc<Paper>, Arc<Paper>), Fault> {
+    if q["book"] == q["with"] {
+        return Err(Fault::new("same_book", "a workbook compared with itself".into()));
+    }
+    Ok((open.get(q)?, open.get(&json!({"book": q["with"]}))?))
+}
+
 /// Adds the commands.
 pub fn register(r: &mut Registry) -> Result<(), Taken> {
     let open = r.books();
@@ -229,6 +238,19 @@ pub fn register(r: &mut Registry) -> Result<(), Taken> {
         })?;
         asked.answer(arg(q, "limit")?)
     })?;
+    let o = Arc::clone(&open);
+    r.command("states.compare", move |q| {
+        let (now, then) = both(&o, q)?;
+        let (l, limit) = (arg(q, "language")?, arg(q, "limit")?);
+        now.with(|a| then.with(|b| crate::compare(a, b, l, limit)))
+    })?;
+    let o = Arc::clone(&open);
+    r.command("states.take_back", move |q| {
+        let (now, then) = both(&o, q)?;
+        let what = arg(q, "what")?;
+        now.writable()?;
+        now.with(|a| then.with(|b| crate::take_back(a, b, &what))).map(|()| Value::Null)
+    })?;
     let mut on = |name: &'static str, f: fn(&mut Workbook, &Value) -> Result<Value, Fault>| {
         let o = Arc::clone(&open);
         r.command(name, move |q| {
@@ -285,6 +307,16 @@ pub fn register(r: &mut Registry) -> Result<(), Taken> {
     on("view.close", |b, q| {
         b.close_view(arg(q, "view")?);
         Ok(Value::Null)
+    })?;
+    on("page.fill", |b, q| {
+        let form = arg(q, "form")?;
+        Ok(json!(b.fill_page(
+            arg(q, "view")?,
+            &form,
+            arg(q, "from")?,
+            arg(q, "count")?,
+            arg(q, "language")?
+        )?))
     })?;
     on("summary.likely", |b, q| {
         let view = arg(q, "view")?;

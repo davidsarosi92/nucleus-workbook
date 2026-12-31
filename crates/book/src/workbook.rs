@@ -19,6 +19,7 @@ use crate::kind::{Kind, Rules};
 use crate::leave::{self, Outs};
 use crate::look::Look;
 use crate::own;
+use crate::page::{self, Form, Page};
 use crate::place::Place;
 use crate::step::{self, Cell, Column, Kept, Saved, Sheet, Step};
 use crate::style::{self, Style, Target};
@@ -134,6 +135,17 @@ pub enum Change {
     DeleteView {
         view: Id,
     },
+    /// A page filled by a sheet's rows; without an id a new one.
+    SetPage {
+        #[serde(default)]
+        id: Option<Id>,
+        sheet: Id,
+        name: String,
+        form: Form,
+    },
+    DeletePage {
+        id: Id,
+    },
     /// A look with a name; without an id a new one.
     SetNamed {
         #[serde(default)]
@@ -195,6 +207,8 @@ impl Change {
             Self::DeleteRows { .. } => "delete_rows",
             Self::SetCells { .. } => "set_cells",
             Self::SaveView { .. } => "save_view",
+            Self::SetPage { .. } => "set_page",
+            Self::DeletePage { .. } => "delete_page",
             Self::DeleteView { .. } => "delete_view",
             Self::SetNamed { .. } => "set_named",
             Self::DeleteNamed { .. } => "delete_named",
@@ -308,6 +322,7 @@ pub struct Workbook {
     /// What sheets that were imported remember.
     sources: HashMap<Id, Source>,
     shapes: HashMap<Id, Shape>,
+    pages: Vec<Page>,
     /// The looks of the workbook, the sheets and the columns.
     styles: HashMap<Target, Style>,
     views: HashMap<u64, Window>,
@@ -371,6 +386,7 @@ impl Workbook {
         let styles = style::wide(&mut engine)?;
         let sources = step::sources(&mut engine)?;
         let shapes = step::shapes(&mut engine)?;
+        let pages = page::pages(&mut engine)?;
         let outs = leave::read(&mut engine, &columns)?;
         let (named, conditions) = (when::named(&mut engine)?, when::conditions(&mut engine)?);
         Ok(Self {
@@ -383,6 +399,7 @@ impl Workbook {
             saved,
             sources,
             shapes,
+            pages,
             styles,
             views: HashMap::new(),
             next_view: 1,
@@ -401,6 +418,14 @@ impl Workbook {
 
     pub(crate) fn engine_mut(&mut self) -> &mut Engine {
         &mut self.engine
+    }
+
+    pub(crate) fn every_page(&self) -> &[Page] {
+        &self.pages
+    }
+
+    pub(crate) fn every_sheet(&self) -> impl Iterator<Item = &Sheet> {
+        self.sheets.iter()
     }
 
     pub(crate) fn shapes(&self) -> &HashMap<Id, Shape> {
@@ -426,10 +451,6 @@ impl Workbook {
     }
 
     /// Those of a sheet that are deleted too.
-    pub(crate) fn every_sheet(&self) -> impl Iterator<Item = &Sheet> {
-        self.sheets.iter()
-    }
-
     pub(crate) fn every_saved(&self) -> impl Iterator<Item = &Saved> {
         self.saved.iter()
     }
@@ -481,7 +502,7 @@ impl Workbook {
             "sheets": self.sheets()
                 .map(|s| json!({"id": s.id, "name": s.name, "columns": columns(s), "views": views(s),
                                 "conditions": self.describe_conditions(s.id),
-                                "summary": self.shape(s.id)}))
+                                "summary": self.shape(s.id), "pages": self.describe_pages(s.id)}))
                 .collect::<Vec<_>>(),
             "named": self.named.iter().filter(|n| !n.deleted)
                 .map(|n| json!({"id": n.id, "name": n.name, "style": n.style}))
@@ -562,7 +583,12 @@ impl Workbook {
         let described = steps.iter().any(|s| {
             matches!(
                 s,
-                Step::Sheet(_) | Step::Column(_) | Step::View(_) | Step::Source { .. } | Step::Shape { .. }
+                Step::Sheet(_)
+                    | Step::Column(_)
+                    | Step::View(_)
+                    | Step::Source { .. }
+                    | Step::Shape { .. }
+                    | Step::Page(_)
             )
         });
         let styled = steps.iter().any(|s| matches!(s, Step::Styles { .. }));
@@ -624,6 +650,7 @@ impl Workbook {
             self.saved = step::saved(&mut self.engine)?;
             self.sources = step::sources(&mut self.engine)?;
             self.shapes = step::shapes(&mut self.engine)?;
+            self.pages = page::pages(&mut self.engine)?;
         }
         self.outs = outs;
         if dressed {
@@ -700,7 +727,7 @@ impl Workbook {
         Ok(put.collect())
     }
 
-    fn plan(&mut self, change: &Change) -> Result<(Vec<Step>, Vec<Id>), Fault> {
+    pub(crate) fn plan(&mut self, change: &Change) -> Result<(Vec<Step>, Vec<Id>), Fault> {
         let sheet_name = |name: &str, but: Option<Id>| {
             named(name, self.sheets().filter(|s| Some(s.id) != but).map(|s| s.name.as_str()))
         };
@@ -844,6 +871,11 @@ impl Workbook {
                 let c = c.ok_or_else(|| Fault::new("no_such_condition", "no such condition".into()))?;
                 (vec![Step::Condition(Condition { deleted: true, ..c })], vec![])
             }
+            Change::SetPage { id, sheet, name, form } => return self.plan_page(*id, *sheet, name, form),
+            Change::DeletePage { id } => {
+                let p = self.page(*id)?.clone();
+                (vec![Step::Page(Page { deleted: true, ..p })], vec![])
+            }
             Change::DeleteView { view } => {
                 let v = self.saved.iter().find(|v| v.id == *view && v.id != v.sheet && !v.deleted);
                 let v = v.ok_or_else(|| Fault::new("no_saved_view", format!("no view {view}")))?;
@@ -857,7 +889,7 @@ impl Workbook {
         self.columns(sheet).map(|c| (c.id, c)).collect()
     }
 
-    fn plan_cells(&self, sheet: Id, cells: &[Set]) -> Result<Vec<Step>, Fault> {
+    pub(crate) fn plan_cells(&self, sheet: Id, cells: &[Set]) -> Result<Vec<Step>, Fault> {
         let columns = self.by_id(sheet);
         let mut by: BTreeMap<Id, BTreeMap<Id, Option<String>>> = BTreeMap::new();
         let mut wrong = Wrong::default();

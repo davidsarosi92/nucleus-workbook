@@ -10,6 +10,8 @@ What a user or a program built on this one will notice. There is no release yet.
 - A form shows one row at a time, with a field for each column, and tells at each field what is wrong with it.
 - Earlier states: before a file is written over it is put aside, each day and after each opening. They can be looked at, named, and gone back to; one a day stays for two weeks and one a month for a year. They have the workbook's password.
 - A sheet as PDF, or printed: as it looks, on A4 or Letter, all columns on one page if they can still be read.
+- Two states of a workbook side by side, or a workbook and another file: which rows are new, gone or changed, cell by cell. A single value, a row, a column or a sheet can be taken back from there.
+- Labels and letters from rows: a page with places for the columns, one for each row or many labels on a sheet of paper, seen as it will be printed, then printed or saved as PDF. Pages are kept in the workbook and in templates.
 - A summary of a sheet with a chart, by one click: grouped by a column, dates by year, quarter, month or week, with sums, averages and counts, and another column across. A click on a number shows the rows it was made of. Both follow the rows; the chart is saved as a picture, and goes into the PDF.
 - An assistant you already have, such as Claude, can read a workbook you let it to, and answer questions about it: File, Assistants. Any column can be kept from it, and what it read can be looked up. It cannot change anything.
 - Rows sorted in the order of a Hungarian or English dictionary, and filtered; finding and replacing; ways of looking at a sheet kept by name.
