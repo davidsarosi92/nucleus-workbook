@@ -957,5 +957,52 @@
     }
   },
   "errArgumentsFew": "The function needs more values.",
-  "errArgumentsMany": "The function does not take so many values."
+  "errArgumentsMany": "The function does not take so many values.",
+  "didYouMean": "Did you mean “{name}”?",
+  "@didYouMean": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "formulaGives": "Here it gives: {value}",
+  "@formulaGives": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "library": "Functions",
+  "librarySearch": "What would you like to compute?",
+  "libraryNone": "There is no such function.",
+  "libraryInsert": "Insert",
+  "libraryEnglish": "In English: {name}",
+  "@libraryEnglish": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryOptional": "(can be left out)",
+  "libraryRows": "Below a column it takes the whole column.",
+  "libraryExample": "Example: {formula} → {result}",
+  "@libraryExample": {
+    "placeholders": {
+      "formula": {
+        "type": "String"
+      },
+      "result": {
+        "type": "String"
+      }
+    }
+  },
+  "catAll": "All",
+  "catMathematics": "Mathematics",
+  "catStatistics": "Statistics",
+  "catLogic": "Logic",
+  "catText": "Text",
+  "catTime": "Date and time"
 }

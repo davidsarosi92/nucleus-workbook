@@ -382,11 +382,13 @@ impl Workbook {
     /// Its sheets and columns, and what would be undone and redone.
     pub fn describe(&self) -> Value {
         let columns = |s: &Sheet| -> Vec<Value> {
+            let known = self.known_columns(s.id);
             self.columns(s.id)
                 .map(|c| {
-                    let (formula, below) = self.describe_formulas(c);
+                    let (formula, below) = self.describe_formulas(c, &known);
+                    let written = crate::formula::name_of(c.id, self.language, &known);
                     json!({"id": c.id, "name": c.name, "kind": c.kind, "rules": c.rules,
-                           "formula": formula, "below": below})
+                           "formula": formula, "below": below, "written": written})
                 })
                 .collect()
         };

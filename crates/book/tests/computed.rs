@@ -270,3 +270,17 @@ fn a_template_keeps_them_and_a_file_too() {
     assert_eq!(new.rows(view, 0, 1).unwrap()[0].1[3].as_deref(), Some("6"));
     assert_eq!(new.below(view).unwrap()[3].as_ref().unwrap()["shown"], "6");
 }
+
+#[test]
+fn what_it_gives_here_is_seen_before_it_is_taken() {
+    let mut s = Sheet::new();
+    let mut gives = |row, text: &str| {
+        let r = s.b.help(s.view, row, 3, text, text.len()).unwrap()["result"].clone();
+        (r["shown"].as_str().map(String::from), r["why"].as_str().map(String::from))
+    };
+    assert_eq!(gives(0, "=Price*Quantity"), (Some("25".into()), None));
+    assert_eq!(gives(1, "=Price*Quantity"), (None, Some("“Quantity” is empty in this row.".into())));
+    assert_eq!(gives(0, "=Price*"), (None, None));
+    assert_eq!(gives(9, "=2*350"), (Some("700".into()), None));
+    assert_eq!(gives(9, "=Price"), (None, None));
+}

@@ -228,6 +228,10 @@ pub fn register(r: &mut Registry) -> Result<(), Taken> {
         let f = formula::accept(&text, arg(q, "language")?, place, arg(q, "column")?, &known)?;
         Ok(json!({"stored": f.stored, "gives": f.gives.kind()}))
     })?;
+    on("formula.help", |b, q| {
+        let text: String = arg(q, "text")?;
+        b.help(arg(q, "view")?, arg(q, "row")?, arg(q, "column")?, &text, arg(q, "caret")?)
+    })?;
     on("formula.show", |b, q| {
         let known = b.known_columns(arg(q, "sheet")?);
         Ok(json!(formula::show(&arg::<String>(q, "stored")?, arg(q, "language")?, &known)?))

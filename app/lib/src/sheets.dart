@@ -18,6 +18,7 @@ import 'columns.dart';
 import 'core.dart';
 import 'dialogs.dart';
 import 'format.dart';
+import 'formula.dart' hide Json;
 import 'grid.dart';
 import 'looks.dart';
 import 'search.dart';
@@ -346,6 +347,7 @@ class SheetViewState extends State<SheetView> implements GridSource {
   void dispose() {
     book.removeListener(_changed);
     selected.dispose();
+    line.dispose();
     super.dispose();
   }
 
@@ -469,7 +471,44 @@ class SheetViewState extends State<SheetView> implements GridSource {
     if (at == null || book.working) return;
     final is_ = book.ask('view.style_of', {'view': _view, 'row': at.top, 'column': at.left}) as Json;
     selected.value = (is_['style'] as Json, is_['from'] as Json);
+    final text = whole(at.top, at.left) ?? '';
+    final formula = at.left < columns.length && columns[at.left]['formula'] != null;
+    String? why;
+    if (formula && at.top < rows) {
+      final row = book.ask('view.rows', {'view': _view, 'from': at.top, 'count': 1, 'language': book.language}) as Map;
+      why = (row['reasons'] as List).cast<List>().where((r) => r[1] == at.left).firstOrNull?[3] as String?;
+    }
+    line.value = (text: text, marks: formula ? _marks(at.top, at.left, text) : const [], why: why);
   }
+
+  /// What the line above the grid tells.
+  final line = ValueNotifier<({String text, List<Json> marks, String? why})>((text: '', marks: const [], why: null));
+
+  List<Json> _marks(int row, int column, String text) =>
+      ((_help(row, column, text, text.length))['marks'] as List).cast();
+
+  Json _help(int row, int column, String text, int at) => book.ask('formula.help', {
+    'view': _view,
+    'row': row,
+    'column': column,
+    'text': text,
+    'caret': at,
+    'language': book.language,
+  }) as Json;
+
+  @override
+  Json? help(int row, int column, String text, int at) {
+    if (book.working) return null;
+    final h = _help(row, column, text, at);
+    line.value = (text: text, marks: (h['marks'] as List).cast(), why: null);
+    return h;
+  }
+
+  @override
+  String? written(int column) => column >= 0 && column < columns.length ? columns[column]['written'] as String : null;
+
+  @override
+  Future<Json?> library() => askFunction(context, book.language);
 
   String get _level => switch (grid.part) {
     GridPart.cells => 'cells',
@@ -616,7 +655,7 @@ class SheetViewState extends State<SheetView> implements GridSource {
   }
 
   @override
-  String? write(int row, int column, String text) {
+  Wrong? write(int row, int column, String text) {
     try {
       if (text.length > 1 && text.startsWith('=')) {
         _formula(row, column, text);
@@ -635,7 +674,12 @@ class SheetViewState extends State<SheetView> implements GridSource {
       });
       return null;
     } on CoreError catch (e) {
-      return told(words, e);
+      return (
+        text: told(words, e),
+        at: e.values['at'] as int?,
+        length: e.values['length'] as int? ?? 0,
+        instead: e.values['instead'] as String?,
+      );
     }
   }
 
@@ -937,6 +981,19 @@ class SheetViewState extends State<SheetView> implements GridSource {
             ),
           ),
         ),
+      ValueListenableBuilder(
+        valueListenable: line,
+        // It belongs to what is being typed: a click here does not end that.
+        builder: (context, l, _) => TextFieldTapRegion(
+          child: FormulaLine(
+            text: l.text,
+            marks: l.marks,
+            why: l.why,
+            edit: book.readOnly ? null : () => grid.editing ? null : grid.edit(),
+            library: book.readOnly ? null : () => grid.library(),
+          ),
+        ),
+      ),
       Expanded(child: _body()),
     ],
   );

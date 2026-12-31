@@ -1361,4 +1361,60 @@ class WordsHu extends Words {
 
   @override
   String get errArgumentsMany => 'A függvény ennyi értéket nem fogad.';
+
+  @override
+  String didYouMean(String name) {
+    return 'Erre gondoltál: „$name”?';
+  }
+
+  @override
+  String formulaGives(String value) {
+    return 'Itt az eredmény: $value';
+  }
+
+  @override
+  String get library => 'Függvények';
+
+  @override
+  String get librarySearch => 'Mit szeretnél kiszámolni?';
+
+  @override
+  String get libraryNone => 'Nincs ilyen függvény.';
+
+  @override
+  String get libraryInsert => 'Beillesztés';
+
+  @override
+  String libraryEnglish(String name) {
+    return 'Angolul: $name';
+  }
+
+  @override
+  String get libraryOptional => '(elhagyható)';
+
+  @override
+  String get libraryRows => 'Az oszlop alatt egy teljes oszlopot is összegez.';
+
+  @override
+  String libraryExample(String formula, String result) {
+    return 'Példa: $formula → $result';
+  }
+
+  @override
+  String get catAll => 'Mind';
+
+  @override
+  String get catMathematics => 'Matematika';
+
+  @override
+  String get catStatistics => 'Statisztika';
+
+  @override
+  String get catLogic => 'Logika';
+
+  @override
+  String get catText => 'Szöveg';
+
+  @override
+  String get catTime => 'Dátum és idő';
 }

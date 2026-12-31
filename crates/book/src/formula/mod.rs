@@ -9,6 +9,7 @@
 
 mod check;
 pub mod functions;
+mod help;
 pub(crate) mod inside;
 mod number;
 mod pattern;
@@ -19,6 +20,7 @@ mod value;
 mod words;
 
 pub use check::Place;
+pub use help::help;
 pub use program::{Build, Sql, needing};
 pub use syntax::{Dialect, Node, read, write};
 pub use value::{Type, Why};
@@ -77,7 +79,23 @@ pub fn accept(
     column: Option<Id>,
     known: &[Known],
 ) -> Result<Formula, Fault> {
-    let n = read(text, Dialect::Of(l), known)?;
+    let n = read(text, Dialect::Of(l), known).map_err(|f| {
+        // One like it that there is, likely was meant.
+        let name = f.with.get("name").and_then(Value::as_str).unwrap_or_default();
+        let like = match f.code {
+            "no_such_function" => help::function_like(name, l).map(String::from),
+            "no_such_name" => help::column_like(name, known),
+            _ => None,
+        };
+        match like {
+            Some(like) => {
+                let k = known.iter().find(|k| f.code == "no_such_name" && k.name == like);
+                let written = k.map_or_else(|| like.clone(), |k| name_of(k.id, l, known));
+                f.with("like", like).with("instead", written)
+            }
+            None => f,
+        }
+    })?;
     if let Some(circle) = column.and_then(|c| program::circle(c, &n, known)) {
         let names: Vec<&str> =
             circle.iter().filter_map(|c| known.iter().find(|k| k.id == *c)).map(|k| &k.name[..]).collect();
@@ -101,6 +119,11 @@ pub fn over(function: &str, column: Id, known: &[Known]) -> Result<Formula, Faul
 /// What a stored formula gives, by the columns as they are now.
 pub fn gives(stored: &str, place: Place, known: &[Known]) -> Result<Type, Fault> {
     check::whole(&read(stored, Dialect::Stored, known).map_err(damaged)?, stored, place, known)
+}
+
+/// A column's name, as it is written in a formula.
+pub fn name_of(column: Id, l: Language, known: &[Known]) -> String {
+    write(&Node::new(syntax::What::Column(column)), Dialect::Of(l), known)
 }
 
 /// Whether a stored formula gives the same in every row and at any time.
@@ -137,6 +160,12 @@ pub fn describe(l: Language) -> Value {
             "id": f.id,
             "name": f.name.of(l),
             "english": f.name.of(Language::En),
+            "plain": crate::alphabet::plain(f.name.of(l)),
+            "result": match f.gives {
+                functions::Gives::One(t) => l.show(t.kind(), f.example.1),
+                functions::Gives::As(..) if Kind::Number.check(f.example.1).is_ok() => l.show(Kind::Number, f.example.1),
+                functions::Gives::As(..) => f.example.1.into(),
+            },
             "category": f.category.name(),
             "text": f.text.of(l),
             "params": params.collect::<Vec<_>>(),

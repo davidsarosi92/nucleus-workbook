@@ -12,6 +12,7 @@ Ideas taken from others, written here in our own code. Files that came from else
 - **nucleus's own sync tests** — random exchanges with answers lost, late and doubled, from their description. `crates/share/tests`; 0.2.
 
 - **Microsoft Excel** — the names of functions and what they mean, in English and Hungarian, and which sign binds stronger. From its documentation. `crates/book/src/formula`; 2.1.
+- **Microsoft Excel** and **Google Sheets** — names completed while a formula is typed, the parameter one is at, a colour for each thing it refers to, a click that names it. From using them. `crates/book/src/formula/help.rs`, `app/lib/src/formula.dart`; 2.3.
 
 ## In the plan
 

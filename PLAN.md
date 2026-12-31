@@ -1000,6 +1000,10 @@ The trial's code is in `trial/` and is thrown away. What 0.2 made stays, in `cra
 - *Decided:* an empty input is told where the cell is selected; any other reason stands in the cell, in red.
 
 **2.3 Writing formulas** — colours, clicking cells in, completion, parameter help, suggestions for mistyped names, the `fx` library; all made from the register. *Done when* a formula can be written without the mouse, and a new function appears everywhere from one entry.
+- **Done** (2026-12-31): a test writes one by keys alone. Completion, the parameters' help, suggestions and the library read nothing but the register. 20,000 random unfinished texts were all answered.
+- *Decided:* a formula is typed in the cell; the line above the grid mirrors it. A click there begins writing in the cell.
+- *Decided:* a name that is whole is not replaced by a longer one when Enter is pressed; the longer one is offered without being chosen.
+- *Decided:* a click names a column only where the formula waits for a value; elsewhere it ends the writing, as before.
 
 **2.4 Formulas of single cells** — over their own row; computed again in the same save. *Done when* random edits never leave an old result.
 

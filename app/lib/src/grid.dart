@@ -19,6 +19,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'formula.dart';
 import 'looks.dart';
 
 /// Cells from one corner to the other, both in it.
@@ -82,6 +83,10 @@ class GridColumn {
       listEquals(choices, o.choices);
 }
 
+/// Why what was typed cannot be taken: in words, where in it, and what could
+/// stand there instead.
+typedef Wrong = ({String text, int? at, int length, String? instead});
+
 /// What stands below a column: a value, or [wrong] why there is none.
 typedef Below = ({String text, bool wrong});
 
@@ -104,7 +109,16 @@ abstract class GridSource {
   String? whole(int row, int column);
 
   /// Writes a cell; what is wrong with it, or null.
-  String? write(int row, int column, String text);
+  Wrong? write(int row, int column, String text);
+
+  /// Help for a formula that is being written, with the caret [at] a letter.
+  Json? help(int row, int column, String text, int at);
+
+  /// How a formula names a column; null: there is none.
+  String? written(int column);
+
+  /// Lets the user look for a function; null: none was taken.
+  Future<Json?> library();
 
   void empty(CellRange at);
   void copy(CellRange at, {required bool cut});
@@ -213,9 +227,24 @@ class DataGridState extends State<DataGrid> {
   /// what was typed.
   (int, int)? _editing;
   String _had = '';
-  String? _wrong;
+  Wrong? _wrong;
   bool _typedOver = false;
-  final _field = TextEditingController();
+  final _field = FormulaController();
+
+  /// Of the formula being written: what the core told of it, whether the list
+  /// is open and which of it is chosen, -1: none.
+  Json? _help;
+  bool _list = false;
+  int _chosen = -1;
+
+  /// The text and the caret it was asked for.
+  (String, int) _asked = ('', -1);
+
+  /// The last name in it came by a click: another click puts another there.
+  bool _pointed = false;
+
+  /// A window over this one is asked: what is being typed waits.
+  bool _holding = false;
   final _fieldFocus = FocusNode();
   final _body = GlobalKey();
   _RenderGrid? get _grid => _body.currentContext?.findRenderObject() as _RenderGrid?;
@@ -227,12 +256,82 @@ class DataGridState extends State<DataGrid> {
   CellRange get range => CellRange(_selected, _corner ?? _selected);
   bool get editing => _editing != null;
 
+  /// A formula is being written.
+  bool get writing => _editing != null && _field.text.startsWith('=');
+  List<Json> get _offers => _list && writing ? (_help?['offers'] as List? ?? const []).cast() : const [];
+
+  void _typed() {
+    final at = _editing;
+    if (at == null) return;
+    final text = _field.text;
+    final caret = _field.selection.isValid ? _field.selection.extentOffset : text.length;
+    if ((text, caret) == _asked) return;
+    final same = text == _asked.$1;
+    _asked = (text, caret);
+    final help = text.startsWith('=') ? _source.help(at.$1, at.$2, text, caret) : null;
+    _field.marks = (help?['marks'] as List? ?? const []).cast();
+    setState(() {
+      if (!same) {
+        _wrong = null;
+        _pointed = false;
+      }
+      _help = help;
+      // Going about in it with the arrows opens no list.
+      _list = !same;
+      _chosen = help?['choose'] == true && (help!['offers'] as List).isNotEmpty ? 0 : -1;
+    });
+  }
+
+  /// Puts something in the place of the word at the caret.
+  void _put(String what, {int back = 0}) {
+    final word = _help?['word'] as Json?;
+    final s = _field.selection;
+    final from = word?['at'] as int? ?? (s.isValid ? s.start : _field.text.length);
+    final to = word == null ? (s.isValid ? s.end : from) : from + (word['length'] as int);
+    _field.value = TextEditingValue(
+      text: _field.text.replaceRange(from, to, what),
+      selection: TextSelection.collapsed(offset: from + what.length - back),
+    );
+  }
+
+  void _take(Json offer) => _put(offer['insert'] as String, back: offer['back'] as int);
+
+  /// While a formula waits for a value, a click on a column names it there.
+  bool _point(int column) {
+    if (!writing) return false;
+    final word = _help?['word'] as Json?;
+    if (word == null || word['length'] != 0 && !_pointed) return false;
+    final name = _source.written(column);
+    if (name == null) return false;
+    _put(name);
+    setState(() {
+      _pointed = true;
+      _list = false;
+    });
+    return true;
+  }
+
+  /// Lets the user look for a function, and begins or goes on with it.
+  Future<void> library() async {
+    if (widget.readOnly || widget.columns.isEmpty) return;
+    _holding = true;
+    final f = await _source.library();
+    _holding = false;
+    if (!mounted) return;
+    if (f == null) return _editing == null ? focus() : _fieldFocus.requestFocus();
+    if (!writing) edit(typed: '=');
+    _fieldFocus.requestFocus();
+    // Where there is a value already, the function begins anew after it.
+    _put('${f['name']}()', back: (f['params'] as List).isEmpty ? 0 : 1);
+  }
+
   @override
   void initState() {
     super.initState();
     _fieldFocus.addListener(() {
-      if (!_fieldFocus.hasFocus && _editing != null) finish();
+      if (!_fieldFocus.hasFocus && _editing != null && !_holding) finish();
     });
+    _field.addListener(_typed);
     for (final c in [_vertical, _horizontal]) {
       c.addListener(() {
         if (_editing != null) setState(() {});
@@ -330,7 +429,12 @@ class DataGridState extends State<DataGrid> {
       _wrong = null;
       _typedOver = typed != null;
       _editing = (row, column);
+      _help = null;
+      _asked = ('', -1);
     });
+    _typed();
+    // It is offered as one types, not when a formula is only opened.
+    _list = typed != null;
     _fieldFocus.requestFocus();
   }
 
@@ -348,7 +452,14 @@ class DataGridState extends State<DataGrid> {
         setState(() {
           _editing = at;
           _wrong = wrong;
+          _list = false;
         });
+        if (wrong.at case final from? when from + wrong.length <= _field.text.length) {
+          // What is wrong is marked, and typed over by the next letter.
+          final is_ = TextSelection(baseOffset: from, extentOffset: from + wrong.length);
+          _asked = (_field.text, is_.extentOffset);
+          _field.selection = is_;
+        }
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted && _editing != null) _fieldFocus.requestFocus();
         });
@@ -356,7 +467,10 @@ class DataGridState extends State<DataGrid> {
       }
     }
     _editing = null;
-    if (mounted) setState(() {});
+    if (mounted) {
+      setState(() {});
+      _source.chosen();
+    }
     return true;
   }
 
@@ -510,10 +624,10 @@ class DataGridState extends State<DataGrid> {
   }
 
   void _tap(TapUpDetails d) {
-    final at = d.localPosition;
+    final at = d.localPosition, grid = _grid!;
+    if (writing && _point(grid.headAt(at) ?? grid.cellAt(at)?.$2 ?? -1)) return;
     if (!finish()) return;
     _focus.requestFocus();
-    final grid = _grid!;
     final shift = HardwareKeyboard.instance.isShiftPressed;
     final now = DateTime.now();
     final last = math.max(0, _source.rows - 1);
@@ -588,6 +702,7 @@ class DataGridState extends State<DataGrid> {
       _widening = column;
       return;
     }
+    if (writing) return;
     if (!finish()) return;
     _focus.requestFocus();
     if (!widget.readOnly && grid.onCorner(_mouse)) {
@@ -707,6 +822,11 @@ class DataGridState extends State<DataGrid> {
                       revision: widget.revision,
                       colors: colors,
                       below: widget.below,
+                      named: {
+                        if (writing)
+                          for (final m in _field.marks)
+                            if (m['id'] case final String id) id: m['color'] as int,
+                      },
                     ),
                   ),
                 ),
@@ -730,6 +850,15 @@ class DataGridState extends State<DataGrid> {
     final grid = _grid!;
     final at = grid.cellRect(row, column);
     final edge = _wrong == null ? colors.primary : colors.error;
+    // A formula is longer than a number.
+    final room = grid.size.width - grid.gutter;
+    final width = writing ? math.min(room, math.max(at.width, 320.0)) : at.width;
+    final offers = _offers;
+    void choose(int by) => setState(() => _chosen = (_chosen + by).clamp(0, offers.length - 1));
+    void enter(int rows, int columns) =>
+        offers.isNotEmpty && _chosen >= 0 ? _take(offers[_chosen]) : _next(rows, columns);
+    // Near the lower edge what belongs to it stands above it.
+    final up = at.bottom > grid.size.height - 240 && at.top > 260;
     // It scrolls with its cell, under the heads.
     return Positioned.fill(
       left: grid.gutter,
@@ -737,22 +866,27 @@ class DataGridState extends State<DataGrid> {
       child: Stack(
         children: [
           Positioned(
-            left: at.left - grid.gutter,
-            top: at.top - grid.headHeight,
+            left: math.min(at.left - grid.gutter, room - width),
+            top: up ? null : at.top - grid.headHeight,
+            bottom: up ? grid.size.height - at.bottom : null,
             child: CallbackShortcuts(
               bindings: {
                 const SingleActivator(LogicalKeyboardKey.escape): () {
+                  if (offers.isNotEmpty) return setState(() => _list = false);
                   finish(keep: false);
                   _focus.requestFocus();
                 },
-                const SingleActivator(LogicalKeyboardKey.tab): () => _next(0, 1),
+                const SingleActivator(LogicalKeyboardKey.tab): () => enter(0, 1),
                 const SingleActivator(LogicalKeyboardKey.tab, shift: true): () => _next(0, -1),
-                const SingleActivator(LogicalKeyboardKey.enter): () => _next(1, 0),
-                const SingleActivator(LogicalKeyboardKey.numpadEnter): () => _next(1, 0),
+                const SingleActivator(LogicalKeyboardKey.enter): () => enter(1, 0),
+                const SingleActivator(LogicalKeyboardKey.numpadEnter): () => enter(1, 0),
                 const SingleActivator(LogicalKeyboardKey.enter, shift: true): () => _next(-1, 0),
                 const SingleActivator(LogicalKeyboardKey.enter, alt: true): _newLine,
-                // Typed over, the arrows go on; else they go in the text.
-                if (_typedOver) ...{
+                if (offers.isNotEmpty) ...{
+                  const SingleActivator(LogicalKeyboardKey.arrowDown): () => choose(1),
+                  const SingleActivator(LogicalKeyboardKey.arrowUp): () => choose(-1),
+                } else if (_typedOver && !writing) ...{
+                  // Typed over, the arrows go on; else they go in the text.
                   const SingleActivator(LogicalKeyboardKey.arrowDown): () => _next(1, 0),
                   const SingleActivator(LogicalKeyboardKey.arrowUp): () => _next(-1, 0),
                   const SingleActivator(LogicalKeyboardKey.arrowLeft): () => _next(0, -1),
@@ -760,6 +894,8 @@ class DataGridState extends State<DataGrid> {
                 },
               },
               child: Column(
+                mainAxisSize: .min,
+                verticalDirection: up ? .up : .down,
                 crossAxisAlignment: .start,
                 children: [
                   Material(
@@ -767,7 +903,7 @@ class DataGridState extends State<DataGrid> {
                     elevation: 2,
                     shape: Border.all(color: edge, width: 2),
                     child: SizedBox(
-                      width: at.width,
+                      width: width,
                       child: TextField(
                         controller: _field,
                         focusNode: _fieldFocus,
@@ -775,7 +911,12 @@ class DataGridState extends State<DataGrid> {
                         enableSuggestions: false,
                         minLines: 1,
                         maxLines: 8,
-                        textAlign: widget.columns[column].right ? TextAlign.right : TextAlign.left,
+                        textAlign: widget.columns[column].right && !writing ? TextAlign.right : TextAlign.left,
+                        onTapOutside: (e) {
+                          // A click on a column may name it in the formula.
+                          final here = grid.globalToLocal(e.position);
+                          if (!writing || !(Offset.zero & grid.size).contains(here)) _fieldFocus.unfocus();
+                        },
                         style: const TextStyle(fontSize: 13),
                         onChanged: (_) {
                           if (_wrong != null) setState(() => _wrong = null);
@@ -788,16 +929,28 @@ class DataGridState extends State<DataGrid> {
                       ),
                     ),
                   ),
-                  if (_wrong == null && widget.columns[column].choices.isNotEmpty)
+                  if (_help case final h? when _wrong == null && writing)
+                    FormulaHelp(help: h, open: _list, chosen: _chosen, take: _take),
+                  if (_wrong == null && !writing && widget.columns[column].choices.isNotEmpty)
                     _choices(widget.columns[column].choices, at.width, colors),
                   if (_wrong case final w?)
-                    Material(
-                      color: colors.errorContainer,
-                      elevation: 2,
-                      child: Container(
-                        constraints: const BoxConstraints(maxWidth: 360),
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        child: Text(w, style: TextStyle(color: colors.onErrorContainer, fontSize: 12.5)),
+                    TextFieldTapRegion(
+                      child: Material(
+                        color: colors.errorContainer,
+                        elevation: 2,
+                        child: InkWell(
+                          onTap: w.instead == null || w.at == null
+                              ? null
+                              : () => _field.value = TextEditingValue(
+                                  text: _field.text.replaceRange(w.at!, w.at! + w.length, w.instead!),
+                                  selection: TextSelection.collapsed(offset: w.at! + w.instead!.length),
+                                ),
+                          child: Container(
+                            constraints: const BoxConstraints(maxWidth: 360),
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            child: Text(w.text, style: TextStyle(color: colors.onErrorContainer, fontSize: 12.5)),
+                          ),
+                        ),
                       ),
                     ),
                 ],
@@ -882,6 +1035,7 @@ class _GridBody extends LeafRenderObjectWidget {
     required this.revision,
     required this.colors,
     required this.below,
+    required this.named,
   });
 
   final ViewportOffset vertical;
@@ -905,6 +1059,9 @@ class _GridBody extends LeafRenderObjectWidget {
   final int revision;
   final ColorScheme colors;
   final List<Below?> below;
+
+  /// The columns a formula being written names, each with its colour's number.
+  final Map<String, int> named;
 
   @override
   RenderObject createRenderObject(BuildContext context) => _RenderGrid(this);
@@ -1396,6 +1553,12 @@ class _RenderGrid extends RenderBox {
         if (x + _w.widths[i] < gutter || x > size.width) continue;
         if (i >= range.left && i <= range.right) {
           canvas.drawRect(Rect.fromLTWH(x, 0, _w.widths[i], headHeight), headOf);
+        }
+        if (_w.named[_w.columns[i].id] case final n?) {
+          canvas.drawRect(
+            Rect.fromLTWH(x, headHeight - 4, _w.widths[i], 4),
+            Paint()..color = columnColor(n, dark: _dark),
+          );
         }
         canvas.drawParagraph(_heads[i], Offset(x + 7, (headHeight - _heads[i].height) / 2));
         final signs = Offset(x + _w.widths[i] - _signsWidth(_w.columns[i]) - 4, (headHeight - _signs[i].height) / 2);

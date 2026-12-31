@@ -40,6 +40,7 @@ in `with`, what the window needs besides to say it in the user's language.
 | `formula.functions` in a `language` | the register: each function's `id`, `name`, `english` name, `category`, `text`, `params`, an `example`, and whether it takes many `rows` |
 | `formula.read` of a `text` in a `language`, on a `sheet`, as the formula of a `column` or null, or as a `summary` | as it is `stored`, in no language, and what kind it `gives`; or a code with the place in the text, `at` and `length`. The window does not use formulas yet |
 | `formula.show` of one `stored`, on a `sheet`, in a `language` | as its user reads it |
+| `formula.help` for a `text` with the `caret` after so many letters, at a `row`, `column` | for one not finished too: `marks`, its parts for the colours; `offers` for the `word` at the caret, and whether the first is to be chosen (`choose`); the `call` the caret is in and which parameter is `now`; the `result` in this row |
 | `view.formula` of a `text` at a `row`, `column`, `over` or not | writes it: into the cell what it gives if it names no column, else it is the column's. Code `column_has_values`: only `over` puts it over what was typed |
 | `view.below` in a `language` | for each column seen what stands below it, or `null`: as it is `shown`, or `why` there is nothing, the formula's `text`, and whether it is of `every` row. The workbook can be written into meanwhile |
 | `view.open` on a `sheet` | a `view`, and the `count` of its rows |
@@ -205,6 +206,9 @@ built on this one takes the app as a package, and there nothing makes them. The 
 `app/lib/src/grid.dart` paints the rows in view and holds two screens around them. It asks a `GridSource` for rows and does everything through it; `sheets.dart` is
 that over the core. More than 3,000 cells are changed beside the window, which shows what it has until then. How it scrolls:
 `flutter test integration_test/app_test.dart -d macos --plain-name 'a million rows' --dart-define=MILLION=true`.
+
+A formula is typed in the cell only; the line above the grid shows the same text, so that there are never two of it. What is offered, explained and coloured is
+the core's answer to `formula.help` after each letter (`formula.dart` shows it): a function added to the register is in all of it.
 
 How a cell looks comes with its row. The names of the palette have a light and a dark form in `looks.dart`; a colour of one's own is the same in both, and the text on it is
 black or white, whichever can be read. On an edge of two cells the wider border is drawn, of equals that of the left or upper cell.

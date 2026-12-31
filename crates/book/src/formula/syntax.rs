@@ -147,7 +147,7 @@ struct Reader<'a> {
 }
 
 /// Part of a word.
-fn in_word(c: char) -> bool {
+pub(super) fn in_word(c: char) -> bool {
     c.is_alphanumeric() || c == '_'
 }
 
@@ -434,7 +434,7 @@ fn truth_word(l: Language, word: &str) -> Option<usize> {
 
 /// How much of `text` is `name`, whatever the capitals, if it begins with it
 /// and a word ends there.
-fn begins(text: &str, name: &str) -> Option<usize> {
+pub(super) fn begins(text: &str, name: &str) -> Option<usize> {
     let mut name = name.chars().flat_map(char::to_lowercase);
     let mut left = name.next()?;
     let mut all = text.char_indices();

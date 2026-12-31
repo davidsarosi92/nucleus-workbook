@@ -661,7 +661,7 @@ void main() {
       // A mistake is told at the cell, in words.
       s.grid.go(0, 4);
       await type(t, '=Totl*2');
-      expect(find.text('There is no column “Totl”.'), findsOneWidget);
+      expect(find.text('There is no column “Totl”. Did you mean “Total”?'), findsOneWidget);
       await press(t, LogicalKeyboardKey.escape);
       await type(t, '=Total/Quantity');
       s.book.change({'what': 'rename_column', 'column': s.columns[4]['id'], 'name': 'Each'});
@@ -696,6 +696,137 @@ void main() {
       expect(s.below[3]?['shown'], '766');
     });
   }
+
+  /// Three columns with names and four rows, and the first empty column selected.
+  Future<SheetViewState> goods(WidgetTester t, {String language = 'en', Brightness brightness = .light}) async {
+    final s = await sheet(t, language: language, brightness: brightness);
+    final hu = language == 'hu';
+    final names = hu ? 'Termék\tEgységár\tMennyiség' : 'Product\tPrice\tQuantity';
+    final list = '$names\nBolt M8\t25\t100\nNut M8\t12\t250\nWasher\t4\t\nHinge\t180\t12';
+    await Clipboard.setData(ClipboardData(text: list));
+    await press(t, LogicalKeyboardKey.keyV, command: true);
+    await until(t, () => s.rows == 5, 'the rows');
+    await tap(t, hu ? 'Legyenek ezek az oszlopnevek' : 'Use as column names');
+    await until(t, () => s.rows == 4, 'the names');
+    s.grid.go(0, 3);
+    await settle(t);
+    return s;
+  }
+
+  final cell = find.descendant(of: find.byType(DataGrid), matching: find.byType(TextField));
+  Future<void> write(WidgetTester t, String text) async {
+    await t.enterText(cell, text);
+    await settle(t);
+  }
+
+  String written(WidgetTester t) => t.widget<TextField>(cell).controller!.text;
+
+  for (final (name, brightness) in const [('writing', Brightness.light), ('writing-dark', Brightness.dark)]) {
+    testWidgets('a formula is written without the mouse: $name', (t) async {
+      final s = await goods(t, brightness: brightness);
+      await t.sendKeyEvent(LogicalKeyboardKey.equal, character: '=');
+      await settle(t);
+      await write(t, '=ro');
+      // The one on top is chosen; an arrow goes on, Tab takes it.
+      expect(find.text('ROUND'), findsWidgets);
+      if (name == 'writing') await picture(t, 'completion');
+      await press(t, LogicalKeyboardKey.tab);
+      expect(written(t), '=ROUND()');
+      await write(t, '=ROUND(pri');
+      await press(t, LogicalKeyboardKey.enter);
+      expect(written(t), '=ROUND(Price');
+      await write(t, '=ROUND(Price/Quantity, ');
+      expect(find.textContaining('number; if empty', findRichText: true), findsWidgets);
+      await write(t, '=ROUND(Price/Quantity, 1)');
+      expect(find.text('Here it gives: 0.3'), findsOneWidget);
+      await picture(t, name);
+      // The list is closed: Enter writes.
+      await press(t, LogicalKeyboardKey.enter);
+      expect(s.grid.editing, isFalse);
+      expect(s.columns[3]['formula'], '=ROUND(Price / Quantity, 1)');
+      // Escape closes the list first, and then leaves the cell.
+      s.grid.go(0, 4);
+      await t.sendKeyEvent(LogicalKeyboardKey.equal, character: '=');
+      await settle(t);
+      await write(t, '=su');
+      await press(t, LogicalKeyboardKey.escape);
+      expect((s.grid.editing, find.text('SUM').evaluate().length), (true, 0));
+      await press(t, LogicalKeyboardKey.escape);
+      expect(s.grid.editing, isFalse);
+      // Why a row has no result is told above the grid.
+      s.grid.go(2, 3);
+      await see(t, '“Quantity” is empty in this row.');
+    });
+  }
+
+  testWidgets('a click on a column names it in a formula', (t) async {
+    final s = await goods(t);
+    Offset at(int row, int column) =>
+        t.getTopLeft(find.byType(DataGrid)) + Offset(s.grid.headRight(column) - 30, 30 + row * 26 + 13);
+    await t.sendKeyEvent(LogicalKeyboardKey.equal, character: '=');
+    await settle(t);
+    await t.tapAt(at(2, 2));
+    await settle(t);
+    expect(written(t), '=Quantity');
+    // Another click: that one instead.
+    await t.tapAt(at(1, 1));
+    await settle(t);
+    expect(written(t), '=Price');
+    await write(t, '=Price*');
+    await t.tapAt(at(0, 2));
+    await settle(t);
+    expect(written(t), '=Price*Quantity');
+    await press(t, LogicalKeyboardKey.enter);
+    expect(s.columns[3]['formula'], '=Price * Quantity');
+    // Where no value is waited for, it ends the writing as ever.
+    s.grid.go(0, 4);
+    await t.sendKeyEvent(LogicalKeyboardKey.equal, character: '=');
+    await settle(t);
+    await write(t, '=Price+1');
+    await t.tapAt(at(1, 0));
+    await settle(t);
+    expect((s.grid.editing, s.columns[4]['formula']), (false, '=Price + 1'));
+  });
+
+  testWidgets('a mistyped name gets a suggestion, which a click takes', (t) async {
+    final s = await goods(t, language: 'hu');
+    await t.sendKeyEvent(LogicalKeyboardKey.equal, character: '=');
+    await settle(t);
+    await write(t, '=KEREKITS(Egységár; 1)');
+    await press(t, LogicalKeyboardKey.enter);
+    await tap(t, 'Nincs „KEREKITS” nevű függvény. Erre gondoltál: „KEREKÍTÉS”?');
+    await settle(t);
+    expect(written(t), '=KEREKÍTÉS(Egységár; 1)');
+    await write(t, '=Egységar*2');
+    await press(t, LogicalKeyboardKey.enter);
+    // By another accent it is found all the same, or offered.
+    if (s.grid.editing) await tap(t, 'Nincs „Egységar” nevű oszlop. Erre gondoltál: „Egységár”?');
+    await press(t, LogicalKeyboardKey.enter);
+    expect(s.columns[3]['formula'], '=Egységár * 2');
+  });
+
+  testWidgets('a function is found in the library', (t) async {
+    final s = await goods(t);
+    await tap(t, 'fx');
+    await see(t, 'Functions');
+    await t.enterText(find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField)), 'round');
+    await settle(t);
+    await picture(t, 'library');
+    await tap(t, 'Insert');
+    await settle(t);
+    expect(written(t), endsWith('()'));
+    // In the middle of a formula it goes where the caret is.
+    await write(t, '=1+');
+    await tap(t, 'fx');
+    await t.enterText(find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField)), 'today');
+    await settle(t);
+    await tap(t, 'Insert');
+    await settle(t);
+    expect(written(t), '=1+TODAY()');
+    await press(t, LogicalKeyboardKey.escape);
+    await press(t, LogicalKeyboardKey.escape);
+    expect(s.columns.length, 3);
+  });
 
   testWidgets('what is locked is not written over', (t) async {
     final s = await listed(t);

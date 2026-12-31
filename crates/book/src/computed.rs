@@ -212,6 +212,43 @@ impl Workbook {
         ])
     }
 
+    /// Help for a formula being written into a cell, and what it would give
+    /// there: a value as it is `shown`, or `why` there is none.
+    pub fn help(
+        &mut self,
+        view: u64,
+        row: usize,
+        column: usize,
+        text: &str,
+        caret: usize,
+    ) -> Result<Value, Fault> {
+        let sheet = self.seen(view)?;
+        let l = self.language;
+        let known = self.known_columns(sheet);
+        let column = self.columns_seen(view)?.get(column).map(|c| c.id);
+        let mut out = formula::help(text, caret, l, column, &known);
+        out["result"] = Value::Null;
+        // One not finished gives nothing yet, and is not wrong for that.
+        let Ok(f) = formula::accept(text, l, Place::Row, column, &known) else { return Ok(out) };
+        let now = now();
+        let sql = Build { known: &known, language: l, now: &now, table: "t" }.sql(&f.stored, Place::Row)?;
+        let what = format!("({})::text, {}", sql.value, sql.why);
+        let r = match self.ids(view, row, row + 1)?.pop() {
+            Some(id) => {
+                let from = format!("{} AS t WHERE t.id = $1::uuid", step::table(sheet));
+                self.engine.rows(&format!("SELECT {what} FROM {from}"), &[&id.to_string()])?
+            }
+            None if formula::is_constant(&f.stored) => self.engine.rows(&format!("SELECT {what}"), &[])?,
+            None => return Ok(out),
+        };
+        let r = r.into_iter().next().ok_or("a row is asked for")?;
+        out["result"] = json!({
+            "shown": r[0].as_ref().map(|v| l.show(f.gives.kind(), v)),
+            "why": r[1].as_ref().map(|w| formula::reason(&formula::from_code(w), l, &known)),
+        });
+        Ok(out)
+    }
+
     /// How many cells of a column hold a value of their own.
     fn filled(&mut self, c: &Column) -> Result<usize, Fault> {
         let sql = format!("SELECT count({}) FROM {}", c.field, step::table(c.sheet));
@@ -278,12 +315,11 @@ impl Workbook {
     }
 
     /// How a column's formula and the one below it are described.
-    pub(crate) fn describe_formulas(&self, c: &Column) -> (Value, Value) {
+    pub(crate) fn describe_formulas(&self, c: &Column, known: &[Known]) -> (Value, Value) {
         if c.formula.is_none() && c.below.is_none() {
             return (Value::Null, Value::Null);
         }
-        let known = self.known_columns(c.sheet);
-        let show = |f: &str| formula::show(f, self.language, &known).unwrap_or_default();
+        let show = |f: &str| formula::show(f, self.language, known).unwrap_or_default();
         (
             json!(c.formula.as_deref().map(show)),
             json!(c.below.as_ref().map(|b| json!({"text": show(&b.formula), "every": b.every}))),

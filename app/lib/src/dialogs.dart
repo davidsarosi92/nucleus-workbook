@@ -66,12 +66,16 @@ String toldBy(Words words, String code, Map<String, dynamic> values, String mess
   'open_name' => words.errOpenName,
   'open_bracket' => words.errOpenBracket,
   'number_long' => words.errNumberLong,
-  'no_such_name' => words.errNoSuchName('${values['name']}'),
+  'no_such_name' => words.errNoSuchName('${values['name']}') + _like(words, values),
   'elsewhere' => words.errElsewhere,
-  'no_such_function' => words.errNoSuchFunction('${values['name']}'),
+  'no_such_function' => words.errNoSuchFunction('${values['name']}') + _like(words, values),
   'arguments' => values['few'] == true ? words.errArgumentsFew : words.errArgumentsMany,
   _ => words.errOther(message),
 };
+
+/// What was likely meant.
+String _like(Words words, Map<String, dynamic> values) =>
+    values['like'] == null ? '' : ' ${words.didYouMean('${values['like']}')}';
 
 /// What a part of a formula is, within a sentence.
 String _type(Words words, Object? name) => switch (name) {

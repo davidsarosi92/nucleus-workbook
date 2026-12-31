@@ -1389,4 +1389,60 @@ class WordsEn extends Words {
 
   @override
   String get errArgumentsMany => 'The function does not take so many values.';
+
+  @override
+  String didYouMean(String name) {
+    return 'Did you mean “$name”?';
+  }
+
+  @override
+  String formulaGives(String value) {
+    return 'Here it gives: $value';
+  }
+
+  @override
+  String get library => 'Functions';
+
+  @override
+  String get librarySearch => 'What would you like to compute?';
+
+  @override
+  String get libraryNone => 'There is no such function.';
+
+  @override
+  String get libraryInsert => 'Insert';
+
+  @override
+  String libraryEnglish(String name) {
+    return 'In English: $name';
+  }
+
+  @override
+  String get libraryOptional => '(can be left out)';
+
+  @override
+  String get libraryRows => 'Below a column it takes the whole column.';
+
+  @override
+  String libraryExample(String formula, String result) {
+    return 'Example: $formula → $result';
+  }
+
+  @override
+  String get catAll => 'All';
+
+  @override
+  String get catMathematics => 'Mathematics';
+
+  @override
+  String get catStatistics => 'Statistics';
+
+  @override
+  String get catLogic => 'Logic';
+
+  @override
+  String get catText => 'Text';
+
+  @override
+  String get catTime => 'Date and time';
 }

@@ -2046,6 +2046,102 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'The function does not take so many values.'**
   String get errArgumentsMany;
+
+  /// No description provided for @didYouMean.
+  ///
+  /// In en, this message translates to:
+  /// **'Did you mean “{name}”?'**
+  String didYouMean(String name);
+
+  /// No description provided for @formulaGives.
+  ///
+  /// In en, this message translates to:
+  /// **'Here it gives: {value}'**
+  String formulaGives(String value);
+
+  /// No description provided for @library.
+  ///
+  /// In en, this message translates to:
+  /// **'Functions'**
+  String get library;
+
+  /// No description provided for @librarySearch.
+  ///
+  /// In en, this message translates to:
+  /// **'What would you like to compute?'**
+  String get librarySearch;
+
+  /// No description provided for @libraryNone.
+  ///
+  /// In en, this message translates to:
+  /// **'There is no such function.'**
+  String get libraryNone;
+
+  /// No description provided for @libraryInsert.
+  ///
+  /// In en, this message translates to:
+  /// **'Insert'**
+  String get libraryInsert;
+
+  /// No description provided for @libraryEnglish.
+  ///
+  /// In en, this message translates to:
+  /// **'In English: {name}'**
+  String libraryEnglish(String name);
+
+  /// No description provided for @libraryOptional.
+  ///
+  /// In en, this message translates to:
+  /// **'(can be left out)'**
+  String get libraryOptional;
+
+  /// No description provided for @libraryRows.
+  ///
+  /// In en, this message translates to:
+  /// **'Below a column it takes the whole column.'**
+  String get libraryRows;
+
+  /// No description provided for @libraryExample.
+  ///
+  /// In en, this message translates to:
+  /// **'Example: {formula} → {result}'**
+  String libraryExample(String formula, String result);
+
+  /// No description provided for @catAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get catAll;
+
+  /// No description provided for @catMathematics.
+  ///
+  /// In en, this message translates to:
+  /// **'Mathematics'**
+  String get catMathematics;
+
+  /// No description provided for @catStatistics.
+  ///
+  /// In en, this message translates to:
+  /// **'Statistics'**
+  String get catStatistics;
+
+  /// No description provided for @catLogic.
+  ///
+  /// In en, this message translates to:
+  /// **'Logic'**
+  String get catLogic;
+
+  /// No description provided for @catText.
+  ///
+  /// In en, this message translates to:
+  /// **'Text'**
+  String get catText;
+
+  /// No description provided for @catTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Date and time'**
+  String get catTime;
 }
 
 class _WordsDelegate extends LocalizationsDelegate<Words> {

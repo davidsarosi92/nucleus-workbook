@@ -324,5 +324,21 @@
   "errElsewhere": "Más sorokra és munkalapokra még nem lehet hivatkozni.",
   "errNoSuchFunction": "Nincs „{name}” nevű függvény.",
   "errArgumentsFew": "A függvénynek több értékre van szüksége.",
-  "errArgumentsMany": "A függvény ennyi értéket nem fogad."
+  "errArgumentsMany": "A függvény ennyi értéket nem fogad.",
+  "didYouMean": "Erre gondoltál: „{name}”?",
+  "formulaGives": "Itt az eredmény: {value}",
+  "library": "Függvények",
+  "librarySearch": "Mit szeretnél kiszámolni?",
+  "libraryNone": "Nincs ilyen függvény.",
+  "libraryInsert": "Beillesztés",
+  "libraryEnglish": "Angolul: {name}",
+  "libraryOptional": "(elhagyható)",
+  "libraryRows": "Az oszlop alatt egy teljes oszlopot is összegez.",
+  "libraryExample": "Példa: {formula} → {result}",
+  "catAll": "Mind",
+  "catMathematics": "Matematika",
+  "catStatistics": "Statisztika",
+  "catLogic": "Logika",
+  "catText": "Szöveg",
+  "catTime": "Dátum és idő"
 }

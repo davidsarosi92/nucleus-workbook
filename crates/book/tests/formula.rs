@@ -472,3 +472,115 @@ fn it_is_asked_for_by_command() {
     of(json!({"do": "book.close", "lose": true})).unwrap();
     std::fs::remove_dir_all(home).unwrap();
 }
+
+/// Help for a text, with the caret where `|` stands.
+fn helped(text: &str, l: Language) -> serde_json::Value {
+    let columns = [
+        ("Price", Kind::Number),
+        ("Price net", Kind::Number),
+        ("Name", Kind::Text),
+        ("Átlagos ár", Kind::Number),
+        ("a+b", Kind::Date),
+    ];
+    let s = Sheet::new(&columns, &[]);
+    let caret = text.split('|').next().unwrap().encode_utf16().count();
+    workbook_book::formula::help(&text.replace('|', ""), caret, l, None, &s.known)
+}
+
+fn offered(h: &serde_json::Value) -> Vec<&str> {
+    h["offers"].as_array().unwrap().iter().map(|o| o["insert"].as_str().unwrap()).collect()
+}
+
+#[test]
+fn names_are_offered_while_they_are_typed() {
+    let h = helped("=atl|", Hu);
+    assert_eq!(offered(&h), ["Átlagos ár", "ÁTLAG()"]);
+    assert_eq!((h["choose"].as_bool(), h["offers"][1]["back"].as_u64()), (Some(true), Some(1)));
+    assert_eq!(h["word"], serde_json::json!({"at": 1, "length": 3}));
+    // The English name finds it too.
+    assert!(offered(&helped("=1+sum|", Hu)).contains(&"SZUM()"));
+    // Before brackets only the name is put in.
+    assert!(offered(&helped("=su|(Price)", En)).contains(&"SUM"));
+    // At the beginning of a value the columns, but none is chosen yet.
+    let h = helped("=Price*|", En);
+    assert_eq!(offered(&h), ["Price", "Price net", "Name", "Átlagos ár", "[a+b]"]);
+    assert_eq!(h["choose"], false);
+    // A whole name is not replaced by a longer one unasked.
+    let h = helped("=Price|", En);
+    assert_eq!((offered(&h), &h["choose"]), (vec!["Price net"], &false.into()));
+    for nothing in ["=1|", "=\"pri|", "=Price |", "=(1)|", "|"] {
+        assert!(offered(&helped(nothing, En)).is_empty(), "{nothing}");
+    }
+}
+
+#[test]
+fn the_parameter_at_the_caret_is_told() {
+    let now = |text: &str, l| {
+        let h = helped(text, l);
+        (h["call"]["id"].as_str().map(String::from), h["call"]["now"].as_u64())
+    };
+    let of = |f: &str, n| (Some(f.to_string()), Some(n));
+    assert_eq!(now("=ROUND(Price, |", En), of("round", 1));
+    assert_eq!(now("=ROUND(ABS(Price|), 2)", En), of("abs", 0));
+    assert_eq!(now("=ROUND(ABS(Price)|, 2)", En), of("round", 0));
+    assert_eq!(now("=KEREKÍTÉS(1,5; |2)", Hu), of("round", 1));
+    assert_eq!(now("=ROUND((1+2)|", En), of("round", 0));
+    assert_eq!(now("=ROUND(1, 2)|", En).0, None);
+    // Those of a fitting kind come first.
+    let first = |t: &str| offered(&helped(t, En))[0].to_string();
+    assert_eq!(
+        (first("=YEAR(|"), first("=LEFT(|"), first("=ABS(|")),
+        ("[a+b]".into(), "Name".into(), "Price".into())
+    );
+}
+
+#[test]
+fn the_same_column_has_the_same_colour() {
+    let h = helped("=Price+[a+b]*Price-Pr&\"Price\"+Nonsense|", En);
+    let marks = h["marks"].as_array().unwrap();
+    let is: Vec<_> = marks.iter().map(|m| (m["is"].as_str().unwrap(), m["color"].as_u64())).collect();
+    let expected =
+        [("column", Some(0)), ("column", Some(1)), ("column", Some(0)), ("unknown", None), ("text", None)];
+    assert_eq!(is, expected);
+    // Letters are counted as the window counts them.
+    let h = helped("=\"😀\"&Price|", En);
+    assert_eq!(h["marks"][1]["at"], 6);
+}
+
+#[test]
+fn what_was_likely_meant_is_told() {
+    let s = Sheet::new(&[("Mennyiség", Kind::Number)], &[]);
+    let like = |text: &str, l| {
+        let f = accept(text, l, Place::Row, None, &s.known).unwrap_err();
+        f.with.get("like").and_then(|l| l.as_str()).map(String::from)
+    };
+    assert_eq!(like("=SZUMM(1)", Hu).as_deref(), Some("SZUM"));
+    assert_eq!(like("=ROUDN(1)", En).as_deref(), Some("ROUND"));
+    assert_eq!(like("=Menyiség*2", Hu).as_deref(), Some("Mennyiség"));
+    assert_eq!(like("=Xyzzyx*2", Hu), None);
+}
+
+/// Whatever stands there and wherever the caret is, there is an answer.
+#[test]
+fn help_never_fails() {
+    let signs = [
+        "=", "(", ")", ";", ",", "\"", "[", "]", "1", ".", "Price", "Price n", "ÁTLAG", "SUM", " ", "😀",
+        "{", "ő",
+    ];
+    let mut seed = 7_u64;
+    let mut next = |n: usize| {
+        seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
+        (seed >> 33) as usize % n
+    };
+    let s = Sheet::new(&[("Price", Kind::Number), ("Price net", Kind::Text)], &[]);
+    for _ in 0..20_000 {
+        let text: String = (0..next(9)).map(|_| signs[next(signs.len())]).collect();
+        let caret = next(text.encode_utf16().count() + 3);
+        let h =
+            workbook_book::formula::help(&text, caret, if next(2) == 0 { En } else { Hu }, None, &s.known);
+        for m in h["marks"].as_array().unwrap() {
+            let end = m["at"].as_u64().unwrap() + m["length"].as_u64().unwrap();
+            assert!(end as usize <= text.encode_utf16().count(), "{text}");
+        }
+    }
+}
