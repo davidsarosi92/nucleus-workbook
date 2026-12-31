@@ -7,7 +7,7 @@ What came from elsewhere:
   holder's work, AGPL-3.0-only and MIT, with third-party material of its
   own ([list](https://github.com/davidsarosi92/nucleus/blob/main/THIRD_PARTY.md)).
 
-- **The window's starters** in `app/linux/`, `app/macos/` and `app/windows/`, with the icon in them for now, are made by
+- **The window's starters** in `app/linux/`, `app/macos/` and `app/windows/` are made by
   `flutter create` of [Flutter](https://github.com/flutter/flutter) 3.50.1: © 2014 The Flutter Authors, BSD-3-Clause
   ([text](LICENSES/BSD-3-Clause.txt)). Names and settings in them are ours.
 
@@ -81,6 +81,7 @@ What came from elsewhere:
 | [futures-macro](https://crates.io/crates/futures-macro) | 0.3.34 | MIT OR Apache-2.0 |
 | [futures-task](https://crates.io/crates/futures-task) | 0.3.34 | MIT OR Apache-2.0 |
 | [futures-util](https://crates.io/crates/futures-util) | 0.3.34 | MIT OR Apache-2.0 |
+| [getrandom](https://crates.io/crates/getrandom) | 0.2.17 | MIT OR Apache-2.0 |
 | [getrandom](https://crates.io/crates/getrandom) | 0.4.4 | MIT OR Apache-2.0 |
 | [hashbrown](https://crates.io/crates/hashbrown) | 0.17.2 | MIT OR Apache-2.0 |
 | [hermit-abi](https://crates.io/crates/hermit-abi) | 0.5.3 | MIT OR Apache-2.0 |
@@ -128,6 +129,7 @@ What came from elsewhere:
 | [regex](https://crates.io/crates/regex) | 1.13.2 | MIT OR Apache-2.0 |
 | [regex-automata](https://crates.io/crates/regex-automata) | 0.4.19 | MIT OR Apache-2.0 |
 | [regex-syntax](https://crates.io/crates/regex-syntax) | 0.8.12 | MIT OR Apache-2.0 |
+| [ring](https://crates.io/crates/ring) | 0.17.14 | Apache-2.0 AND ISC |
 | [rust_xlsxwriter](https://crates.io/crates/rust_xlsxwriter) | 0.107.0 | MIT OR Apache-2.0 |
 | [rustix](https://crates.io/crates/rustix) | 1.1.7 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT |
 | [rustls](https://crates.io/crates/rustls) | 0.23.49 | Apache-2.0 OR ISC OR MIT |
@@ -166,6 +168,7 @@ What came from elsewhere:
 | [unicode-ident](https://crates.io/crates/unicode-ident) | 1.0.27 | (MIT OR Apache-2.0) AND Unicode-3.0 |
 | [untrusted](https://crates.io/crates/untrusted) | 0.9.0 | ISC |
 | [uuid](https://crates.io/crates/uuid) | 1.30.1 | Apache-2.0 OR MIT |
+| [wasi](https://crates.io/crates/wasi) | 0.11.1+wasi-snapshot-preview1 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT |
 | [wasm-bindgen](https://crates.io/crates/wasm-bindgen) | 0.2.131 | MIT OR Apache-2.0 |
 | [wasm-bindgen-macro](https://crates.io/crates/wasm-bindgen-macro) | 0.2.131 | MIT OR Apache-2.0 |
 | [wasm-bindgen-macro-support](https://crates.io/crates/wasm-bindgen-macro-support) | 0.2.131 | MIT OR Apache-2.0 |

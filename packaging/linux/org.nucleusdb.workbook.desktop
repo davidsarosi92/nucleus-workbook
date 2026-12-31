@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Nucleus Workbook
+GenericName=Spreadsheet
+GenericName[hu]=Táblázatkezelő
+Comment=A spreadsheet with a real database beneath it
+Comment[hu]=Táblázatkezelő, valódi adatbázissal az alján
+Exec=nucleus-workbook %u
+Icon=org.nucleusdb.workbook
+Terminal=false
+Categories=Office;Spreadsheet;
+MimeType=application/vnd.nucleus.workbook;x-scheme-handler/nucleus-workbook;
+StartupWMClass=org.nucleusdb.workbook

@@ -24,6 +24,12 @@ Excel files.
 | [nucleus workbench](https://github.com/davidsarosi92/nucleus-workbench) | looking into databases: developers |
 | **Nucleus Workbook** | everybody else, at a desk |
 
+## Installing it
+
+There is nothing to download yet. When there is, there will be packages for macOS, Windows and
+Linux, needing no administrator, and the program will tell of newer versions itself. How they
+are made: [docs/releasing.md](docs/releasing.md).
+
 ## Building it
 
 Rust (the version in `rust-toolchain.toml` comes by itself) and Flutter 3.50.

@@ -2100,6 +2100,7 @@ dependencies = [
  "workbook-hub",
  "workbook-share",
  "workbook-sources",
+ "workbook-update",
 ]
 
 [[package]]
@@ -2129,6 +2130,17 @@ dependencies = [
  "serde_json",
  "workbook-book",
  "workbook-keys",
+]
+
+[[package]]
+name = "workbook-update"
+version = "0.0.1"
+dependencies = [
+ "nucleus-crypto",
+ "ring",
+ "serde",
+ "serde_json",
+ "workbook-book",
 ]
 
 [[package]]

@@ -17,6 +17,8 @@ fn parts() -> Result<Registry, Taken> {
         r.add(&workbook_share::Share)?;
         r.add(&workbook_hub::Hub)?;
     }
+    #[cfg(feature = "update")]
+    r.add(&workbook_update::Update)?;
     Ok(r)
 }
 
@@ -30,5 +32,6 @@ mod tests {
         assert_eq!(all.parts().contains(&"share"), cfg!(feature = "share"));
         assert_eq!(all.parts().contains(&"ai"), cfg!(feature = "ai"));
         assert_eq!(all.parts().contains(&"sources"), cfg!(feature = "sources"));
+        assert_eq!(all.parts().contains(&"update"), cfg!(feature = "update"));
     }
 }

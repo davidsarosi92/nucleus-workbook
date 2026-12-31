@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="100 100 824 824">
+  <!-- SPDX-FileCopyrightText: 2026 Dávid Sárosi -->
+  <!-- SPDX-License-Identifier: AGPL-3.0-only -->
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="#1E7A4C"/>
+  <rect x="232" y="256" width="560" height="512" rx="44" fill="#F6FBF3"/>
+  <path d="M232 300a44 44 0 0 1 44-44h472a44 44 0 0 1 44 44v84H232z" fill="#A9E5BF"/>
+  <path d="M419 256v512M605 256v512M232 384h560M232 512h560M232 640h560" stroke="#1E7A4C" stroke-width="16" fill="none"/>
+  <rect x="419" y="512" width="186" height="128" fill="#FFC857" stroke="#123F29" stroke-width="28" stroke-linejoin="round"/>
+</svg>

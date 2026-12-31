@@ -164,7 +164,7 @@ of its own at any port, and the first one also the door assistants come to, whic
 is in `agents` within the program's data: `kept.json` (the key, the files let), `front.json` and `<process>.json` (ports, each with a lock beside it that
 tells whether it is open), `log`.
 
-An assistant that starts a program instead of connecting to an address is given `workbook-mcp`: `cargo build --release -p workbook-ai`.
+An assistant that starts a program instead of connecting to an address is given `workbook-mcp`, which is beside the program in every package (macOS: `Contents/MacOS`).
 
 The assistant in the program (`talk`) has the same tools and the same limits, and nothing else: the program asks the provider, runs the tools it answers with, and
 asks again, at most 25 times for one question. There are two dialects, Claude's Messages and the Chat Completions that OpenAI, Ollama, LM Studio and
@@ -245,8 +245,8 @@ a failure names its seed.
 program that was killed: opening its file goes on from there. Saving runs beside the work; what is changed meanwhile counts as not saved.
 Every file has a mark of the working copy it was saved from and after how many changes, so a file somebody else wrote is noticed.
 
-A window holds one workbook. A second one is a second program (`files.dart`); macOS hands a double-clicked file to the one that runs. On Windows and Linux the
-file type is registered by the installer, which is still to come.
+A window holds one workbook. A second one is a second program (`files.dart`); macOS hands a double-clicked file to the one that runs. The
+file type and the invitations' links are registered by the package (macOS: `Info.plist`; Windows: `workbook.wxs`; Linux: `packaging/linux`).
 
 ## Two people's changes of one row
 
@@ -298,7 +298,8 @@ the key in `control.json`. When the one that ran it ends, another window takes o
 what other addresses the hub is reached. A backup is made each day while it runs.
 
 On a computer that is always on, `nucleus-workbook-hub` does it without a window: `open`, then `install` to start at login, then `link` for whoever wants to share a workbook there.
-`nucleus-workbook-hub help` tells the rest. It runs from the source for now: `cargo run --release -p workbook-hub -- help`.
+`nucleus-workbook-hub help` tells the rest. It is beside the program in every package, and in one of its own. `install` puts a copy into
+`hub/program` and starts that; the copy ends when there is another in its place, and what started it starts the new one. The app sees to that after an update (`hub.renew`).
 
 ### On a device
 
@@ -372,6 +373,14 @@ Without a change here, another program can add to the core and to the window:
    ```
 
 `crates/ffi/tests/another_program.rs` does the first of these in the tests.
+
+## Newer versions
+
+`crates/update` knows a release for ours (`update.offer`), unpacks it beside the program (`update.prepare`) and starts `workbook-update`, which waits until the program has ended,
+puts the new files in the place of the old ones and starts the new one; if a part cannot be put in place, all are put back, and the next start tells why (`update.finish`).
+The window looks, tells and downloads (`updates.dart`): once a day, unless it is switched off, and never in a developer's build. While `update.pub` is empty there is nothing to look for.
+A program built on this one gives a `Channel` of its own, with its own server and key, to `WorkbookApp(updates: …)`; the `update` feature of `workbook-library` leaves it out.
+Taken over from nucleus workbench 0.8.0. How a release is made: [docs/releasing.md](docs/releasing.md).
 
 ## Texts
 

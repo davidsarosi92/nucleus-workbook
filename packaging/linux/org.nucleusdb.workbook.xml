@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2026 Dávid Sárosi -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/vnd.nucleus.workbook">
+    <comment>Nucleus Workbook</comment>
+    <comment xml:lang="hu">Nucleus Workbook munkafüzet</comment>
+    <icon name="org.nucleusdb.workbook"/>
+    <glob pattern="*.ncwb"/>
+  </mime-type>
+</mime-info>

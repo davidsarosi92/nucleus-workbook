@@ -70,6 +70,12 @@ impl Part for Hub {
             ask.as_object_mut().expect("it is one").remove("key");
             run::ask(&root, &ask)
         })?;
+        // After an update, the hub that starts by itself becomes the new one too.
+        r.command("hub.renew", |_| {
+            let me = std::env::current_exe().map_err(|e| e.to_string())?;
+            let from = me.parent().ok_or("the program has no folder")?;
+            Ok(serde_json::json!(run::renew(&root()?, from)?))
+        })?;
         // Runs it here if it is to be open and nobody runs it any more.
         r.command("hub.wake", |_| {
             let root = root()?;

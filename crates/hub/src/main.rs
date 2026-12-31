@@ -26,7 +26,7 @@ The hub of Nucleus Workbook: shared workbooks and their backups.
 
   --folder <path>  before these: another folder than this user's own";
 
-const NAME: &str = "hu.webstar.nucleus-workbook-hub";
+const NAME: &str = "org.nucleusdb.workbook.hub";
 
 fn main() -> ExitCode {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
@@ -78,17 +78,34 @@ fn main() -> ExitCode {
 
 /// Where a window is the hub now, it is waited for.
 fn forever(folder: &Path) -> Result<Value, Fault> {
-    loop {
-        match run::run(folder) {
-            Ok(()) => break,
-            Err(f) if f.code == "hub_in_use" => std::thread::sleep(Duration::from_secs(1)),
-            Err(f) => return Err(f),
+    let me = std::env::current_exe().map_err(|e| e.to_string())?;
+    let mark = || std::fs::metadata(&me).and_then(|m| Ok((m.modified()?, m.len()))).ok();
+    let (was, mut runs) = (mark(), false);
+    // Until a newer program is in this one's place.
+    while mark().is_none_or(|now| Some(now) == was) {
+        if !runs {
+            match run::run(folder) {
+                Ok(()) => runs = true,
+                Err(f) if f.code == "hub_in_use" => {}
+                Err(f) => return Err(f),
+            }
+            if runs {
+                println!("The hub is running.");
+            }
         }
+        std::thread::sleep(Duration::from_secs(1));
     }
-    println!("The hub is running.");
-    loop {
-        std::thread::park();
-    }
+    // What started it starts the new one, as it did not end well; Windows has nothing that does.
+    #[cfg(windows)]
+    let _ = Command::new(&me).arg("--folder").arg(folder).arg("run").spawn();
+    std::process::exit(3);
+}
+
+/// The program that is to start by itself: a copy in the hub's own folder, so
+/// that the app can be moved and replaced while it runs.
+fn own(folder: &Path) -> Result<PathBuf, Fault> {
+    let me = std::env::current_exe().map_err(|e| e.to_string())?;
+    run::keep_program(folder, &me)
 }
 
 fn did(what: &mut Command) -> Result<(), Fault> {
@@ -111,7 +128,7 @@ fn install(folder: &Path) -> Result<(), Fault> {
         let s = p.to_str().ok_or("a folder's name is no text")?;
         Ok(s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;"))
     };
-    let me = std::env::current_exe().map_err(|e| e.to_string())?;
+    let me = own(folder)?;
     let text = format!(
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \
          \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\"><dict>\n\
@@ -152,7 +169,7 @@ fn install(folder: &Path) -> Result<(), Fault> {
         let s = s.replace('\\', "\\\\").replace('"', "\\\"").replace('%', "%%").replace('$', "$$");
         Ok(format!("\"{s}\""))
     };
-    let me = std::env::current_exe().map_err(|e| e.to_string())?;
+    let me = own(folder)?;
     let text = format!(
         "[Unit]\nDescription=Nucleus Workbook hub\n\n[Service]\nExecStart={} --folder {} run\n\
          Restart=on-failure\n\n[Install]\nWantedBy=default.target\n",
@@ -184,7 +201,7 @@ const KEY: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
 
 #[cfg(windows)]
 fn install(folder: &Path) -> Result<(), Fault> {
-    let me = std::env::current_exe().map_err(|e| e.to_string())?;
+    let me = own(folder)?;
     let line = format!("\"{}\" --folder \"{}\" run", me.display(), folder.display());
     did(Command::new("reg").args(["add", KEY, "/v", NAME, "/t", "REG_SZ", "/f", "/d", &line]))?;
     Command::new(me).arg("--folder").arg(folder).arg("run").spawn().map_err(|e| e.to_string())?;

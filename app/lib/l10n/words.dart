@@ -5136,6 +5136,144 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'Live updates'**
   String get liveMenu;
+
+  /// No description provided for @aboutThis.
+  ///
+  /// In en, this message translates to:
+  /// **'About and licences'**
+  String get aboutThis;
+
+  /// No description provided for @aboutVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Version {v}'**
+  String aboutVersion(String v);
+
+  /// No description provided for @aboutFree.
+  ///
+  /// In en, this message translates to:
+  /// **'Free software under the GNU Affero General Public License 3.0, without any warranty.'**
+  String get aboutFree;
+
+  /// No description provided for @aboutSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Source code'**
+  String get aboutSource;
+
+  /// No description provided for @aboutProblem.
+  ///
+  /// In en, this message translates to:
+  /// **'Report a problem'**
+  String get aboutProblem;
+
+  /// No description provided for @aboutLicences.
+  ///
+  /// In en, this message translates to:
+  /// **'Licences'**
+  String get aboutLicences;
+
+  /// No description provided for @updateOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Look for new versions'**
+  String get updateOn;
+
+  /// No description provided for @updateOnText.
+  ///
+  /// In en, this message translates to:
+  /// **'Asks once a day, and sends nothing about you or your workbooks. Nothing is installed unasked.'**
+  String get updateOnText;
+
+  /// No description provided for @updateLook.
+  ///
+  /// In en, this message translates to:
+  /// **'Look now'**
+  String get updateLook;
+
+  /// No description provided for @updateNewest.
+  ///
+  /// In en, this message translates to:
+  /// **'This is the newest version.'**
+  String get updateNewest;
+
+  /// No description provided for @updateOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Version {v} is out.'**
+  String updateOut(String v);
+
+  /// No description provided for @updateComing.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading version {v}: {p}%'**
+  String updateComing(String v, int p);
+
+  /// No description provided for @updateReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Version {v} is ready. Close the other windows of the program first.'**
+  String updateReady(String v);
+
+  /// No description provided for @updateNews.
+  ///
+  /// In en, this message translates to:
+  /// **'What is new'**
+  String get updateNews;
+
+  /// No description provided for @updateGet.
+  ///
+  /// In en, this message translates to:
+  /// **'Update'**
+  String get updateGet;
+
+  /// No description provided for @updateByHand.
+  ///
+  /// In en, this message translates to:
+  /// **'Download'**
+  String get updateByHand;
+
+  /// No description provided for @updateStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get updateStop;
+
+  /// No description provided for @updateRestart.
+  ///
+  /// In en, this message translates to:
+  /// **'Restart'**
+  String get updateRestart;
+
+  /// No description provided for @updateNotNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Not now'**
+  String get updateNotNow;
+
+  /// No description provided for @errUpdateUnreachable.
+  ///
+  /// In en, this message translates to:
+  /// **'The download server cannot be reached.'**
+  String get errUpdateUnreachable;
+
+  /// No description provided for @errUpdateNone.
+  ///
+  /// In en, this message translates to:
+  /// **'For this system it has to be downloaded by hand.'**
+  String get errUpdateNone;
+
+  /// No description provided for @errUpdateMoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Move the program to the Applications folder first, and open it from there.'**
+  String get errUpdateMoved;
+
+  /// No description provided for @errUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'The update did not succeed: {why}'**
+  String errUpdate(String why);
 }
 
 class _WordsDelegate extends LocalizationsDelegate<Words> {

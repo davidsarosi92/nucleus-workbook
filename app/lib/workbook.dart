@@ -7,3 +7,4 @@ library;
 export 'src/app.dart' show WorkbookApp, WorkbookPart;
 export 'src/core.dart' show Core, CoreError;
 export 'src/book.dart' show Book;
+export 'src/updates.dart' show Channel;

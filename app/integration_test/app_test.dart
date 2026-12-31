@@ -24,6 +24,7 @@ import 'package:workbook/src/paper.dart';
 import 'package:workbook/src/print.dart';
 import 'package:workbook/src/share.dart';
 import 'package:workbook/src/sheets.dart';
+import 'package:workbook/src/updates.dart';
 import 'package:workbook/workbook.dart';
 
 /// The folder the pictures go to; empty: none are made (`DOCS.md`, Pictures).
@@ -166,7 +167,7 @@ void main() {
       language: 'hu',
       parts: [WorkbookPart(onStart: (_) => const Text('a part of its own'))],
     );
-    expect(find.text('Beépített nucleus: ${Core.engineVersion()}'), findsOneWidget);
+    expect(find.text('Névjegy és licencek'), findsOneWidget);
     expect(find.text('a part of its own'), findsOneWidget);
     expect(find.text('Új munkafüzet'), findsOneWidget);
   });
@@ -2292,6 +2293,49 @@ void main() {
     await other.close(lose: true);
     other.dispose();
     expect(t.takeException(), isNull);
+  });
+
+  testWidgets('a newer version is told of, and taken only if it is ours', (t) async {
+    // Signed by a key of this test's own.
+    const text =
+        '{"version":"99.0.0","files":{"macos-aarch64":{"name":"new.tar.gz","size":3,"sha256":"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"},"macos-x86_64":{"name":"new.tar.gz","size":3,"sha256":"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"},"linux-x86_64":{"name":"new.tar.gz","size":3,"sha256":"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"},"windows-x86_64":{"name":"new.tar.gz","size":3,"sha256":"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"}}}';
+    const signature =
+        'd28c4b519ebaa1416c1f3c6f0e6c50963b37c741d859875b7317acaa1fe95027'
+        'add9769ba70cc0c822b73a3506d800e71c1d701f637ab82adcff1f62250f6701';
+    final server = await HttpServer.bind('127.0.0.1', 0);
+    addTearDown(() => server.close(force: true));
+    var news = jsonEncode({'text': text.replaceFirst('99.0.0', '99.0.1'), 'signature': signature});
+    server.listen((q) {
+      q.response.write(q.uri.path.endsWith('update.json') ? news : 'abd');
+      q.response.close();
+    });
+    Updates.instead = Channel(
+      server: 'http://127.0.0.1:${server.port}',
+      key: 'ea4a6c63e29c520abef5507b132ec5f9954776aebebe7b92421eea691446d22c',
+    );
+    addTearDown(() => Updates.instead = null);
+    await show(t);
+    await tap(t, 'About and licences');
+    await see(t, 'Look for new versions');
+    await tap(t, 'Look now');
+    await until(t, () => find.textContaining('signature').evaluate().isNotEmpty, 'the refusal');
+    news = jsonEncode({'text': text, 'signature': signature});
+    await tap(t, 'Look now');
+    await until(t, () => find.text('Version 99.0.0 is out.').evaluate().length == 2, 'the newer one');
+    await picture(t, 'about');
+    // What comes is not what was released.
+    await t.tap(find.text('Update').last);
+    await until(t, () => find.textContaining('not the one that was released').evaluate().isNotEmpty, 'the check');
+    await tap(t, 'Licences');
+    await see(t, 'Powered by Flutter');
+    await t.tap(find.byType(BackButton).last);
+    await settle(t);
+    await t.tap(find.text('Close').last);
+    await settle(t);
+    await picture(t, 'update');
+    await tap(t, 'Not now');
+    expect(find.textContaining('99.0.0'), findsNothing);
+    expect((Core.ask('desk.settings') as Map)['updates'], containsPair('passed', '99.0.0'));
   });
 
   testWidgets('who else is here is seen, and what they change flashes', (t) async {

@@ -1127,7 +1127,13 @@ The trial's code is in `trial/` and is thrown away. What 0.2 made stays, in `cra
 **6.1 Packages and updates** — signed packages for macOS and Windows by the workbench's pattern. Unsigned ones from 1.6 on. Every package
 holds the texts of the licences and the notices of what is built in, also of the fonts (OFL-1.1), and the program shows them.
 
-**6.2 Release** — encryption and access looked at by someone from outside, a guide, templates, a name and icon clearly unlike the workbench's.
+- **Built** (2026-12-31), by the workbench's pattern: packages for three systems, the hub and the assistants' program in them, and updates signed with a key of our own.
+- **To do before it is done:** the storage, the release key, and the certificates of Apple and Microsoft, all for the holder to get ([docs/releasing.md](docs/releasing.md)).
+- **The hub that starts by itself runs from its own copy**, so that the app can be replaced under it.
+
+
+**6.2 Release** — encryption and access looked at by someone from outside, a guide, templates, a name and icon clearly unlike the workbench's. Before it: a nucleus in which a connection that breaks
+during a sync is no refusal of what was written ([#89](https://github.com/davidsarosi92/nucleus/issues/89)).
 
 ### Decisions and when they are due
 

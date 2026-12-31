@@ -3202,4 +3202,86 @@ class WordsHu extends Words {
 
   @override
   String get liveMenu => 'Élő frissítés';
+
+  @override
+  String get aboutThis => 'Névjegy és licencek';
+
+  @override
+  String aboutVersion(String v) {
+    return '$v verzió';
+  }
+
+  @override
+  String get aboutFree =>
+      'Szabad szoftver a GNU Affero General Public License 3.0 alatt, garancia nélkül.';
+
+  @override
+  String get aboutSource => 'Forráskód';
+
+  @override
+  String get aboutProblem => 'Hiba bejelentése';
+
+  @override
+  String get aboutLicences => 'Licencek';
+
+  @override
+  String get updateOn => 'Új verziók keresése';
+
+  @override
+  String get updateOnText =>
+      'Naponta egyszer kérdezi meg, és semmit nem küld Önről vagy a munkafüzeteiről. Kérés nélkül semmit nem telepít.';
+
+  @override
+  String get updateLook => 'Keresés most';
+
+  @override
+  String get updateNewest => 'Ez a legújabb verzió.';
+
+  @override
+  String updateOut(String v) {
+    return 'Megjelent a(z) $v verzió.';
+  }
+
+  @override
+  String updateComing(String v, int p) {
+    return 'A(z) $v verzió letöltése: $p%';
+  }
+
+  @override
+  String updateReady(String v) {
+    return 'A(z) $v verzió készen áll. A program többi ablakát előbb zárja be.';
+  }
+
+  @override
+  String get updateNews => 'Újdonságok';
+
+  @override
+  String get updateGet => 'Frissítés';
+
+  @override
+  String get updateByHand => 'Letöltés';
+
+  @override
+  String get updateStop => 'Leállítás';
+
+  @override
+  String get updateRestart => 'Újraindítás';
+
+  @override
+  String get updateNotNow => 'Most nem';
+
+  @override
+  String get errUpdateUnreachable => 'A letöltési kiszolgáló nem érhető el.';
+
+  @override
+  String get errUpdateNone => 'Ehhez a rendszerhez kézzel kell letölteni.';
+
+  @override
+  String get errUpdateMoved =>
+      'Előbb húzza a programot az Alkalmazások mappába, és onnan nyissa meg.';
+
+  @override
+  String errUpdate(String why) {
+    return 'A frissítés nem sikerült: $why';
+  }
 }

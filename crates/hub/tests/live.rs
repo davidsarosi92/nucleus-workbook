@@ -132,7 +132,14 @@ fn texts(c: &mut Client, sql: &str) -> Vec<Vec<Option<String>>> {
 }
 
 fn dump(c: &mut Client) -> BTreeMap<String, Vec<String>> {
-    let tables = workbook_share::copy::tables(c).unwrap();
+    let mut tables = workbook_share::copy::tables(c).unwrap();
+    // A sheet the hub refused leaves its empty table where it was made.
+    let sheets: Vec<String> = texts(c, "SELECT 's_' || replace(id::text, '-', '') FROM wb_sheet")
+        .into_iter()
+        .flatten()
+        .flatten()
+        .collect();
+    tables.retain(|t| !t.starts_with("s_") || sheets.contains(t));
     let of = |t: String| {
         let sql = format!("SELECT to_json(t)::text FROM {t} AS t");
         let rows = texts(c, &sql).into_iter().map(|mut r| r.remove(0).unwrap());
@@ -165,7 +172,10 @@ fn even(people: &[Person]) {
         if start.elapsed() > Duration::from_secs(60) {
             for p in people {
                 eprintln!("{:?}", p.live().state(0, Duration::ZERO));
+                let why = "SELECT table_name || ' ' || code || ' ' || message || ' ' || coalesce(after::text, '') FROM nc_sync_refused";
+                eprintln!("{:#?}", p.with(|b| Ok(texts(&mut client(b.engine().database()), why))));
             }
+            eprintln!("{:#?}", all[0]["wb_sheet"]);
             for (t, rows) in &all[0] {
                 for (i, a) in all.iter().enumerate().skip(1) {
                     if a.get(t) != Some(rows) {

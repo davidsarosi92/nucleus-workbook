@@ -219,6 +219,42 @@ impl Hub {
     }
 }
 
+/// Where the program is that starts by itself.
+fn program(root: &Path) -> PathBuf {
+    root.join("program").join(format!("nucleus-workbook-hub{}", std::env::consts::EXE_SUFFIX))
+}
+
+/// Puts a copy of the hub's program at `from` into its folder; says where it is.
+pub fn keep_program(root: &Path, from: &Path) -> Result<PathBuf, Fault> {
+    let to = program(root);
+    if from == to {
+        return Ok(to);
+    }
+    let folder = to.parent().expect("it has one");
+    std::fs::create_dir_all(folder).map_err(disk)?;
+    let (new, old) = (to.with_extension("new"), to.with_extension("old"));
+    std::fs::copy(from, &new).map_err(disk)?;
+    // One that runs cannot be written over on Windows, but it can be renamed.
+    let _ = std::fs::remove_file(&old);
+    if to.exists() {
+        std::fs::rename(&to, &old).map_err(disk)?;
+    }
+    std::fs::rename(&new, &to).map_err(disk)?;
+    let _ = std::fs::remove_file(&old);
+    Ok(to)
+}
+
+/// After the app was updated: the hub that starts by itself, if there is one,
+/// becomes that of `from`, the app's folder. True: it did.
+pub fn renew(root: &Path, from: &Path) -> Result<bool, Fault> {
+    let to = program(root);
+    let new = from.join(to.file_name().expect("it has one"));
+    if !to.exists() || !new.exists() || std::fs::read(&to).ok() == std::fs::read(&new).ok() {
+        return Ok(false);
+    }
+    keep_program(root, &new).map(|_| true)
+}
+
 /// The codes the one who runs the hub may answer with.
 fn known(code: &str) -> &'static str {
     ["port", "not_shared", "disk", "no_backup"].into_iter().find(|c| *c == code).unwrap_or("hub")

@@ -3293,4 +3293,87 @@ class WordsEn extends Words {
 
   @override
   String get liveMenu => 'Live updates';
+
+  @override
+  String get aboutThis => 'About and licences';
+
+  @override
+  String aboutVersion(String v) {
+    return 'Version $v';
+  }
+
+  @override
+  String get aboutFree =>
+      'Free software under the GNU Affero General Public License 3.0, without any warranty.';
+
+  @override
+  String get aboutSource => 'Source code';
+
+  @override
+  String get aboutProblem => 'Report a problem';
+
+  @override
+  String get aboutLicences => 'Licences';
+
+  @override
+  String get updateOn => 'Look for new versions';
+
+  @override
+  String get updateOnText =>
+      'Asks once a day, and sends nothing about you or your workbooks. Nothing is installed unasked.';
+
+  @override
+  String get updateLook => 'Look now';
+
+  @override
+  String get updateNewest => 'This is the newest version.';
+
+  @override
+  String updateOut(String v) {
+    return 'Version $v is out.';
+  }
+
+  @override
+  String updateComing(String v, int p) {
+    return 'Downloading version $v: $p%';
+  }
+
+  @override
+  String updateReady(String v) {
+    return 'Version $v is ready. Close the other windows of the program first.';
+  }
+
+  @override
+  String get updateNews => 'What is new';
+
+  @override
+  String get updateGet => 'Update';
+
+  @override
+  String get updateByHand => 'Download';
+
+  @override
+  String get updateStop => 'Stop';
+
+  @override
+  String get updateRestart => 'Restart';
+
+  @override
+  String get updateNotNow => 'Not now';
+
+  @override
+  String get errUpdateUnreachable => 'The download server cannot be reached.';
+
+  @override
+  String get errUpdateNone =>
+      'For this system it has to be downloaded by hand.';
+
+  @override
+  String get errUpdateMoved =>
+      'Move the program to the Applications folder first, and open it from there.';
+
+  @override
+  String errUpdate(String why) {
+    return 'The update did not succeed: $why';
+  }
 }

@@ -6,13 +6,14 @@ library;
 
 import 'dart:async';
 import 'dart:io';
-import 'dart:ui' show AppExitResponse;
+import 'dart:ui' show AppExitResponse, AppExitType;
 
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/words.dart';
+import 'about.dart';
 import 'agents.dart';
 import 'app.dart';
 import 'book.dart';
@@ -29,11 +30,13 @@ import 'share.dart';
 import 'sheets.dart';
 import 'states.dart';
 import 'unsent.dart';
+import 'updates.dart';
 
 class DeskPage extends StatefulWidget {
-  const DeskPage({super.key, required this.parts, required this.args});
+  const DeskPage({super.key, required this.parts, required this.args, required this.updates});
   final List<WorkbookPart> parts;
   final List<String> args;
+  final Channel updates;
 
   @override
   State<DeskPage> createState() => _DeskPageState();
@@ -50,6 +53,7 @@ class _DeskPageState extends State<DeskPage> {
   List<Map<String, dynamic>> left = const [];
   List<Map<String, dynamic>> shared = const [];
   Timer? hub;
+  late final updates = Updates(widget.updates);
   late final AppLifecycleListener life;
 
   Words get words => Words.of(context);
@@ -65,6 +69,7 @@ class _DeskPageState extends State<DeskPage> {
     if (Assistants.there) Assistants.begin();
     hub = Sharing.watch();
     look();
+    unawaited(_updates());
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       final files = await Handed.atStart(widget.args);
       if (!mounted || files.isEmpty) return;
@@ -77,9 +82,29 @@ class _DeskPageState extends State<DeskPage> {
   void dispose() {
     life.dispose();
     hub?.cancel();
+    updates.dispose();
     book?.dispose();
     present?.dispose();
     super.dispose();
+  }
+
+  Future<void> _updates() async {
+    if (updates.there && Sharing.there) unawaited(Core.later('hub.renew').then((_) {}, onError: (_) {}));
+    final failed = await updates.start();
+    if (failed != null && mounted) await tell(context, CoreError(failed, 'update'));
+  }
+
+  /// Ends the program, asking as always where work would be lost; the new
+  /// version is then put in its place and started.
+  Future<void> restart() async {
+    if (updates.step != UpdateStep.ready || !await leave()) return;
+    try {
+      updates.takeOver();
+    } on CoreError catch (e) {
+      if (mounted) await tell(context, e);
+      return;
+    }
+    await ServicesBinding.instance.exitApplication(AppExitType.required);
   }
 
   /// What the first page shows.
@@ -620,6 +645,19 @@ class _DeskPageState extends State<DeskPage> {
                 ],
               ),
               if (busy || (b?.working ?? false)) const LinearProgressIndicator(minHeight: 2),
+              ListenableBuilder(
+                listenable: updates,
+                builder: (context, _) {
+                  if (!updates.told) return const SizedBox.shrink();
+                  final (label, act) = ways(words, updates, restart).last;
+                  return _Notice(
+                    text: standingOf(words, updates),
+                    action: label,
+                    onAction: act,
+                    more: updates.step == UpdateStep.offered ? (words.updateNotNow, updates.pass) : null,
+                  );
+                },
+              ),
               if (b?.trouble case final e?)
                 _Notice(text: words.notSavedItself(told(words, e)), action: words.saveNow, onAction: save),
               if (b?.earlierOf case (_, final at)?)
@@ -753,7 +791,10 @@ class _DeskPageState extends State<DeskPage> {
             ],
             for (final p in widget.parts) ?p.onStart?.call(context),
             const SizedBox(height: 12),
-            Text(words.engine(Core.engineVersion()), style: TextTheme.of(context).bodySmall),
+            TextButton(
+              onPressed: () => showAboutThis(context, updates, restart: restart),
+              child: Text(words.aboutThis),
+            ),
           ],
         ),
       ),

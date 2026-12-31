@@ -1,0 +1,22 @@
+[package]
+name = "workbook-update"
+description = "Newer versions: known for ours, made ready, and put in the place of the old one"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "workbook-update"
+path = "src/main.rs"
+
+[dependencies]
+nucleus-crypto.workspace = true
+ring.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+workbook-book.workspace = true

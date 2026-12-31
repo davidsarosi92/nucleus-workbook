@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../l10n/words.dart';
 import 'desk.dart';
+import 'updates.dart';
 
 /// What a program built on this one adds to its window. Its commands are
 /// added to the core, in Rust.
@@ -19,9 +20,12 @@ class WorkbookPart {
 }
 
 class WorkbookApp extends StatelessWidget {
-  const WorkbookApp({super.key, this.parts = const [], this.locale, this.args = const []});
+  const WorkbookApp({super.key, this.parts = const [], this.locale, this.args = const [], this.updates = Channel.own});
 
   final List<WorkbookPart> parts;
+
+  /// Where its newer versions come from.
+  final Channel updates;
 
   /// What the program was started with: files to open.
   final List<String> args;
@@ -44,7 +48,7 @@ class WorkbookApp extends StatelessWidget {
     darkTheme: ThemeData(
       colorScheme: .fromSeed(seedColor: _green, brightness: .dark),
     ),
-    home: DeskPage(parts: parts, args: args),
+    home: DeskPage(parts: parts, args: args, updates: updates),
   );
 }
 

@@ -34,6 +34,9 @@ None yet. Later, the newest release.
 
 There is no release yet. The program speaks to no network but this computer's own, unless its user adds a data source in a database elsewhere, lets an assistant answer, or shares or joins a workbook. In scope today:
 
+- **Updates.** Once a day, unless switched off, the program asks for the newest version, and sends nothing but that question. A new version is downloaded only when the user
+  says so, and opened only if its Ed25519 signature is ours and its size and SHA-256 are those signed. It replaces the program's own files, with the user's rights. While there is no
+  release key, none of this happens.
 - **Opening a workbook** (`crates/book/src/file.rs`, `only_data.rs`), also one that is only compared with: a file from elsewhere is
   looked at before anything in it can run, and is refused if it holds more than a workbook's data.
 - **Importing a file** (`crates/exchange`): Excel, CSV and JSON files from elsewhere are read by our own code on top of
