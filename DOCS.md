@@ -87,8 +87,11 @@ in `with`, what the window needs besides to say it in the user's language.
 | `column.bring_over` of such a `column`, the `other`, in a `language` | a new column after it, with an `XLOOKUP`; its id |
 | `states.take_back` of a `book` `with` another, `what` | makes something of it as it is in the other, in one change: a `sheet`, a `column`, or `rows` (`changed` with the columns, `new`, `gone`). Code `cannot_come_back`: it is not there any more |
 | `sources.look` at a place, `from`, with a `password` and whether to `keep` it | what can be shown there: a file's sheets (`id`, `name`), a database's tables (`schema`, `name`). It is what agrees to the place |
-| `sources.add` to a `book`, `from`, with a `name`, `every` so many minutes or null | the new `sheet`; in `is` how many rows are `new` and values `unfit`; the columns `left_out` |
+| `sources.add` to a `book`, `from`, maybe to `work` on it, with a `name`, `every` so many minutes or null | the new `sheet`; in `is` how many rows are `new` and values `unfit`; the columns `left_out` |
 | `sources.renew` of a `sheet`, maybe `from` another place | in `is` how many rows are `new`, `changed`, `gone`, or null if a file is as it was. Codes `not_agreed` unless `agree`, `needs_password`, `unreachable`, `no_file`, `no_table` |
+| `sources.send` of a `sheet` | writes into the database what waits; how many `waits` still, and how many `asks`. `sources.waits` only counts them |
+| `sources.questions` of a `sheet` | one's own values that were not taken: `row`, `column`, `name` of the row, `was`, `mine`, `now`, `why` it was refused, or `gone`, the key of a row that is no longer there |
+| `sources.answer` with `which`, a list of `[row, column, now]`, and `over` | writes one's own where the cell still holds `now`, or lets them go |
 | `sources.every` of a `sheet`, `sources.unlink` | how often the window reads it again; the sheet becomes one like any other |
 | `page.fill` of a `view` by a `form`, `from`, `count`, in a `language` | for each row the text of each block, `null` where a line has only empty places |
 | `book.compare` of a `path`, `how`, its sheet `at` | how it differs from the sheet it goes `into`: how many are `new`, `changed`, `same`, `gone`, the first of them, and by which `key` |
@@ -130,6 +133,7 @@ A page (`set_page` of a `sheet`, `delete_page`; `crates/book/src/page.rs`) has a
 A place, `from`, has a `kind`: `book` with a `path` and a `sheet`, or `postgres` or `nucleus` with `host`, `port`, `database`, `user`, `tls` (`verify`, `unverified`, `off`), `schema` and `table`.
 A sheet's `link` in `book.describe` has it, with when it was read (`at`, seconds since 1970) and `every`; its columns that are from there are `drawn`, and to write them is refused with `from_source`
 (`crates/book/src/link.rs`). A row's id is a hash of the sheet's and of the row's key there. Times with a zone are shown in this computer's.
+A sheet that is worked on (`link.work`; `crates/book/src/work.rs`) keeps each row's key in a field of its table that no column shows. `wb_waits` has the cells that are not in the database yet, with what it had there, and the questions.
 The test needs PostgreSQL's programs for its part and leaves it out without them; with `NEED_POSTGRES` set it fails instead.
 
 An area is `top`, `left`, `bottom`, `right`, by numbers as seen, the last two not in it. `how` says how values are typed: the `language`, the name of a new `column`,

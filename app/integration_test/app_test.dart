@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Dávid Sárosi
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
@@ -167,7 +168,9 @@ void main() {
     // By itself, after a change.
     final book = (t.state(find.byType(DeskPage)) as dynamic).book as Book;
     book.change({'what': 'add_sheet', 'name': 'Second'});
-    await see(t, 'Not saved');
+    // The word is there for two seconds only: a slow machine may miss it.
+    expect(book.unsaved, isTrue);
+    await until(t, () => !book.unsaved, 'it saves itself');
     await see(t, 'Saved');
     expect(file.readAsBytesSync(), isNot(before));
     // Another goes into another window.
@@ -1750,6 +1753,96 @@ void main() {
     of('book.close', {'lose': true});
     expect(t.takeException(), isNull);
   });
+
+  // The other program: made by `cargo test`, or `cargo build -p workbook-sources --example shop`.
+  File shop() {
+    // The program under test is somewhere below the repository.
+    var at = File(Platform.resolvedExecutable).parent;
+    while (!File('${at.path}/Cargo.lock').existsSync() && at.path != at.parent.path) {
+      at = at.parent;
+    }
+    return File('${at.path}/target/debug/examples/shop${Platform.isWindows ? '.exe' : ''}');
+  }
+
+  testWidgets('a table of a database is worked on, while another program does too', (t) async {
+    final other = await t.runAsync(() => Process.start(shop().path, const []));
+    addTearDown(other!.kill);
+    final lines = StreamIterator(other.stdout.transform(utf8.decoder).transform(const LineSplitter()));
+    Future<String> line() async => (await t.runAsync(() async => await lines.moveNext() ? lines.current : ''))!;
+    Future<void> there(String sql) async {
+      other.stdin.writeln(sql);
+      expect(await line(), 'done');
+    }
+
+    final port = await line();
+    await show(t);
+    await tap(t, 'New workbook');
+    await settle(t);
+    await t.tap(find.byTooltip('Data source…'));
+    await see(t, 'Data from elsewhere');
+    await tap(t, 'nucleus');
+    await settle(t);
+    final fields = find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField));
+    for (final (i, text) in ['127.0.0.1', port, 'nucleus', 'clerk', 'open'].indexed) {
+      await t.enterText(fields.at(i), text);
+    }
+    await t.pump();
+    await tap(t, 'Connect');
+    await see(t, 'Which table?');
+    await tap(t, 'Work on this table: what I write here goes into the database too');
+    await settle(t);
+    await picture(t, 'work-open');
+    await tap(t, 'Show it');
+    await until(t, () => find.textContaining('what you write goes there too').evaluate().isNotEmpty, 'the sheet');
+    SheetViewState s() => t.state(find.byType(SheetView).last);
+    await until(t, () => s().rows == 5, 'its rows');
+    Map waits() => s().book.ask('sources.waits', {'sheet': s().book.sheets.last['id']}) as Map;
+    Future<void> put(int row, int column, String text) async {
+      s().grid.go(row, column);
+      await type(t, text);
+    }
+
+    // What is written goes by itself.
+    await put(0, 2, '115');
+    await until(t, () => waits()['waits'] == 0, 'it goes');
+    // Meanwhile the other writes two cells, and we write them too; one the database does not take.
+    await there("UPDATE stock SET pieces = 320 WHERE id = 2");
+    await there("UPDATE stock SET shelf = 'C7' WHERE id = 4");
+    await put(1, 2, '335');
+    await put(3, 4, 'B2');
+    await put(2, 2, '-5');
+    await until(t, () => find.text('To review: 3').evaluate().isNotEmpty, 'the questions');
+    expect(all(s()), contains('Nut M8\t320'));
+    await picture(t, 'work');
+    await tap(t, 'To review: 3');
+    await see(t, 'Changes to review');
+    await picture(t, 'work-review');
+    // Any of the three can be the last, and that one is only reached by scrolling.
+    final mine = find.text('Overwrite with mine').first;
+    await t.ensureVisible(mine);
+    await settle(t);
+    await t.tap(mine);
+    await until(t, () => waits()['waits'] == 0 && waits()['asks'] == 2, 'the answer goes');
+    await tap(t, 'Keep what is there for all');
+    await tap(t, 'Close');
+    await settle(t);
+    expect(find.textContaining('To review').evaluate(), isEmpty);
+    // The first asked about, by its place in the table, was one of the two.
+    await tap(t, 'Refresh');
+    await settle(t);
+    final now = all(s());
+    expect(now.contains('Nut M8\t335') != now.contains('0.12\tB2'), isTrue, reason: now);
+    expect(now, contains('Bolt M8\t115'));
+
+    // The database is gone: work goes on, and waits.
+    other.kill();
+    await t.runAsync(() => other.exitCode);
+    await put(4, 2, '200');
+    await until(t, () => find.textContaining('could not be refreshed').evaluate().isNotEmpty, 'why');
+    expect(find.text('1 cell waits to be sent'), findsOneWidget);
+    await picture(t, 'work-offline');
+    expect(t.takeException(), isNull);
+  }, skip: !shop().existsSync());
 
   testWidgets('a file that comes again changes only what differs', (t) async {
     final file = '${dir.path}/Prices.csv';

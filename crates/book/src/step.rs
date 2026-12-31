@@ -20,6 +20,7 @@ use crate::place::Place;
 use crate::style::{self, Style, Target};
 use crate::summary::Shape;
 use crate::when::{self, Condition, Named};
+use crate::work;
 
 /// The format of the tables below. A higher one was made by a newer program.
 pub const VERSION: u32 = 1;
@@ -61,7 +62,7 @@ pub fn prepare(e: &mut Engine) -> Result<(), Fault> {
         return e.together(|e| {
             TABLES
                 .iter()
-                .chain([&VIEWS, &SOURCES, &SUMMARIES, &page::PAGES, &FORMULAS])
+                .chain([&VIEWS, &SOURCES, &SUMMARIES, &page::PAGES, &FORMULAS, &work::TABLE])
                 .chain(&when::TABLES)
                 .try_for_each(|sql| e.rows(sql, &[]).map(drop))?;
             style::tables().iter().try_for_each(|sql| e.rows(sql, &[]).map(drop))
@@ -75,6 +76,7 @@ pub fn prepare(e: &mut Engine) -> Result<(), Fault> {
     }
     e.rows(VIEWS, &[])?;
     e.rows(SOURCES, &[])?;
+    e.rows(work::TABLE, &[])?;
     e.rows(SUMMARIES, &[])?;
     e.rows(page::PAGES, &[])?;
     e.rows(FORMULAS, &[])?;
@@ -225,7 +227,7 @@ const FEW: usize = 200;
 pub const KEYS: usize = 10_000;
 
 /// Rows in one statement.
-const MANY: usize = 200_000;
+pub(crate) const MANY: usize = 200_000;
 
 /// Ids as the database reads a list.
 pub fn list(ids: impl IntoIterator<Item = Id>) -> String {

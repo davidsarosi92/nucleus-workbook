@@ -76,6 +76,7 @@ fn is_ours(t: &str) -> bool {
             | "wb_formula"
             | "wb_named"
             | "wb_when"
+            | "wb_waits"
     ) || is_named(t, "s_")
 }
 

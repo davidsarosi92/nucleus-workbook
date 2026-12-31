@@ -738,7 +738,7 @@ A sheet can show another's data to compute with, without ever writing to it.
 - **Agreed to on each computer:** a workbook that comes from elsewhere connects nowhere until its user says so once, for each place.
 - **A database's password** is in the keychain; in a shared workbook at the hub only, never on the users' devices.
 - The hub reads a database with one account, so everyone in the workbook sees what that account sees; the program says so when a source is added.
-- A data source is never written to. To edit a database's tables, a workbook is opened **on** it (§15).
+- A data source is never written to, unless a table is opened to work on it (§15).
 - A source is an addition: a workbook without one is complete, and one whose source is gone still opens.
 
 ## 18. Importing again, summaries, charts, documents
@@ -1073,6 +1073,10 @@ The trial's code is in `trial/` and is thrown away. What 0.2 made stays, in `cra
 - *Decided:* reading again is a change like any other and can be undone. If nothing differs, only the date is new.
 
 **3.4 Working on a database** — §15: open tables as sheets, write back single cells, D5's question; nucleus, then PostgreSQL. *Done when* two programs editing one table lose nothing.
+- **Done** (2026-12-31), on nucleus and PostgreSQL 18. In the test another program adds ones to a cell while this one adds thousands to the same: in every run the sum was exactly what both had added, with about a hundred questions asked.
+- *Decided:* a table is opened to work on when it is added, on a sheet of its own; the rest of the workbook is as ever. What is written waits in the workbook with what the cell held before, so that it outlasts a lost connection, a crash and a saved file.
+- *Decided:* one cell is one `UPDATE`, which names the key and what the cell has to hold still. The key, and what the database computes, cannot be written. Undo is a change like any other and is written back too; what is read from the database is not undone.
+- *Left for later, by use:* adding and deleting rows, live changes from nucleus (now at intervals, from a minute up), a filtered part of a large table, and the workbook's own things kept in the database.
 
 **3.5 AI** — providers behind one interface (own key, a local model; subscriptions where allowed, after reading the terms); formula, explain, ask, tidy, fill in, build; proposals as commands to be approved, for MCP as well. *Done when* a proposal can be accepted in part and undone in one step, and texts in cells that give orders change nothing.
 

@@ -25,7 +25,7 @@ use crate::style::Style;
 use crate::workbook::Workbook;
 
 /// Where a sheet is from.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Link {
     /// The place, as the part that reads it has it.
     pub from: Value,
@@ -37,6 +37,13 @@ pub struct Link {
     /// By what the part knows that nothing changed there.
     #[serde(default)]
     pub mark: Option<String>,
+    /// It is worked on: what is written into it is written there too. The
+    /// field of the sheet's table that has what each row is known by there.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub key: Option<String>,
+    /// Columns that cannot be written there, by their names there.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fixed: Vec<String>,
 }
 
 /// What was read there.
@@ -46,6 +53,8 @@ pub struct Drawn {
     pub columns: Vec<(String, Kind)>,
     /// The rows, each with what it is known by there: no two have the same.
     pub rows: Vec<(String, Row)>,
+    /// Columns that cannot be written there: the key, what is computed.
+    pub fixed: Vec<String>,
 }
 
 /// What reading again changed.
@@ -62,7 +71,7 @@ pub struct Renewed {
 }
 
 /// A row's id: the same one whenever it is read into this sheet.
-fn id_of(sheet: Id, key: &str) -> Id {
+pub(crate) fn id_of(sheet: Id, key: &str) -> Id {
     let hash = sha256(&[&sheet.0[..], key.as_bytes()].concat());
     let mut b: [u8; 16] = hash[..16].try_into().expect("sixteen of thirty-two");
     // A UUID of its own making, version 8.
@@ -112,6 +121,22 @@ impl Workbook {
 
     /// Makes a sheet of what was read, linked to where it is.
     pub fn add_link(&mut self, name: &str, drawn: Drawn, link: Link) -> Result<(Id, Renewed), Fault> {
+        self.add_drawn(name, drawn, link, false)
+    }
+
+    /// The same, to be worked on: what is written into it waits to be written
+    /// there. The rows have to be known by a key.
+    pub fn add_worked(&mut self, name: &str, drawn: Drawn, link: Link) -> Result<(Id, Renewed), Fault> {
+        self.add_drawn(name, drawn, link, true)
+    }
+
+    fn add_drawn(
+        &mut self,
+        name: &str,
+        drawn: Drawn,
+        mut link: Link,
+        work: bool,
+    ) -> Result<(Id, Renewed), Fault> {
         let kinds: Vec<Kind> = drawn.columns.iter().map(|c| c.1).collect();
         let (keys, rows, unfit) = fitted(drawn.rows, &kinds);
         let mut table = table_of(name, drawn.columns, vec![]);
@@ -119,12 +144,22 @@ impl Workbook {
         let (mut steps, ids) = self.new_sheets(vec![table])?;
         let sheet = ids[0];
         let mut fields = vec![];
+        let key = work.then(|| format!("c_{}", Id::new().plain()));
+        link.key.clone_from(&key);
+        link.fixed = drawn.fixed;
         for s in &mut steps {
             match s {
                 Step::Column(c) => fields.push((c.field.clone(), c.kind)),
                 Step::Source { source: Some(s), .. } => s.link = Some(link.clone()),
                 _ => {}
             }
+        }
+        if let Some(field) = key {
+            // After the sheet's table, which is made by the first of them.
+            let at =
+                steps.iter().rposition(|s| matches!(s, Step::Field { .. })).map_or(steps.len(), |i| i + 1);
+            steps.insert(at, Step::Field { sheet, field: field.clone(), kind: Kind::Text });
+            fields.push((field, Kind::Text));
         }
         let new = rows.len();
         let places = Place::between(None, None, new).ok_or("no room for rows")?;
@@ -133,7 +168,10 @@ impl Workbook {
             .iter()
             .zip(places)
             .zip(rows)
-            .map(|((key, place), values)| Kept { id: id_of(sheet, key), place, values })
+            .map(|((key, place), mut values)| {
+                values.extend(work.then(|| Some(key.clone())));
+                Kept { id: id_of(sheet, key), place, values }
+            })
             .collect();
         if !rows.iter().all(|r| seen.insert(r.id)) {
             return Err("two rows are known by the same".into());
@@ -147,7 +185,17 @@ impl Workbook {
 
     /// Writes what differs from what is there now, as one change that can be
     /// taken back. If nothing does, only the moment is kept.
-    pub fn renew_link(&mut self, sheet: Id, drawn: Drawn, link: Link) -> Result<Renewed, Fault> {
+    pub fn renew_link(&mut self, sheet: Id, drawn: Drawn, mut link: Link) -> Result<Renewed, Fault> {
+        link.fixed.clone_from(&drawn.fixed);
+        link.key = self.key_field(sheet).map(Into::into);
+        if link.key.is_some() {
+            self.renew_worked(sheet, drawn, link)
+        } else {
+            self.renew(sheet, drawn, link)
+        }
+    }
+
+    pub(crate) fn renew(&mut self, sheet: Id, drawn: Drawn, link: Link) -> Result<Renewed, Fault> {
         self.sheet(sheet)?;
         let source = self.source(sheet).filter(|s| s.link.is_some()).cloned();
         let source = source.ok_or_else(|| Fault::new("no_link", "it is from nowhere".into()))?;
@@ -164,7 +212,7 @@ impl Workbook {
             return Err("two rows are known by the same".into());
         }
         let table = table_of("", columns, rows);
-        let again = Again { table, ids: Some(ids), delete: true, ..Again::default() };
+        let again = Again { table, ids: Some(ids.clone()), delete: true, ..Again::default() };
         let (mut steps, d) = self.steps_again(sheet, again)?;
         let changed: HashSet<usize> = d.cells.iter().map(|c| c.0).collect();
         let renewed = Renewed { new: d.new.len(), changed: changed.len(), gone: d.gone.len(), unfit };
@@ -177,11 +225,21 @@ impl Workbook {
             }
             _ => true,
         });
+        if let Some(field) = &link.key {
+            let by: HashMap<Id, &String> = ids.iter().copied().zip(&keys).collect();
+            for s in &mut steps {
+                if let Step::Insert { fields, rows, .. } = s {
+                    fields.push((field.clone(), Kind::Text));
+                    rows.iter_mut().for_each(|r| r.values.push(by.get(&r.id).map(|k| (*k).clone())));
+                }
+            }
+        }
+        let worked = link.key.is_some();
         now.link = Some(link);
-        let nothing = steps.is_empty();
+        let nothing = steps.is_empty() || worked;
         steps.push(Step::Source { sheet, source: Some(now) });
         if nothing {
-            self.go(steps)?;
+            self.go_from(steps, Some(sheet), |_| Ok(()))?;
         } else {
             self.done_from("renew", steps, Some(sheet))?;
         }
@@ -214,15 +272,20 @@ impl Workbook {
     /// Refuses to write what is from elsewhere.
     pub(crate) fn check_drawn(&self, steps: &[Step]) -> Result<(), Fault> {
         let no = || Err(Fault::new("from_source", "it is from a data source, and only read".into()));
+        let lines = || Err(Fault::new("its_rows", "rows are added and deleted in the database only".into()));
         for s in steps {
             match s {
                 Step::Insert { sheet, .. } | Step::Delete { sheet, .. } if self.link(*sheet).is_some() => {
-                    return no();
+                    return if self.key_field(*sheet).is_some() { lines() } else { no() };
                 }
                 Step::Cells { sheet, field, .. } => {
                     let drawn = self.drawn(*sheet);
                     let is = |c: &&Column| c.field == *field || c.marks.as_ref() == Some(field);
+                    if self.is_fixed(*sheet, field) {
+                        return Err(Fault::new("its_key", "the database does not let it be written".into()));
+                    }
                     if !drawn.is_empty()
+                        && self.key_field(*sheet).is_none()
                         && self.every_column(*sheet).filter(is).any(|c| drawn.contains(&c.id))
                     {
                         return no();
@@ -246,6 +309,9 @@ impl Workbook {
 
     /// For the window.
     pub(crate) fn describe_link(&self, sheet: Id) -> Value {
-        self.link(sheet).map_or(Value::Null, |l| json!({"from": l.from, "at": l.at, "every": l.every}))
+        self.link(sheet).map_or(
+            Value::Null,
+            |l| json!({"from": l.from, "at": l.at, "every": l.every, "work": l.key.is_some()}),
+        )
     }
 }

@@ -2225,7 +2225,7 @@ class WordsHu extends Words {
 
   @override
   String get srcText =>
-      'Egy másik munkafüzet vagy adatbázis táblája külön lapon jelenik meg. Itt csak olvasható, a forrásba a program soha nem ír.';
+      'Egy másik munkafüzet vagy adatbázis táblája külön lapon jelenik meg. Csak olvasható, és a forrásba semmi nem kerül, hacsak nem munkára nyit meg egy táblát.';
 
   @override
   String get srcBook => 'Másik munkafüzet';
@@ -2404,4 +2404,78 @@ class WordsHu extends Words {
   String errSourceRows(int n) {
     return 'Legfeljebb $n sor olvasható be. Kérjen az adatbázis gazdájától szűkebb nézetet.';
   }
+
+  @override
+  String get srcWork =>
+      'Ezen a táblán dolgozom: amit itt beírok, az az adatbázisba is bekerül';
+
+  @override
+  String get srcWorkText =>
+      'Csak a módosított cellák kerülnek át, és csak akkor, ha közben más nem írta át őket. Sorokat felvenni és törölni itt nem lehet.';
+
+  @override
+  String srcWorkFrom(String place, String when) {
+    return 'Adatbázis: $place · $when állapot · amit beír, oda is bekerül';
+  }
+
+  @override
+  String srcWaits(int n) {
+    return '$n cella vár küldésre';
+  }
+
+  @override
+  String srcReview(int n) {
+    return 'Átnézendő: $n';
+  }
+
+  @override
+  String get srcReviewTitle => 'Átnézendő módosítások';
+
+  @override
+  String get srcReviewText =>
+      'Ezek a saját módosításai nem kerültek be az adatbázisba. A cellákban most az látszik, ami az adatbázisban van.';
+
+  @override
+  String get srcMine => 'Az öné';
+
+  @override
+  String get srcTheirs => 'Most ez van ott';
+
+  @override
+  String get srcOverwrite => 'Felülírás az enyémmel';
+
+  @override
+  String get srcTryAgain => 'Újra';
+
+  @override
+  String get srcLetGo => 'Maradjon, ami ott van';
+
+  @override
+  String get srcLetGoAll => 'Mindenhol maradjon, ami ott van';
+
+  @override
+  String get srcFirst => 'Közben más is módosította.';
+
+  @override
+  String get srcRowGone => 'A sort közben törölték.';
+
+  @override
+  String srcRefused(String why) {
+    return 'Az adatbázis nem fogadta el: $why';
+  }
+
+  @override
+  String get srcEmpty => '(üres)';
+
+  @override
+  String get errItsRows =>
+      'Ez egy adatbázis táblája: sorokat felvenni és törölni itt nem lehet.';
+
+  @override
+  String get errItsKey =>
+      'Ezt az oszlopot az adatbázis nem engedi módosítani, mert ez azonosítja a sort, vagy ott számítódik.';
+
+  @override
+  String get errNoKey =>
+      'Ennek a táblának nincs kulcsa, ezért csak olvasásra nyitható meg.';
 }

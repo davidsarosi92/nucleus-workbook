@@ -42,6 +42,7 @@ pub mod template;
 mod typed;
 mod when;
 mod withheld;
+mod work;
 mod workbook;
 
 pub use again::{Again, Difference, Key, Source, To};
@@ -68,6 +69,7 @@ pub use summary::{
     Summary,
 };
 pub use typed::{Language, between, later};
+pub use work::{Question, Sent, Waiting};
 pub use workbook::{Change, Set, Workbook};
 
 /// The core's own part.

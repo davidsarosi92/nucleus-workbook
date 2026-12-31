@@ -36,7 +36,11 @@ FLUTTER = [
     ("flutter analyze", APP),
 ]
 # A test that hangs is to be told, not waited for.
-WINDOW = [(f"flutter test integration_test/app_test.dart -d {DEVICE} --timeout 120s", APP)]
+WINDOW = [
+    # The other program of a test of the window.
+    ("cargo build --locked -p workbook-sources --example shop", ROOT),
+    (f"flutter test integration_test/app_test.dart -d {DEVICE} --timeout 120s", APP),
+]
 OTHER = [
     (f"{sys.executable} scripts/cla.py selftest", ROOT),
     (f"{sys.executable} tools/third_party.py check", ROOT),

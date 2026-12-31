@@ -64,7 +64,8 @@ There is no release yet. The program speaks to no network but this computer's ow
 - **Data sources** (`crates/sources`): a sheet can name another workbook's file or a database. A workbook from elsewhere may name any, so nothing is
   opened or connected to before the user of this computer has agreed to that very place: the file, or the server, port, database, user and way of
   encrypting. What they agreed to is in `settings.json`. A database is read in a transaction that can only read. Its certificate is checked unless
-  the user chooses otherwise; on this computer itself a connection may be unencrypted. The place is in the workbook for anyone who has its file; a password never is: it is in the
+  the user chooses otherwise. Only of a table that its user has opened to work on are cells written, one by one, with that user's own login; the program's locks and
+  hidden cells do not hold for whoever reaches the database another way; on this computer itself a connection may be unencrypted. The place is in the workbook for anyone who has its file; a password never is: it is in the
   system's keychain if the user asks for that, else in memory until the program ends. What was read is in the workbook like any other data.
 - **A password** seals the file and that folder. Names of files and when they were worked on are not secret: `about.json`, `recent.json`.
 

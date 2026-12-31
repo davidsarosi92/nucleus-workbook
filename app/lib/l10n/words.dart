@@ -3532,7 +3532,7 @@ abstract class Words {
   /// No description provided for @srcText.
   ///
   /// In en, this message translates to:
-  /// **'A table of another workbook or a database is shown on a sheet of its own. It is only read here, and nothing is ever written to the source.'**
+  /// **'A table of another workbook or a database is shown on a sheet of its own. It is only read, and nothing is written to the source, unless you open a table to work on it.'**
   String get srcText;
 
   /// No description provided for @srcBook.
@@ -3834,6 +3834,126 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'At most {n} rows can be read. Ask whoever looks after the database for a narrower view.'**
   String errSourceRows(int n);
+
+  /// No description provided for @srcWork.
+  ///
+  /// In en, this message translates to:
+  /// **'Work on this table: what I write here goes into the database too'**
+  String get srcWork;
+
+  /// No description provided for @srcWorkText.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the cells you change are written, and only if nobody else has changed them meanwhile. Rows cannot be added or deleted here.'**
+  String get srcWorkText;
+
+  /// No description provided for @srcWorkFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'Database: {place} · as of {when} · what you write goes there too'**
+  String srcWorkFrom(String place, String when);
+
+  /// No description provided for @srcWaits.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 cell waits to be sent} other{{n} cells wait to be sent}}'**
+  String srcWaits(int n);
+
+  /// No description provided for @srcReview.
+  ///
+  /// In en, this message translates to:
+  /// **'To review: {n}'**
+  String srcReview(int n);
+
+  /// No description provided for @srcReviewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Changes to review'**
+  String get srcReviewTitle;
+
+  /// No description provided for @srcReviewText.
+  ///
+  /// In en, this message translates to:
+  /// **'These changes of yours did not get into the database. The cells show what the database has now.'**
+  String get srcReviewText;
+
+  /// No description provided for @srcMine.
+  ///
+  /// In en, this message translates to:
+  /// **'Yours'**
+  String get srcMine;
+
+  /// No description provided for @srcTheirs.
+  ///
+  /// In en, this message translates to:
+  /// **'There now'**
+  String get srcTheirs;
+
+  /// No description provided for @srcOverwrite.
+  ///
+  /// In en, this message translates to:
+  /// **'Overwrite with mine'**
+  String get srcOverwrite;
+
+  /// No description provided for @srcTryAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get srcTryAgain;
+
+  /// No description provided for @srcLetGo.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep what is there'**
+  String get srcLetGo;
+
+  /// No description provided for @srcLetGoAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep what is there for all'**
+  String get srcLetGoAll;
+
+  /// No description provided for @srcFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Somebody else changed it meanwhile.'**
+  String get srcFirst;
+
+  /// No description provided for @srcRowGone.
+  ///
+  /// In en, this message translates to:
+  /// **'The row was deleted meanwhile.'**
+  String get srcRowGone;
+
+  /// No description provided for @srcRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'The database did not take it: {why}'**
+  String srcRefused(String why);
+
+  /// No description provided for @srcEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'(empty)'**
+  String get srcEmpty;
+
+  /// No description provided for @errItsRows.
+  ///
+  /// In en, this message translates to:
+  /// **'This is a table of a database: rows cannot be added or deleted here.'**
+  String get errItsRows;
+
+  /// No description provided for @errItsKey.
+  ///
+  /// In en, this message translates to:
+  /// **'The database does not let this column be changed: it identifies the row, or is computed there.'**
+  String get errItsKey;
+
+  /// No description provided for @errNoKey.
+  ///
+  /// In en, this message translates to:
+  /// **'This table has no key, so it can only be opened for reading.'**
+  String get errNoKey;
 }
 
 class _WordsDelegate extends LocalizationsDelegate<Words> {

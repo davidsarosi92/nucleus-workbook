@@ -300,6 +300,202 @@ fn a_database(w: &Window, place: Value, sql: &mut dyn FnMut(&str)) {
     assert_eq!(w.rows(&book, sheet).len(), 2, "the last copy");
 }
 
+/// Another program's connection: gives a statement's rows.
+type Other = Box<dyn FnMut(&str) -> Vec<Vec<Option<String>>> + Send>;
+
+/// Working on a table, while another program does too.
+fn worked(w: &Window, place: &Value, connect: &dyn Fn() -> Other) {
+    let mut sql = connect();
+    for s in [
+        "CREATE TABLE stock (id integer PRIMARY KEY, name varchar(6) NOT NULL, n numeric(8,2), day date, \
+         at timestamptz, ok boolean, part integer CHECK (part < 100), weight double precision)",
+        "INSERT INTO stock VALUES (1, 'Bolt', 10, '2026-12-31', '2026-07-01 12:00:00.5+00', true, 1, 0.1), \
+         (2, 'Nut', 20, NULL, NULL, NULL, 2, 1e21), (3, '', 30, NULL, NULL, false, 3, NULL)",
+        "CREATE TABLE plain (word text)",
+    ] {
+        sql(s);
+    }
+    let all = w.ask("sources.look", json!({"from": place}));
+    let of = |name: &str| {
+        let t = all.as_array().unwrap().iter().find(|t| t["name"] == *name).unwrap().clone();
+        let mut p = place.clone();
+        (p["schema"], p["table"]) = (t["schema"].clone(), t["name"].clone());
+        p
+    };
+    let book = w.ask("book.new", json!({}));
+    let q = json!({"book": book, "from": of("plain"), "name": "plain", "work": true});
+    refused(w.try_ask("sources.add", q), "no_key");
+    let sheet = w.ask("sources.add", json!({"book": book, "from": of("stock"), "name": "stock", "work": true}))
+        ["sheet"]
+        .clone();
+    let d = w.sheet(&book, &sheet);
+    assert_eq!(d["link"]["work"], true);
+    assert_eq!(d["columns"].as_array().unwrap().len(), 8, "the key's own field is not shown");
+    let column = |name: &str| {
+        let all = d["columns"].as_array().unwrap();
+        all.iter().find(|c| c["name"] == *name).unwrap()["id"].clone()
+    };
+    let row = |id: &str| ids(w, &book, &sheet)[id].clone();
+    let try_set = |id: &str, name: &str, value: Value| {
+        let c = json!({"row": row(id), "column": column(name), "value": value});
+        let c = json!({"what": "set_cells", "sheet": sheet, "cells": [c]});
+        w.try_ask("book.change", json!({"book": book, "change": c}))
+    };
+    let set = |id: &str, name: &str, value: Value| drop(try_set(id, name, value).unwrap());
+    let q = json!({"book": book, "sheet": sheet});
+    let send = || w.ask("sources.send", q.clone());
+    let waits = || w.ask("sources.waits", q.clone());
+    let questions = || w.ask("sources.questions", q.clone()).as_array().unwrap().clone();
+    let answer = |which: &Value, over: bool| {
+        let one = json!([which["row"], which["column"], which["now"]]);
+        w.ask("sources.answer", json!({"book": book, "sheet": sheet, "which": [one], "over": over}))
+    };
+    let shown =
+        |id: &str, i: usize| w.rows(&book, &sheet).into_iter().find(|r| r[0] == id).unwrap()[i].clone();
+    let nothing = json!({"waits": 0, "asks": 0});
+
+    // Each kind of value, and one undone before it went is not sent at all.
+    for (id, name, v) in [
+        ("1", "name", json!("Bolts")),
+        ("1", "n", json!("12.5")),
+        ("1", "day", json!("2027-01-02")),
+        ("1", "at", json!("2027-01-02 03:04:05")),
+        ("1", "ok", json!("false")),
+        ("1", "weight", Value::Null),
+        ("2", "weight", json!("0.25")),
+        ("3", "name", json!("Washer")),
+    ] {
+        set(id, name, v);
+    }
+    set("2", "n", json!("1"));
+    w.ask("book.undo", json!({"book": book}));
+    assert_eq!(waits(), json!({"waits": 8, "asks": 0}));
+    assert_eq!(send(), nothing, "{:?}", questions());
+    let is = sql("SELECT name, n::text, day::text, ok::text, weight::text FROM stock WHERE id = 1").remove(0);
+    let is: Vec<&str> = is.iter().map(|v| v.as_deref().unwrap_or("-")).collect();
+    assert_eq!(is, ["Bolts", "12.50", "2027-01-02", "false", "-"]);
+    let renew = || w.ask("sources.renew", q.clone())["is"].clone();
+    assert_eq!(renew(), json!({"new": 0, "changed": 0, "gone": 0, "unfit": 0}), "it reads as it was written");
+
+    // Undone after it went, it is written back there.
+    w.ask("book.undo", json!({"book": book}));
+    assert_eq!(send(), nothing);
+    assert_eq!(sql("SELECT COALESCE(name, '') FROM stock WHERE id = 3")[0][0].as_deref(), Some(""));
+
+    // Rounded there, it is shown as it is there.
+    set("2", "n", json!("1.239"));
+    assert_eq!(send(), nothing);
+    assert_eq!(shown("2", 2), "1.24");
+
+    // Another was first: theirs is shown, and it is asked about.
+    set("1", "n", json!("120"));
+    sql("UPDATE stock SET n = 140 WHERE id = 1");
+    assert_eq!(send(), json!({"waits": 0, "asks": 1}));
+    assert_eq!(shown("1", 2), "140");
+    let one = questions().remove(0);
+    assert_eq!((&one["was"], &one["mine"], &one["now"]), (&json!("12.5"), &json!("120"), &json!("140")));
+    // It changes once more: what the question showed is no longer there, so it asks again.
+    sql("UPDATE stock SET n = 150 WHERE id = 1");
+    renew();
+    assert_eq!(answer(&one, true), 0);
+    let one = questions().remove(0);
+    assert_eq!(one["now"], "150");
+    assert_eq!(answer(&one, true), 1);
+    assert_eq!(waits(), json!({"waits": 1, "asks": 0}));
+    assert_eq!(send(), nothing);
+    assert_eq!(sql("SELECT n::integer::text FROM stock WHERE id = 1")[0][0].as_deref(), Some("120"));
+
+    // The same from both is no question; one let go is gone.
+    set("1", "n", json!("7"));
+    sql("UPDATE stock SET n = 7 WHERE id = 1");
+    assert_eq!(send(), nothing);
+    set("1", "n", json!("8"));
+    sql("UPDATE stock SET n = 9 WHERE id = 1");
+    send();
+    answer(&questions()[0], false);
+    assert_eq!((waits(), shown("1", 2)), (nothing.clone(), "9".into()));
+
+    // What the database does not take is told, with one's own value; the rest goes on.
+    set("1", "part", json!("100"));
+    set("2", "name", json!("much too long"));
+    set("2", "part", json!("5"));
+    assert_eq!(send(), json!({"waits": 0, "asks": 2}));
+    let all = questions();
+    assert!(all.iter().all(|q| q["why"].as_str().is_some_and(|w| !w.is_empty())), "{all:?}");
+    assert_eq!((shown("1", 6), shown("2", 1), shown("2", 6)), ("1".into(), "Nut".into(), "5".into()));
+    all.iter().for_each(|q| drop(answer(q, false)));
+
+    // The key and the rows are the database's.
+    refused(try_set("1", "id", json!("9")), "its_key");
+    for c in [
+        json!({"what": "add_rows", "sheet": sheet, "rows": [{}]}),
+        json!({"what": "delete_rows", "sheet": sheet, "rows": [row("1")]}),
+    ] {
+        refused(w.try_ask("book.change", json!({"book": book, "change": c})), "its_rows");
+    }
+
+    // Read again while something waits: that stays, the rest comes. A row that went takes nothing with it.
+    set("2", "n", json!("77"));
+    set("3", "n", json!("33"));
+    sql("UPDATE stock SET part = 6 WHERE id = 2");
+    sql("DELETE FROM stock WHERE id = 3");
+    renew();
+    assert_eq!((shown("2", 2), shown("2", 6)), ("77".into(), "6".into()));
+    let gone = questions().remove(0);
+    assert_eq!((&gone["mine"], &gone["gone"]), (&json!("33"), &json!("[\"3\"]")));
+    answer(&gone, false);
+    assert_eq!(send(), nothing);
+
+    // Two write to one cell at the same time, the other adding ones and we thousands: nothing added is lost.
+    sql("UPDATE stock SET n = 0 WHERE id = 1");
+    renew();
+    let other = std::thread::spawn({
+        let mut sql = connect();
+        move || {
+            for i in 0..150 {
+                sql("UPDATE stock SET n = n + 1 WHERE id = 1");
+                std::thread::sleep(std::time::Duration::from_millis(i % 20));
+            }
+        }
+    });
+    let (mut ours, mut asked) = (0, 0);
+    while !other.is_finished() || ours == 0 {
+        let n: i64 = shown("1", 2).parse().unwrap();
+        set("1", "n", json!((n + 1000).to_string()));
+        let is = loop {
+            match w.try_ask("sources.send", q.clone()) {
+                Ok(is) => break is,
+                // Busy: it waits, and goes with the next.
+                Err(e) => assert_eq!(e.code, "database_said", "{}", e.text),
+            }
+        };
+        if is["asks"] == 0 {
+            ours += 1;
+        } else {
+            asked += 1;
+            answer(&questions()[0], false);
+        }
+    }
+    other.join().unwrap();
+    let n = sql("SELECT n::integer::text FROM stock WHERE id = 1")[0][0].clone().unwrap();
+    eprintln!("{n} in the end: {ours} of ours went, {asked} were asked about");
+    assert_eq!(n, (150 + 1000 * ours).to_string());
+    assert!(asked > 0 && ours > 1, "they met: {asked}, {ours}");
+
+    // Saved while something waits, it goes when the file is opened again.
+    renew();
+    set("2", "n", json!("5"));
+    let path = std::env::temp_dir().join(format!("workbook-waits-{}.ncwb", Id::new()));
+    w.ask("book.save", json!({"book": book, "path": path}));
+    w.ask("book.close", json!({"book": book, "lose": true}));
+    let book = w.ask("book.open", json!({"path": path}));
+    let q = json!({"book": book, "sheet": sheet});
+    assert_eq!(w.ask("sources.waits", q.clone()), json!({"waits": 1, "asks": 0}));
+    assert_eq!(w.ask("sources.send", q), nothing);
+    assert_eq!(sql("SELECT n::integer::text FROM stock WHERE id = 2")[0][0].as_deref(), Some("5"));
+    std::fs::remove_file(path).unwrap();
+}
+
 fn on_nucleus(w: &Window) {
     let db = Database::open(MEMORY, "").unwrap();
     let kv = db.kv().unwrap();
@@ -316,22 +512,35 @@ fn on_nucleus(w: &Window) {
             nucleus_platform_thread(move || drop(nucleus_server::handle_native(s, kv, &config, id)));
         }
     });
-    let mut admin = Client::connect(Config {
-        port,
-        user: "reader".into(),
-        password: Some("open".into()),
-        ..Config::default()
-    })
-    .unwrap();
+    let connect = || -> Other {
+        let config =
+            Config { port, user: "reader".into(), password: Some("open".into()), ..Config::default() };
+        let mut c = Client::connect(config).unwrap();
+        Box::new(move |sql| {
+            loop {
+                let all = c.query(sql, &[], Format::Text).unwrap();
+                match all.into_iter().next_back().unwrap() {
+                    // Two wrote at once: again.
+                    Err(e) if e.code == "40001" => {}
+                    r => {
+                        let r = r.unwrap_or_else(|e| panic!("{sql}: {e:?}"));
+                        let text = |v| match v {
+                            nucleus_client::Value::Text(t) => Some(t),
+                            _ => None,
+                        };
+                        return r.rows.into_iter().map(|r| r.into_iter().map(text).collect()).collect();
+                    }
+                }
+            }
+        })
+    };
+    let mut admin = connect();
     let place = json!({"kind": "nucleus", "host": "127.0.0.1", "port": port, "database": "nucleus", "user": "reader"});
     refused(w.try_ask("sources.look", json!({"from": place})), "needs_password");
     refused(w.try_ask("sources.look", json!({"from": place, "password": "no"})), "login_refused");
     w.ask("sources.look", json!({"from": place, "password": "open"}));
-    a_database(w, place, &mut |sql| {
-        for r in admin.query(sql, &[], Format::Text).unwrap() {
-            r.unwrap_or_else(|e| panic!("{sql}: {e:?}"));
-        }
-    });
+    a_database(w, place.clone(), &mut |sql| drop(admin(sql)));
+    worked(w, &place, &connect);
 }
 
 /// With the stack a session needs.
@@ -412,9 +621,15 @@ fn on_postgres(w: &Window, folder: &Folder) {
         admin.execute(sql).unwrap_or_else(|e| panic!("{sql}: {e}"));
     });
 
+    worked(w, &place, &|| {
+        let mut c = nucleus_pg_fdw::Client::connect(&config).unwrap();
+        c.execute("SET search_path = public").unwrap();
+        Box::new(move |sql| c.query(sql, &[]).unwrap_or_else(|e| panic!("{sql}: {e}")).rows)
+    });
+
     // Nothing can be written there, whatever is sent.
     let at: workbook_sources::place::Server = serde_json::from_value(place).unwrap();
-    let mut r = workbook_sources::database::postgres(&at, Some("open")).unwrap();
+    let mut r = workbook_sources::database::postgres(&at, Some("open"), false).unwrap();
     let e = r.ask("DELETE FROM public.line", &[]).unwrap_err();
     assert!(e.text.contains("read-only"), "{}", e.text);
     drop(r);

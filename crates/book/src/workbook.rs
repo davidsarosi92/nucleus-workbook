@@ -27,6 +27,7 @@ use crate::style::{self, Style, Target};
 use crate::summary::Shape;
 use crate::typed::Language;
 use crate::when::{self, Condition, Named};
+use crate::work;
 
 /// What a user can change. All of it is done, or nothing.
 #[allow(missing_docs)] // The names say it.
@@ -628,6 +629,27 @@ impl Workbook {
 
     /// Does all the steps or none; what undoes them.
     pub(crate) fn go(&mut self, steps: Vec<Step>) -> Result<Vec<Step>, Fault> {
+        self.go_from(steps, None, |_| Ok(()))
+    }
+
+    /// The same, and `more` in the one transaction. What goes into the sheet
+    /// `drawn` is from its database, and does not wait to be written there.
+    pub(crate) fn go_from(
+        &mut self,
+        steps: Vec<Step>,
+        drawn: Option<Id>,
+        more: impl FnOnce(&mut Engine) -> Result<(), Fault>,
+    ) -> Result<Vec<Step>, Fault> {
+        let worked: HashMap<String, Id> = steps
+            .iter()
+            .filter_map(|s| match s {
+                Step::Cells { sheet, .. } if Some(*sheet) != drawn => Some(*sheet),
+                _ => None,
+            })
+            .collect::<HashSet<Id>>()
+            .into_iter()
+            .flat_map(|s| self.worked(s))
+            .collect();
         let dressed = steps.iter().any(|s| matches!(s, Step::Named(_) | Step::Condition(_)));
         let mut left = leave::changed(&steps);
         let described = steps.iter().any(|s| {
@@ -662,8 +684,15 @@ impl Workbook {
         let back = self.engine.together(|e| {
             let mut back = vec![];
             for s in steps {
-                back.extend(s.go(e)?);
+                let is = s.go(e)?;
+                if let Some(Step::Cells { sheet, field, cells, .. }) = &is
+                    && let Some(column) = worked.get(field).filter(|_| Some(*sheet) != drawn)
+                {
+                    work::note(e, *sheet, *column, cells)?;
+                }
+                back.extend(is);
             }
+            more(e)?;
             // Formulas of single cells are computed in the same change.
             let (now, sheets_now, conditions_now);
             let sheets = if described {

@@ -2267,7 +2267,7 @@ class WordsEn extends Words {
 
   @override
   String get srcText =>
-      'A table of another workbook or a database is shown on a sheet of its own. It is only read here, and nothing is ever written to the source.';
+      'A table of another workbook or a database is shown on a sheet of its own. It is only read, and nothing is written to the source, unless you open a table to work on it.';
 
   @override
   String get srcBook => 'Another workbook';
@@ -2447,4 +2447,84 @@ class WordsEn extends Words {
   String errSourceRows(int n) {
     return 'At most $n rows can be read. Ask whoever looks after the database for a narrower view.';
   }
+
+  @override
+  String get srcWork =>
+      'Work on this table: what I write here goes into the database too';
+
+  @override
+  String get srcWorkText =>
+      'Only the cells you change are written, and only if nobody else has changed them meanwhile. Rows cannot be added or deleted here.';
+
+  @override
+  String srcWorkFrom(String place, String when) {
+    return 'Database: $place · as of $when · what you write goes there too';
+  }
+
+  @override
+  String srcWaits(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n cells wait to be sent',
+      one: '1 cell waits to be sent',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String srcReview(int n) {
+    return 'To review: $n';
+  }
+
+  @override
+  String get srcReviewTitle => 'Changes to review';
+
+  @override
+  String get srcReviewText =>
+      'These changes of yours did not get into the database. The cells show what the database has now.';
+
+  @override
+  String get srcMine => 'Yours';
+
+  @override
+  String get srcTheirs => 'There now';
+
+  @override
+  String get srcOverwrite => 'Overwrite with mine';
+
+  @override
+  String get srcTryAgain => 'Try again';
+
+  @override
+  String get srcLetGo => 'Keep what is there';
+
+  @override
+  String get srcLetGoAll => 'Keep what is there for all';
+
+  @override
+  String get srcFirst => 'Somebody else changed it meanwhile.';
+
+  @override
+  String get srcRowGone => 'The row was deleted meanwhile.';
+
+  @override
+  String srcRefused(String why) {
+    return 'The database did not take it: $why';
+  }
+
+  @override
+  String get srcEmpty => '(empty)';
+
+  @override
+  String get errItsRows =>
+      'This is a table of a database: rows cannot be added or deleted here.';
+
+  @override
+  String get errItsKey =>
+      'The database does not let this column be changed: it identifies the row, or is computed there.';
+
+  @override
+  String get errNoKey =>
+      'This table has no key, so it can only be opened for reading.';
 }

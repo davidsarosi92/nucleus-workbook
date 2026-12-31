@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../l10n/words.dart';
 import 'book.dart';
+import 'columns.dart' show showValue;
 import 'core.dart';
 import 'dialogs.dart';
 import 'files.dart';
@@ -31,6 +32,8 @@ class Sources extends ChangeNotifier {
     _clock = Timer.periodic(const Duration(seconds: 20), (_) => _due());
     // What was read long ago is read again when the workbook is opened.
     scheduleMicrotask(_due);
+    book.addListener(_look);
+    _look();
   }
 
   /// Whether the program was built with it.
@@ -46,8 +49,48 @@ class Sources extends ChangeNotifier {
   CoreError? wrong(String sheet) => _wrong[sheet];
   bool reading(String sheet) => _reading.contains(sheet);
 
+  /// How many cells of a sheet wait to be written into its database, and how
+  /// many ask something.
+  (int, int) waits(String sheet) => _waits[sheet] ?? (0, 0);
+  final _waits = <String, (int, int)>{};
+  Timer? _soon;
+
+  /// After each change: is there something to send?
+  void _look() {
+    if (_gone || !there || book.working) return;
+    for (final s in book.sheets) {
+      if ((s['link'] as Json?)?['work'] != true) continue;
+      final id = s['id'] as String;
+      final is_ = book.ask('sources.waits', {'sheet': id}) as Json;
+      _waits[id] = (is_['waits'] as int, is_['asks'] as int);
+    }
+    if (book.readOnly) return;
+    _soon?.cancel();
+    if (_waits.keys.any(_sends)) _soon = Timer(const Duration(milliseconds: 300), _sendAll);
+  }
+
+  /// Nothing is sent by itself where the user has to say something first, or
+  /// where it has just failed.
+  bool _sends(String id) => waits(id).$1 > 0 && !reading(id) && _wrong[id] == null;
+
+  void _sendAll() {
+    for (final id in _waits.keys.where(_sends).toList()) {
+      unawaited(send(id));
+    }
+  }
+
+  /// Writes what waits into the database; whether that went.
+  Future<bool> send(String sheet, {bool agree = false, String? password, bool keep = false}) async =>
+      await _ask('sources.send', sheet, {'agree': agree, 'password': password, 'keep': keep}) != null;
+
   void _due() {
     if (_gone || !there || book.readOnly || book.working) return;
+    // What could not be sent is tried again, unless it is for the user to help.
+    for (final id in _waits.keys) {
+      if (waits(id).$1 > 0 && !reading(id) && const ['unreachable', 'database_said'].contains(_wrong[id]?.code)) {
+        unawaited(send(id));
+      }
+    }
     final now = DateTime.now();
     for (final s in book.sheets) {
       final link = s['link'] as Json?, id = s['id'] as String;
@@ -62,18 +105,20 @@ class Sources extends ChangeNotifier {
 
   /// Reads one again; what changed, or null if it could not be read.
   Future<Json?> renew(String sheet, {bool agree = false, String? password, bool keep = false, Json? from}) async {
-    if (_gone || reading(sheet) || book.working) return null;
     _tried[sheet] = DateTime.now();
+    // What waits goes first, so that as little as can be is asked about.
+    if (waits(sheet).$1 > 0) {
+      if (!await send(sheet, agree: agree, password: password, keep: keep)) return null;
+    }
+    return _ask('sources.renew', sheet, {'agree': agree, 'password': password, 'keep': keep, 'from': from});
+  }
+
+  Future<Json?> _ask(String command, String sheet, Map<String, Object?> request) async {
+    if (_gone || reading(sheet) || book.working) return null;
     _reading.add(sheet);
     notifyListeners();
     try {
-      final done = await book.askBeside('sources.renew', {
-        'sheet': sheet,
-        'agree': agree,
-        'password': password,
-        'keep': keep,
-        'from': from,
-      }) as Json;
+      final done = await book.askBeside(command, {...request, 'sheet': sheet}) as Json;
       _wrong.remove(sheet);
       return done;
     } on CoreError catch (e) {
@@ -91,6 +136,8 @@ class Sources extends ChangeNotifier {
   @override
   void dispose() {
     _gone = true;
+    book.removeListener(_look);
+    _soon?.cancel();
     _clock.cancel();
     super.dispose();
   }
@@ -99,7 +146,7 @@ class Sources extends ChangeNotifier {
 /// How often it is read again, by its minutes.
 List<(String, int?)> _often(Words words) => [
   (words.srcNever, null),
-  for (final n in [5, 15]) (words.srcMinutes(n), n),
+  for (final n in [1, 5, 15]) (words.srcMinutes(n), n),
   (words.srcHour, 60),
   (words.srcDay, 1440),
 ];
@@ -168,7 +215,8 @@ class SourceBar extends StatelessWidget {
     listenable: sources,
     builder: (context, _) {
       final words = Words.of(context), colors = ColorScheme.of(context);
-      final wrong = sources.wrong(_id), reading = sources.reading(_id);
+      final wrong = sources.wrong(_id), reading = sources.reading(_id), waits = sources.waits(_id);
+      final when = momentOf(context, (_link['at'] as int) * 1000);
       final from = _link['from'] as Json, every = _link['every'] as int?;
       final asks = wrong?.code == 'not_agreed';
       final can = !book.readOnly && !book.working && !reading;
@@ -185,7 +233,9 @@ class SourceBar extends StatelessWidget {
                   crossAxisAlignment: .start,
                   children: [
                     Text(
-                      words.srcFrom(placeOf(from), momentOf(context, (_link['at'] as int) * 1000)),
+                      _link['work'] == true
+                          ? words.srcWorkFrom(placeOf(from), when)
+                          : words.srcFrom(placeOf(from), when),
                       maxLines: 1,
                       overflow: .ellipsis,
                     ),
@@ -193,7 +243,15 @@ class SourceBar extends StatelessWidget {
                   ],
                 ),
               ),
-              if (reading) Text(words.srcReading),
+              if (waits.$1 > 0) Text(words.srcWaits(waits.$1)) else if (reading) Text(words.srcReading),
+              if (waits.$2 > 0)
+                FilledButton.tonal(
+                  onPressed: () => showDialog<void>(
+                    context: context,
+                    builder: (_) => _Review(sources: sources, sheet: sheet),
+                  ),
+                  child: Text(words.srcReview(waits.$2)),
+                ),
               if (!book.readOnly) ...[
                 TextButton(
                   onPressed: can ? () => _renew(context, agree: asks) : null,
@@ -223,6 +281,103 @@ class SourceBar extends StatelessWidget {
             ],
           ),
         ),
+      );
+    },
+  );
+}
+
+/// One's own changes that did not get into the database.
+class _Review extends StatelessWidget {
+  const _Review({required this.sources, required this.sheet});
+  final Sources sources;
+  final Json sheet;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: sources,
+    builder: (context, _) {
+      final book = sources.book, words = Words.of(context), id = sheet['id'] as String;
+      final all = (book.ask('sources.questions', {'sheet': id}) as List).cast<Json>();
+      final columns = {for (final c in sheet['columns'] as List) (c as Json)['id']: c};
+      void answer(List<Json> which, {required bool over}) {
+        try {
+          book.act('sources.answer', {
+            'sheet': id,
+            'which': [
+              for (final q in which) [q['row'], q['column'], q['now']],
+            ],
+            'over': over,
+          });
+        } on CoreError catch (e) {
+          tell(context, e);
+        }
+      }
+
+      String shown(Json q, String which) => switch (q[which]) {
+        final String v => showValue(book, columns[q['column']]?['kind'] as String? ?? 'text', v),
+        _ => words.srcEmpty,
+      };
+      return AlertDialog(
+        title: Text(words.srcReviewTitle),
+        content: SizedBox(
+          width: 640,
+          height: 380,
+          child: Column(
+            crossAxisAlignment: .stretch,
+            spacing: 12,
+            children: [
+              Text(words.srcReviewText),
+              Expanded(
+                child: ListView.separated(
+                  itemCount: all.length,
+                  separatorBuilder: (_, _) => const Divider(height: 20),
+                  itemBuilder: (context, i) {
+                    final q = all[i], gone = q['gone'] != null;
+                    final theme = TextTheme.of(context);
+                    return Column(
+                      crossAxisAlignment: .start,
+                      spacing: 4,
+                      children: [
+                        Text('${q['name'] ?? ''} · ${columns[q['column']]?['name'] ?? ''}', style: theme.titleSmall),
+                        Text(
+                          gone
+                              ? words.srcRowGone
+                              : q['why'] != null
+                              ? words.srcRefused(q['why'] as String)
+                              : words.srcFirst,
+                          style: theme.bodySmall,
+                        ),
+                        if (!gone) Text('${words.srcTheirs}: ${shown(q, 'now')}'),
+                        Text('${words.srcMine}: ${shown(q, 'mine')}'),
+                        if (!book.readOnly)
+                          Row(
+                            mainAxisAlignment: .end,
+                            spacing: 8,
+                            children: [
+                              TextButton(
+                                onPressed: () => answer([q], over: false),
+                                child: Text(gone ? words.ok : words.srcLetGo),
+                              ),
+                              if (!gone)
+                                FilledButton.tonal(
+                                  onPressed: () => answer([q], over: true),
+                                  child: Text(q['why'] != null ? words.srcTryAgain : words.srcOverwrite),
+                                ),
+                            ],
+                          ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          if (all.length > 1 && !book.readOnly)
+            TextButton(onPressed: () => answer(all, over: false), child: Text(words.srcLetGoAll)),
+          FilledButton(onPressed: () => Navigator.pop(context), child: Text(words.close)),
+        ],
       );
     },
   );
@@ -307,7 +462,7 @@ class _AddState extends State<_Add> {
   final _host = TextEditingController(), _port = TextEditingController(), _database = TextEditingController();
   final _user = TextEditingController(), _password = TextEditingController(), _sought = TextEditingController();
   String? _path;
-  bool _keep = false, _busy = false, _asks = false;
+  bool _keep = false, _busy = false, _asks = false, _work = false;
   int? _every;
   CoreError? _wrong;
 
@@ -404,6 +559,7 @@ class _AddState extends State<_Add> {
       ..._key,
       'name': which['name'],
       'every': _every,
+      'work': _work && _kind != 'book',
     }) as Json;
     widget.book.show = done['sheet'] as String;
     widget.book.changed();
@@ -525,6 +681,17 @@ class _AddState extends State<_Add> {
           ),
         ),
       ),
+      if (_kind != 'book') ...[
+        CheckboxListTile(
+          contentPadding: EdgeInsets.zero,
+          controlAffinity: .leading,
+          visualDensity: VisualDensity.compact,
+          value: _work,
+          onChanged: (on) => setState(() => _work = on!),
+          title: Text(words.srcWork),
+          subtitle: Text(words.srcWorkText),
+        ),
+      ],
       Row(
         spacing: 12,
         children: [

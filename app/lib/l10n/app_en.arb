@@ -1552,7 +1552,7 @@
   "errOnlyFree": "This can only be used on a calculation sheet.",
   "srcAdd": "Data source…",
   "srcTitle": "Data from elsewhere",
-  "srcText": "A table of another workbook or a database is shown on a sheet of its own. It is only read here, and nothing is ever written to the source.",
+  "srcText": "A table of another workbook or a database is shown on a sheet of its own. It is only read, and nothing is written to the source, unless you open a table to work on it.",
   "srcBook": "Another workbook",
   "srcHost": "Server",
   "srcPort": "Port",
@@ -1681,5 +1681,56 @@
         "type": "int"
       }
     }
-  }
+  },
+  "srcWork": "Work on this table: what I write here goes into the database too",
+  "srcWorkText": "Only the cells you change are written, and only if nobody else has changed them meanwhile. Rows cannot be added or deleted here.",
+  "srcWorkFrom": "Database: {place} · as of {when} · what you write goes there too",
+  "@srcWorkFrom": {
+    "placeholders": {
+      "place": {
+        "type": "String"
+      },
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "srcWaits": "{n, plural, =1{1 cell waits to be sent} other{{n} cells wait to be sent}}",
+  "@srcWaits": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "srcReview": "To review: {n}",
+  "@srcReview": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "srcReviewTitle": "Changes to review",
+  "srcReviewText": "These changes of yours did not get into the database. The cells show what the database has now.",
+  "srcMine": "Yours",
+  "srcTheirs": "There now",
+  "srcOverwrite": "Overwrite with mine",
+  "srcTryAgain": "Try again",
+  "srcLetGo": "Keep what is there",
+  "srcLetGoAll": "Keep what is there for all",
+  "srcFirst": "Somebody else changed it meanwhile.",
+  "srcRowGone": "The row was deleted meanwhile.",
+  "srcRefused": "The database did not take it: {why}",
+  "@srcRefused": {
+    "placeholders": {
+      "why": {
+        "type": "String"
+      }
+    }
+  },
+  "srcEmpty": "(empty)",
+  "errItsRows": "This is a table of a database: rows cannot be added or deleted here.",
+  "errItsKey": "The database does not let this column be changed: it identifies the row, or is computed there.",
+  "errNoKey": "This table has no key, so it can only be opened for reading."
 }
