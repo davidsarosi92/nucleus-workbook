@@ -2832,6 +2832,228 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'was given nothing'**
   String get aiDidNot;
+
+  /// No description provided for @sumMake.
+  ///
+  /// In en, this message translates to:
+  /// **'Summary and chart'**
+  String get sumMake;
+
+  /// No description provided for @sumName.
+  ///
+  /// In en, this message translates to:
+  /// **'Summary of {name}'**
+  String sumName(String name);
+
+  /// No description provided for @sumOf.
+  ///
+  /// In en, this message translates to:
+  /// **'From: {name}'**
+  String sumOf(String name);
+
+  /// No description provided for @sumBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Group by:'**
+  String get sumBy;
+
+  /// No description provided for @sumAcross.
+  ///
+  /// In en, this message translates to:
+  /// **'Across:'**
+  String get sumAcross;
+
+  /// No description provided for @sumShow.
+  ///
+  /// In en, this message translates to:
+  /// **'Show:'**
+  String get sumShow;
+
+  /// No description provided for @sumChart.
+  ///
+  /// In en, this message translates to:
+  /// **'Chart:'**
+  String get sumChart;
+
+  /// No description provided for @sumAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get sumAdd;
+
+  /// No description provided for @sumNone.
+  ///
+  /// In en, this message translates to:
+  /// **'nothing'**
+  String get sumNone;
+
+  /// No description provided for @sumRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get sumRemove;
+
+  /// No description provided for @sumRows.
+  ///
+  /// In en, this message translates to:
+  /// **'Number of rows'**
+  String get sumRows;
+
+  /// No description provided for @sumFormula.
+  ///
+  /// In en, this message translates to:
+  /// **'A formula'**
+  String get sumFormula;
+
+  /// No description provided for @sumTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Total'**
+  String get sumTotal;
+
+  /// No description provided for @sumFiltered.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the filtered rows'**
+  String get sumFiltered;
+
+  /// No description provided for @sumFilteredTip.
+  ///
+  /// In en, this message translates to:
+  /// **'By the filter of the sheet as it was when this summary was made'**
+  String get sumFilteredTip;
+
+  /// No description provided for @sumGone.
+  ///
+  /// In en, this message translates to:
+  /// **'The sheet this summary was made from was deleted. Undo brings it back.'**
+  String get sumGone;
+
+  /// No description provided for @sumMore.
+  ///
+  /// In en, this message translates to:
+  /// **'The first {shown} of {count} lines are shown.'**
+  String sumMore(int shown, int count);
+
+  /// No description provided for @partYear.
+  ///
+  /// In en, this message translates to:
+  /// **'by year'**
+  String get partYear;
+
+  /// No description provided for @partQuarter.
+  ///
+  /// In en, this message translates to:
+  /// **'by quarter'**
+  String get partQuarter;
+
+  /// No description provided for @partMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'by month'**
+  String get partMonth;
+
+  /// No description provided for @partWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'by week'**
+  String get partWeek;
+
+  /// No description provided for @partDay.
+  ///
+  /// In en, this message translates to:
+  /// **'by day'**
+  String get partDay;
+
+  /// No description provided for @chartBars.
+  ///
+  /// In en, this message translates to:
+  /// **'Bars: for longer names'**
+  String get chartBars;
+
+  /// No description provided for @chartColumns.
+  ///
+  /// In en, this message translates to:
+  /// **'Columns: side by side'**
+  String get chartColumns;
+
+  /// No description provided for @chartLines.
+  ///
+  /// In en, this message translates to:
+  /// **'Line: how it went'**
+  String get chartLines;
+
+  /// No description provided for @chartShares.
+  ///
+  /// In en, this message translates to:
+  /// **'Parts: how much of the whole'**
+  String get chartShares;
+
+  /// No description provided for @chartSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save the chart as a picture…'**
+  String get chartSave;
+
+  /// No description provided for @chartOthers.
+  ///
+  /// In en, this message translates to:
+  /// **'Others'**
+  String get chartOthers;
+
+  /// No description provided for @chartRest.
+  ///
+  /// In en, this message translates to:
+  /// **'The last {n} groups are drawn together.'**
+  String chartRest(int n);
+
+  /// No description provided for @chartFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'The chart shows the first {n} of {all} groups.'**
+  String chartFirst(int n, int all);
+
+  /// No description provided for @chartSeries.
+  ///
+  /// In en, this message translates to:
+  /// **'The chart shows the first {n} of {all} columns across.'**
+  String chartSeries(int n, int all);
+
+  /// No description provided for @chartUndated.
+  ///
+  /// In en, this message translates to:
+  /// **'Groups without a date are not in the chart: {n}.'**
+  String chartUndated(int n);
+
+  /// No description provided for @chartNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'There is nothing to draw: a chart needs a number and at least one group.'**
+  String get chartNothing;
+
+  /// No description provided for @errTooManyGroups.
+  ///
+  /// In en, this message translates to:
+  /// **'There would be too many groups (at most {limit}). Group by something that comes more than once.'**
+  String errTooManyGroups(int limit);
+
+  /// No description provided for @errTooManyAcross.
+  ///
+  /// In en, this message translates to:
+  /// **'There would be too many columns across ({count}, at most {limit}). Put it among the groups instead.'**
+  String errTooManyAcross(int count, int limit);
+
+  /// No description provided for @errIsASummary.
+  ///
+  /// In en, this message translates to:
+  /// **'This sheet is itself a summary.'**
+  String get errIsASummary;
+
+  /// No description provided for @errNoColumnsYet.
+  ///
+  /// In en, this message translates to:
+  /// **'This sheet has no columns yet.'**
+  String get errNoColumnsYet;
 }
 
 class _WordsDelegate extends LocalizationsDelegate<Words> {

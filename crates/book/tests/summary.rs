@@ -195,3 +195,49 @@ fn formulas_groups_of_nothing_and_what_cannot_be() {
     );
     assert_eq!(v["total"].as_array().unwrap().last().unwrap()[0]["value"], "50");
 }
+
+#[test]
+fn a_summary_is_a_sheet_of_the_workbook() {
+    let (mut b, sheet, c) = book(&sales(300));
+    let view = b.view(sheet).unwrap().0;
+    // By the dates over three years, and the price summed.
+    let shape = b.likely(sheet, &[c[1], c[2]], vec![]).unwrap();
+    assert_eq!(
+        json!(shape),
+        json!({"of": sheet, "ask": {"rows": [{"column": c[1], "by": "month"}], "values": [{"of": {"by": "sum", "column": c[2]}}]},
+               "chart": {"kind": "lines", "value": 0}})
+    );
+    let names = b.likely(sheet, &[c[0]], vec![]).unwrap();
+    assert_eq!((names.ask.values.clone(), names.ask.order.is_some()), (vec![Measure::Rows], true));
+    let new = b.change(&Change::AddSummary { name: "By month".into(), shape, before: None }).unwrap()[0];
+    let before = b.describe();
+    b.change(&Change::SetSummary { sheet: new, shape: names.clone() }).unwrap();
+    assert_eq!(b.shape(new), Some(&names));
+    b.undo().unwrap();
+    assert_eq!(b.describe()["sheets"], before["sheets"]);
+    b.undo().unwrap();
+    assert!(b.shape(new).is_none() && b.sheets().count() == 1);
+    b.redo().unwrap();
+    // One of a summary cannot be, nor one of a sheet that is gone.
+    let v = b.view(new).unwrap().0;
+    assert_eq!(b.likely(new, &[], vec![]).unwrap_err().code, "is_a_summary");
+    b.close_view(v);
+    b.close_view(view);
+    b.change(&Change::DeleteSheet { sheet }).unwrap();
+    let shape = b.shape(new).unwrap().clone();
+    assert_eq!(b.summarise(shape.of, &shape.ask).err().unwrap().code, "no_sheet");
+}
+
+/// `cargo test --release --test summary -- --ignored --nocapture`
+#[test]
+#[ignore = "measures"]
+fn how_long_many_rows_take() {
+    let all = sales(500_000);
+    let (mut b, sheet, c) = book(&all);
+    for pointed in [&[c[0]][..], &[c[1], c[2]], &[c[2]]] {
+        let shape = b.likely(sheet, pointed, vec![]).unwrap();
+        let from = std::time::Instant::now();
+        let told = b.summarise(sheet, &shape.ask).unwrap().answer(5000).unwrap();
+        println!("{} groups of {} rows: {:?}", told["count"], all.len(), from.elapsed());
+    }
+}

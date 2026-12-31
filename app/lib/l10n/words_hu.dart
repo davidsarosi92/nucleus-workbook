@@ -1804,4 +1804,136 @@ class WordsHu extends Words {
 
   @override
   String get aiDidNot => 'nem kapott semmit';
+
+  @override
+  String get sumMake => 'Összesítés és diagram';
+
+  @override
+  String sumName(String name) {
+    return '$name összesítése';
+  }
+
+  @override
+  String sumOf(String name) {
+    return 'Ebből: $name';
+  }
+
+  @override
+  String get sumBy => 'Csoportok:';
+
+  @override
+  String get sumAcross => 'Oszlopokban:';
+
+  @override
+  String get sumShow => 'Mutassa:';
+
+  @override
+  String get sumChart => 'Diagram:';
+
+  @override
+  String get sumAdd => 'Hozzáadás';
+
+  @override
+  String get sumNone => 'semmi';
+
+  @override
+  String get sumRemove => 'Eltávolítás';
+
+  @override
+  String get sumRows => 'Sorok száma';
+
+  @override
+  String get sumFormula => 'Képlet';
+
+  @override
+  String get sumTotal => 'Összesen';
+
+  @override
+  String get sumFiltered => 'Csak a szűrt sorok';
+
+  @override
+  String get sumFilteredTip =>
+      'A lap szűrője szerint, ahogy az összesítés készítésekor volt';
+
+  @override
+  String get sumGone =>
+      'A lapot, amelyből ez az összesítés készült, törölték. Visszavonással visszahozható.';
+
+  @override
+  String sumMore(int shown, int count) {
+    return 'Az első $shown sor látszik, összesen $count van.';
+  }
+
+  @override
+  String get partYear => 'évenként';
+
+  @override
+  String get partQuarter => 'negyedévenként';
+
+  @override
+  String get partMonth => 'havonként';
+
+  @override
+  String get partWeek => 'hetenként';
+
+  @override
+  String get partDay => 'naponként';
+
+  @override
+  String get chartBars => 'Sávok: hosszabb nevekhez';
+
+  @override
+  String get chartColumns => 'Oszlopok: egymás mellett';
+
+  @override
+  String get chartLines => 'Vonal: hogyan változott';
+
+  @override
+  String get chartShares => 'Részek: az egész mekkora része';
+
+  @override
+  String get chartSave => 'A diagram mentése képként…';
+
+  @override
+  String get chartOthers => 'A többi';
+
+  @override
+  String chartRest(int n) {
+    return 'A legutolsó $n csoport együtt szerepel.';
+  }
+
+  @override
+  String chartFirst(int n, int all) {
+    return 'A diagramon az első $n csoport látszik a(z) $all közül.';
+  }
+
+  @override
+  String chartSeries(int n, int all) {
+    return 'A diagramon az első $n oszlop látszik a(z) $all közül.';
+  }
+
+  @override
+  String chartUndated(int n) {
+    return 'Dátum nélküli csoport nincs a diagramon: $n.';
+  }
+
+  @override
+  String get chartNothing =>
+      'Ebből nem rajzolható diagram: szám és legalább egy csoport kell hozzá.';
+
+  @override
+  String errTooManyGroups(int limit) {
+    return 'Túl sok csoport lenne (legfeljebb $limit). Csoportosítson olyasmi szerint, ami többször fordul elő.';
+  }
+
+  @override
+  String errTooManyAcross(int count, int limit) {
+    return 'Oszlopokban túl sok lenne ($count, legfeljebb $limit). Tegye inkább a csoportok közé.';
+  }
+
+  @override
+  String get errIsASummary => 'Ez a lap maga is összesítés.';
+
+  @override
+  String get errNoColumnsYet => 'Ezen a lapon még nincs oszlop.';
 }

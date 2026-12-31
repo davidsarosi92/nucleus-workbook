@@ -11,7 +11,6 @@ import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/words.dart';
-import 'grid.dart';
 import 'looks.dart';
 import 'paper.dart';
 import 'sheets.dart';
@@ -35,10 +34,12 @@ class PaperPlan {
   final bool print;
 }
 
-Future<PaperPlan?> askPaper(BuildContext context, SheetViewState sheet, {required bool print}) => showDialog<PaperPlan>(
-  context: context,
-  builder: (_) => _Ask(sheet: sheet, print: print),
-);
+/// [part]: some of it is selected, and may go alone.
+Future<PaperPlan?> askPaper(BuildContext context, String name, {required bool print, bool part = false}) =>
+    showDialog<PaperPlan>(
+      context: context,
+      builder: (_) => _Ask(name: name, part: part, print: print),
+    );
 
 /// The rows as they are seen, page by page.
 Future<Uint8List> paperOf(BuildContext context, SheetViewState s, PaperPlan plan, String workbook) async {
@@ -95,25 +96,21 @@ Future<void> writeWhole(String path, Uint8List bytes) async {
 }
 
 class _Ask extends StatefulWidget {
-  const _Ask({required this.sheet, required this.print});
-  final SheetViewState sheet;
-  final bool print;
+  const _Ask({required this.name, required this.part, required this.print});
+  final String name;
+  final bool part, print;
 
   @override
   State<_Ask> createState() => _AskState();
 }
 
 class _AskState extends State<_Ask> {
-  late final _title = TextEditingController(text: widget.sheet.name);
+  late final _title = TextEditingController(text: widget.name);
 
   // Where paper is measured in inches.
   late bool _letter = const {'US', 'CA', 'MX', 'PH'}.contains(Localizations.localeOf(context).countryCode);
   bool? _lying;
   bool _fit = true, _only = false;
-
-  bool get _one => switch (widget.sheet.grid.range) {
-    CellRange(:final top, :final left, :final bottom, :final right) => top == bottom && left == right,
-  };
 
   @override
   void dispose() {
@@ -173,7 +170,7 @@ class _AskState extends State<_Ask> {
               value: _fit,
               onChanged: (on) => setState(() => _fit = on),
             ),
-            if (!_one)
+            if (widget.part)
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: Text(words.paperOnly),

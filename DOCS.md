@@ -74,6 +74,8 @@ in `with`, what the window needs besides to say it in the user's language.
 | `agents.allow` of a `book`, `yes` or not | lets assistants read it; one with a file whenever that is open |
 | `agents.status` of a `book` | whether it is `allowed`; the columns `withheld`; the `way` in while the gate is open (`url`, `key`); the `recent` things assistants did |
 | `agents.renew` | a new key: whoever has the old one is out |
+| `summary.likely` of `columns` of a `view` | the summary one likely wants of what is seen: for `add_summary` |
+| `summary.read` of a `sheet` that is a summary, `limit` | its numbers as they are now: `values`, the columns `across`, `lines` with their `keys` and `cells` (by the columns across, then of all), `total`, and the `count` of lines. Each key has the `filter` that lets its rows through |
 | `book.compare` of a `path`, `how`, its sheet `at` | how it differs from the sheet it goes `into`: how many are `new`, `changed`, `same`, `gone`, the first of them, and by which `key` |
 | `file.forget` | lets go of what `file.look` read |
 | `book.import` of a `path`, `how` | the ids of the `new` sheets, and of those that were `there`; one change |
@@ -98,10 +100,15 @@ to be found out, and in `sheets`, by their numbers, what is to be otherwise: `le
 `into`: a `sheet`, by which `key` rows are the same (`whole` or a `column`), and whether to `delete` what is gone. `what` is exported has a `kind`: `excel` with a `language` and maybe
 `sheets`, or one `view` as `csv` (`separator`, `language`), `json` or `sql`, with `all` or only what is seen.
 
+A summary is a sheet of its own kind (`add_summary` with a `shape`, `set_summary`; `crates/book/src/summary.rs`): `of` a sheet it `ask`s for `rows` (groups, one within another: a `column`, dates `by`
+`year`, `quarter`, `month`, `week`, `day`), one group `across`, `values` (`"rows"`, `{"of": {"by": "sum", "column"}}`), `filters` as in a look, an `order` by a value; its `chart` has a `kind` (`bars`, `columns`, `lines`,
+`shares`) and the `value` it shows. Only the shape is kept, never the numbers. Colours and drawing are in `app/lib/src/chart.dart`: eight colours in a fixed order, checked for the colour-blind;
+what has no room is one together where it adds up, and is told where it does not.
+
 An area is `top`, `left`, `bottom`, `right`, by numbers as seen, the last two not in it. `how` says how values are typed: the `language`, the name of a new `column`,
 and with `lenient` that what does not fit is left out. Without that the error has `count` and the first `cells`, each with its row, column and code.
 
-A change names itself in `what`: `add_sheet`, `rename_sheet`, `move_sheet`, `delete_sheet`, `add_column`, `rename_column`, `move_column`, `delete_column`, `set_rules`,
+A change names itself in `what`: `add_sheet`, `add_summary`, `set_summary`, `rename_sheet`, `move_sheet`, `delete_sheet`, `add_column`, `rename_column`, `move_column`, `delete_column`, `set_rules`,
 `add_rows`, `delete_rows`, `set_cells`; what each takes is in `Change` (`crates/book/src/workbook.rs`). Values are texts in one form for every language: `-1234.5`, `2026-12-30`,
 `2026-12-30 14:05:00`, `true`.
 

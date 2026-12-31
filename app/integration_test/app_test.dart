@@ -13,6 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:workbook/src/book.dart';
+import 'package:workbook/src/chart.dart';
 import 'package:workbook/src/desk.dart';
 import 'package:workbook/src/files.dart';
 import 'package:workbook/src/grid.dart';
@@ -1114,6 +1115,88 @@ void main() {
     expect(find.text('Claude Code, in a terminal'), findsNothing);
     expect((s.book.ask('agents.status') as Map)['way'], isNull);
     await tap(t, 'Close');
+  });
+
+  testWidgets('a summary with a chart is two clicks away, and its numbers lead to their rows', (t) async {
+    await show(t);
+    await tap(t, 'New workbook');
+    await see(t, 'Sheet 1');
+    final page = t.state<SheetsPageState>(find.byType(SheetsPage)), book = page.book;
+    final id = book.sheets.first['id'] as String;
+    String column(String name, String kind, [List<String> choices = const []]) => book.change({
+      'what': 'add_column',
+      'sheet': id,
+      'name': name,
+      'kind': kind,
+      'rules': {'choices': choices},
+    }).first;
+    final day = column('Day', 'date'), kind = column('Kind', 'choice', ['Fruit', 'Dairy', 'Bakery']);
+    final income = column('Income', 'number');
+    var sum = 0, fruit = 0;
+    final rows = <Map<String, Object?>>[];
+    for (var i = 0; i < 240; i++) {
+      final value = 400 + (i * 7919) % 900 + (i ~/ 20) * 60, month = i ~/ 20 + 1, k = i % 3;
+      sum += value;
+      if (month == 3 && k == 0) fruit += value;
+      rows.add({
+        day: '2026-${'$month'.padLeft(2, '0')}-${'${i % 28 + 1}'.padLeft(2, '0')}',
+        kind: ['Fruit', 'Dairy', 'Bakery'][k],
+        income: '$value',
+      });
+    }
+    book.change({'what': 'add_rows', 'sheet': id, 'rows': rows});
+    await settle(t);
+    page.sheet!.grid.select(CellRange((0, 0), (0, 2)));
+    await settle(t);
+    await t.tap(find.byTooltip('Summary and chart'));
+    await until(t, () => find.byType(Chart).evaluate().isNotEmpty, 'the chart');
+    // Months, a kind in each column, the income summed: as the core proposed.
+    expect(find.text('Summary of Sheet 1'), findsOneWidget);
+    expect(find.text('March 2026'), findsOneWidget);
+    expect(page.summary!.shape['chart'], {'kind': 'lines', 'value': 0});
+    expect(find.text('$sum'), findsOneWidget);
+    await picture(t, 'summary');
+    await t.tap(find.byTooltip('Columns: side by side'));
+    await settle(t);
+    await picture(t, 'summary-columns');
+    await t.tap(find.byTooltip('Parts: how much of the whole'));
+    await settle(t);
+    await picture(t, 'summary-parts');
+    // Saved as a picture, and onto paper.
+    answers.save = '${dir.path}/chart.png';
+    await t.tap(find.byTooltip('Save the chart as a picture…'));
+    await until(t, () => File('${dir.path}/chart.png').existsSync(), 'the picture');
+    answers.save = '${dir.path}/summary.pdf';
+    await tap(t, 'File');
+    await tap(t, 'Save as PDF…');
+    await see(t, 'The sheet on paper');
+    await tap(t, 'Save as PDF…');
+    await until(t, () => File('${dir.path}/summary.pdf').existsSync(), 'the PDF');
+    // It follows its rows.
+    final first = page.summary;
+    book.act('book.change', {
+      'change': {
+        'what': 'add_rows',
+        'sheet': id,
+        'rows': [
+          {day: '2027-01-05', kind: 'Dairy', income: '5'},
+        ],
+      },
+    });
+    await until(t, () => find.text('${sum + 5}').evaluate().isNotEmpty, 'the new total');
+    expect(page.summary, same(first));
+    // From a number to its rows.
+    await t.tap(find.text('$fruit').first);
+    await until(t, () => page.sheet != null && page.sheet!.filtered, 'the rows');
+    await settle(t);
+    final s = page.sheet!;
+    var again = 0;
+    for (final (_, cells, _) in s.read(0, s.rows)!) {
+      expect(cells[1], 'Fruit');
+      again += int.parse(cells[2]!.replaceAll(RegExp('[^0-9]'), ''));
+    }
+    expect(again, fruit);
+    expect(t.takeException(), isNull);
   });
 
   testWidgets('a sheet goes onto paper as it looks', (t) async {

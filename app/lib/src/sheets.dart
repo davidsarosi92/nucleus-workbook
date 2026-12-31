@@ -25,6 +25,7 @@ import 'looks.dart';
 import 'rules.dart' hide Json;
 import 'form.dart' hide Json;
 import 'search.dart';
+import 'summary.dart';
 
 class SheetsPage extends StatefulWidget {
   const SheetsPage({super.key, required this.book});
@@ -39,10 +40,19 @@ class SheetsPageState extends State<SheetsPage> {
   late String _now = book.sheets.first['id'] as String;
 
   /// Those looked at: they keep their place and selection.
-  final _seen = <String, GlobalKey<SheetViewState>>{};
+  final _seen = <String, GlobalKey>{};
 
   /// The one seen.
-  SheetViewState? get sheet => _seen[_now]?.currentState;
+  SheetViewState? get sheet => switch (_seen[_now]?.currentState) {
+    final SheetViewState s => s,
+    _ => null,
+  };
+
+  /// Or if it is a summary, that.
+  SummaryViewState? get summary => switch (_seen[_now]?.currentState) {
+    final SummaryViewState s => s,
+    _ => null,
+  };
 
   Words get words => Words.of(context);
 
@@ -120,6 +130,41 @@ class SheetsPageState extends State<SheetsPage> {
     _try(() => _now = book.change({'what': 'add_sheet', 'name': words.sheetName(n)}).first);
   }
 
+  /// A summary of what is seen, by the columns selected, with a chart.
+  void _summary(SheetViewState s) => _try(() {
+    if (s.book.working || !s.grid.finish()) return;
+    final r = s.grid.range, name = words.sumName(s.name);
+    final names = {for (final s in book.sheets) (s['name'] as String).toLowerCase()};
+    var as = name;
+    for (var n = 2; names.contains(as.toLowerCase()); n++) {
+      as = '$name $n';
+    }
+    final shape = book.ask('summary.likely', {
+      'view': s.view,
+      'columns': [
+        for (final (i, c) in s.columns.indexed)
+          if (i >= r.left && i <= r.right) c['id'],
+      ],
+    });
+    final all = book.sheets, at = all.indexWhere((s) => s['id'] == _now) + 1;
+    book.show = book.change({
+      'what': 'add_summary',
+      'name': as,
+      'shape': shape,
+      'before': at < all.length ? all[at]['id'] : null,
+    }).first;
+    setState(() {});
+  });
+
+  /// Goes to a sheet, and with some filters to the rows these let through.
+  void _rowsOf(String id, List<Json> filters) {
+    _to(id);
+    if (filters.isEmpty) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (sheet case final s?) s.setLook({...s.look, 'filters': filters});
+    });
+  }
+
   Future<void> _rename(Map<String, dynamic> s) async {
     final id = s['id'] as String;
     await askName(
@@ -168,7 +213,7 @@ class SheetsPageState extends State<SheetsPage> {
         if (_seen.containsKey(s['id'])) s,
     ];
     final colors = ColorScheme.of(context);
-    if (sheet == null) {
+    if (_seen[_now]!.currentState == null) {
       // How many rows it has is known once it is there.
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) setState(() {});
@@ -190,7 +235,15 @@ class SheetsPageState extends State<SheetsPage> {
                   ExcludeFocus(
                     key: ValueKey(s['id']),
                     excluding: s['id'] != _now,
-                    child: SheetView(key: _seen[s['id']], book: book, sheet: s),
+                    child: s['summary'] == null
+                        ? SheetView(key: _seen[s['id']], book: book, sheet: s)
+                        : SummaryView(
+                            key: _seen[s['id']],
+                            book: book,
+                            sheet: s,
+                            seen: s['id'] == _now,
+                            rowsOf: _rowsOf,
+                          ),
                   ),
               ],
             ),
@@ -222,7 +275,13 @@ class SheetsPageState extends State<SheetsPage> {
                                           border: Border(top: BorderSide(color: colors.primary, width: 2)),
                                         )
                                       : null,
-                                  child: Text(s['name'] as String),
+                                  child: Row(
+                                    spacing: 6,
+                                    children: [
+                                      if (s['summary'] != null) const Icon(Icons.insert_chart_outlined, size: 15),
+                                      Text(s['name'] as String),
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),
@@ -237,18 +296,25 @@ class SheetsPageState extends State<SheetsPage> {
                       ),
                     ),
                   ),
+                  if (sheet case final s? when s.columns.isNotEmpty && !book.readOnly)
+                    IconButton(
+                      tooltip: words.sumMake,
+                      icon: const Icon(Icons.insert_chart_outlined, size: 18),
+                      onPressed: () => _summary(s),
+                    ),
                   if (sheet case final s? when s.columns.isNotEmpty)
                     IconButton(
                       tooltip: Words.of(context).formMenu,
                       icon: const Icon(Icons.dynamic_form_outlined, size: 18),
                       onPressed: () => s.book.working || !s.grid.finish() ? null : showForm(context, s),
                     ),
-                  IconButton(
-                    onPressed: _searching ? _found : _find,
-                    icon: const Icon(Icons.search, size: 18),
-                    tooltip: words.find,
-                    visualDensity: VisualDensity.compact,
-                  ),
+                  if (summary == null)
+                    IconButton(
+                      onPressed: _searching ? _found : _find,
+                      icon: const Icon(Icons.search, size: 18),
+                      tooltip: words.find,
+                      visualDensity: VisualDensity.compact,
+                    ),
                   if (sheet case final s?) ...[
                     _views(s),
                     if (s.filtered)

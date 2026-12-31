@@ -19,6 +19,7 @@ import 'core.dart';
 import 'dialogs.dart';
 import 'exchange.dart';
 import 'files.dart';
+import 'paper.dart' show sheetPdf;
 import 'print.dart';
 import 'states.dart';
 import 'sheets.dart';
@@ -207,15 +208,20 @@ class _DeskPageState extends State<DeskPage> {
 
   /// The sheet as it is seen, as PDF: saved, or opened to be printed.
   Future<void> paper({required bool print}) async {
-    final b = book!, seen = sheets.currentState?.sheet;
-    if (seen == null || seen.grid.finish() == false) return;
-    final plan = await askPaper(context, seen, print: print);
+    final b = book!, seen = sheets.currentState?.sheet, summary = sheets.currentState?.summary;
+    final named = seen?.name ?? summary?.name;
+    if (named == null || seen?.grid.finish() == false) return;
+    final r = seen?.grid.range;
+    final part = r != null && (r.top != r.bottom || r.left != r.right);
+    final plan = await askPaper(context, named, print: print, part: part);
     if (plan == null || !mounted) return;
-    final name = (plan.title.isEmpty ? seen.name : plan.title).replaceAll(RegExp(r'[\\/:*?"<>|]'), ' ');
+    final name = (plan.title.isEmpty ? named : plan.title).replaceAll(RegExp(r'[\\/:*?"<>|]'), ' ');
     final path = print ? null : await Files.of.toSave(name, 'pdf');
     if (!mounted || !print && path == null) return;
     await run(() async {
-      final pdf = await paperOf(context, seen, plan, title(b));
+      final pdf = seen != null
+          ? await paperOf(context, seen, plan, title(b))
+          : await sheetPdf(summary!.paper(plan, title(b)));
       try {
         path == null ? await Files.of.print(name, pdf) : await writeWhole(path, pdf);
       } on IOException catch (e) {
@@ -231,15 +237,15 @@ class _DeskPageState extends State<DeskPage> {
 
   Future<void> export() async {
     final b = book!, seen = sheets.currentState?.sheet;
-    if (seen == null || seen.grid.finish() == false) return;
-    final sheet = seen.name;
-    final what = await askExport(context, sheet: sheet, narrowed: seen.narrowed);
+    final sheet = seen?.name ?? sheets.currentState?.summary?.name;
+    if (sheet == null || seen?.grid.finish() == false) return;
+    final what = await askExport(context, sheet: sheet, narrowed: seen?.narrowed ?? false, summary: seen == null);
     if (what == null || !mounted) return;
     final name = what.kind == 'excel' ? (b.path == null ? words.untitled : nameOf(b.path!)) : sheet;
     final path = await Files.of.toSave(name.replaceAll(RegExp(r'[\\/:*?"<>|]'), ' '), what.extension);
     if (path == null) return;
     await run(() async {
-      final one = what.kind == 'excel' ? const <String, Object?>{} : {'view': seen.view, 'all': what.all};
+      final one = what.kind == 'excel' ? const <String, Object?>{} : {'view': seen!.view, 'all': what.all};
       final done = await b.askLater('book.export', {
         'path': path,
         'what': {

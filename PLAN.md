@@ -1037,6 +1037,11 @@ The trial's code is in `trial/` and is thrown away. What 0.2 made stays, in `cra
 - `workbook-mcp`, for assistants that start a program, is built from the source; it goes into the installer with the first release.
 
 **2.8 Summaries and charts** — §18: grouping by clicking, dates by month and quarter, from a number to its rows; charts that follow their data. *Done when* every number agrees with one computed directly, and a chart stands two clicks from a sheet.
+- **Done** (2026-12-31): every number of grouped random rows was the one computed beside; a chart takes one click from a sheet. Half a million rows are summed by month in 0.8 s.
+- *Decided:* a summary is a sheet that keeps what is asked and never the numbers, so it cannot be out of date. It keeps the filter the sheet had when it was made.
+- *Decided:* a chart is a part of a summary, not an object of its own: one of a selection or of a filtered sheet begins as its summary. The columns selected count, not the rows; for single rows there is the filter.
+- *Decided:* one chart has one measure and one axis. Parts of a whole are bars with their share, as they compare better than a round one.
+- *Decided:* into Excel a summary goes as its numbers of that moment, without the chart.
 
 **2.9 Comparing, documents from a row** — §18. *Done when* two states differ in the program exactly where they were changed, and a hundred rows print as a hundred labels.
 

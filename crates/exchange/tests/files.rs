@@ -339,3 +339,31 @@ fn what_is_no_excel_file_is_said() {
         let _ = tables(&f.file("g.xlsx", &whole[..at]), &how(Language::En));
     }
 }
+
+#[test]
+fn a_summary_is_written_as_its_numbers() {
+    let f = Folder::new();
+    let mut b = Workbook::in_memory().unwrap();
+    let (s, v) = filled(&mut b, "One");
+    let c: Vec<Id> = b.columns(s).map(|c| c.id).collect();
+    let mut shape = b.likely(s, &[c[5], c[1]], vec![]).unwrap();
+    shape.ask.across = Some(serde_json::from_value(json!({"column": c[4]})).unwrap());
+    let sum = b.change(&Change::AddSummary { name: "Sums".into(), shape, before: None }).unwrap()[0];
+    let file = f.0.join("sums.xlsx");
+    let what = Export::Excel { sheets: Some(vec![sum]), language: Language::En };
+    export(&mut b, &what, &file).unwrap();
+    let mut n = Workbook::in_memory().unwrap();
+    let id = n.bring(tables(&file, &how(Language::En)).unwrap()).unwrap()[0];
+    let names: Vec<String> = n.columns(id).map(|c| c.name.clone()).collect();
+    assert_eq!((&names[0][..], names.len()), ("State", 5));
+    let (w, count) = n.view(id).unwrap();
+    let total: f64 =
+        b.rows(v, 0, 100).unwrap().iter().filter_map(|(_, r)| r[1].as_ref()?.parse::<f64>().ok()).sum();
+    let last = n.rows(w, count - 1, 1).unwrap().remove(0).1;
+    assert_eq!(last[0].as_deref(), Some("Total"));
+    let is: f64 = last[4].as_ref().unwrap().parse().unwrap();
+    assert!((is - total).abs() < 1e-6, "{is} is not {total}");
+    // One whose sheet is gone stops nothing.
+    b.change(&Change::DeleteSheet { sheet: s }).unwrap();
+    export(&mut b, &Export::Excel { sheets: None, language: Language::En }, &file).unwrap();
+}

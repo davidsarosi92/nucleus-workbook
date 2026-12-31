@@ -1844,4 +1844,136 @@ class WordsEn extends Words {
 
   @override
   String get aiDidNot => 'was given nothing';
+
+  @override
+  String get sumMake => 'Summary and chart';
+
+  @override
+  String sumName(String name) {
+    return 'Summary of $name';
+  }
+
+  @override
+  String sumOf(String name) {
+    return 'From: $name';
+  }
+
+  @override
+  String get sumBy => 'Group by:';
+
+  @override
+  String get sumAcross => 'Across:';
+
+  @override
+  String get sumShow => 'Show:';
+
+  @override
+  String get sumChart => 'Chart:';
+
+  @override
+  String get sumAdd => 'Add';
+
+  @override
+  String get sumNone => 'nothing';
+
+  @override
+  String get sumRemove => 'Remove';
+
+  @override
+  String get sumRows => 'Number of rows';
+
+  @override
+  String get sumFormula => 'A formula';
+
+  @override
+  String get sumTotal => 'Total';
+
+  @override
+  String get sumFiltered => 'Only the filtered rows';
+
+  @override
+  String get sumFilteredTip =>
+      'By the filter of the sheet as it was when this summary was made';
+
+  @override
+  String get sumGone =>
+      'The sheet this summary was made from was deleted. Undo brings it back.';
+
+  @override
+  String sumMore(int shown, int count) {
+    return 'The first $shown of $count lines are shown.';
+  }
+
+  @override
+  String get partYear => 'by year';
+
+  @override
+  String get partQuarter => 'by quarter';
+
+  @override
+  String get partMonth => 'by month';
+
+  @override
+  String get partWeek => 'by week';
+
+  @override
+  String get partDay => 'by day';
+
+  @override
+  String get chartBars => 'Bars: for longer names';
+
+  @override
+  String get chartColumns => 'Columns: side by side';
+
+  @override
+  String get chartLines => 'Line: how it went';
+
+  @override
+  String get chartShares => 'Parts: how much of the whole';
+
+  @override
+  String get chartSave => 'Save the chart as a picture…';
+
+  @override
+  String get chartOthers => 'Others';
+
+  @override
+  String chartRest(int n) {
+    return 'The last $n groups are drawn together.';
+  }
+
+  @override
+  String chartFirst(int n, int all) {
+    return 'The chart shows the first $n of $all groups.';
+  }
+
+  @override
+  String chartSeries(int n, int all) {
+    return 'The chart shows the first $n of $all columns across.';
+  }
+
+  @override
+  String chartUndated(int n) {
+    return 'Groups without a date are not in the chart: $n.';
+  }
+
+  @override
+  String get chartNothing =>
+      'There is nothing to draw: a chart needs a number and at least one group.';
+
+  @override
+  String errTooManyGroups(int limit) {
+    return 'There would be too many groups (at most $limit). Group by something that comes more than once.';
+  }
+
+  @override
+  String errTooManyAcross(int count, int limit) {
+    return 'There would be too many columns across ($count, at most $limit). Put it among the groups instead.';
+  }
+
+  @override
+  String get errIsASummary => 'This sheet is itself a summary.';
+
+  @override
+  String get errNoColumnsYet => 'This sheet has no columns yet.';
 }

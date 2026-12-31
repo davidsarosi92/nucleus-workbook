@@ -104,6 +104,44 @@ pub struct Summary {
     pub order: Option<Order>,
 }
 
+/// What a summary's chart is like.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ChartKind {
+    /// A lying one for each group.
+    Bars,
+    /// A standing one for each group.
+    Columns,
+    /// How it went.
+    Lines,
+    /// Which part of the whole each group is.
+    Shares,
+}
+
+/// A summary's chart.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Chart {
+    /// Of what kind.
+    pub kind: ChartKind,
+    /// Which of the values it shows, from 0. One chart has one measure.
+    #[serde(default)]
+    pub value: usize,
+}
+
+/// A sheet that is a summary of another. What it shows is not kept.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Shape {
+    /// The other.
+    pub of: Id,
+    /// What is asked of that.
+    pub ask: Summary,
+    /// Drawn too.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chart: Option<Chart>,
+}
+
 /// How a group's column is.
 struct By {
     group: Group,
@@ -464,6 +502,87 @@ impl Workbook {
             language,
             known,
         })
+    }
+
+    /// What a sheet is a summary of, if it is one.
+    pub fn shape(&self, sheet: Id) -> Option<&Shape> {
+        self.shapes().get(&sheet)
+    }
+
+    /// A summary a user likely wants of a sheet, given the columns pointed at,
+    /// or none: the first that is a date or a name makes the groups, and the
+    /// numbers are summed.
+    pub fn likely(&mut self, sheet: Id, pointed: &[Id], filters: Vec<Filter>) -> Result<Shape, Fault> {
+        self.sheet(sheet)?;
+        if self.shape(sheet).is_some() {
+            return Err(Fault::new("is_a_summary", "it is a summary itself".into()));
+        }
+        let all: Vec<Column> = self.columns(sheet).cloned().collect();
+        let of: Vec<&Column> = all.iter().filter(|c| pointed.contains(&c.id)).collect();
+        let dated = |c: &&&Column| matches!(c.kind, Kind::Date | Kind::Moment);
+        let named = |c: &&&Column| matches!(c.kind, Kind::Choice | Kind::Text | Kind::Truth);
+        let every: Vec<&Column> = all.iter().collect();
+        let find = |of: &[&Column]| of.iter().find(dated).or_else(|| of.iter().find(named)).copied().cloned();
+        let by = find(&of).or_else(|| find(&every)).or_else(|| all.first().cloned());
+        let by = by.ok_or_else(|| Fault::new("no_columns", "a sheet without columns".into()))?;
+        let number = |c: &&&Column| c.kind == Kind::Number && c.id != by.id;
+        let mut values: Vec<Measure> =
+            of.iter().filter(number).map(|c| Measure::Of { by: "sum".into(), column: c.id }).collect();
+        if values.is_empty() {
+            values.push(Measure::Rows);
+        }
+        let few = |c: &&&Column| matches!(c.kind, Kind::Choice | Kind::Truth) && c.id != by.id;
+        let across = of.iter().find(few).map(|c| Group { column: c.id, by: None });
+        let part = if dated(&&&by) { self.part_of(&by)? } else { None };
+        let is_dated = dated(&&&by);
+        let kind = match by.kind {
+            _ if is_dated => ChartKind::Lines,
+            Kind::Choice | Kind::Truth => ChartKind::Columns,
+            _ => ChartKind::Bars,
+        };
+        // Names have no order of their own: the greatest first.
+        let order = (kind == ChartKind::Bars).then_some(Order { value: 0, down: true });
+        let ask = Summary {
+            rows: vec![Group { column: by.id, by: part }],
+            across,
+            values,
+            filters,
+            only: None,
+            order,
+        };
+        Ok(Shape { of: sheet, ask, chart: Some(Chart { kind, value: 0 }) })
+    }
+
+    /// By which part a column of dates makes neither too many groups nor too few.
+    fn part_of(&mut self, c: &Column) -> Result<Option<Part>, Fault> {
+        let v = &self.sources_of(std::slice::from_ref(c))[0].value;
+        let sql =
+            format!("SELECT min({v})::date::text, max({v})::date::text FROM {} AS t", step::table(c.sheet));
+        let r = self.engine_mut().rows(&sql, &[])?.into_iter().next().unwrap_or_default();
+        let days = match &r[..] {
+            [Some(a), Some(b)] => crate::between(a, b).unwrap_or(0),
+            _ => 0,
+        };
+        Ok(match days {
+            0..=62 => (c.kind == Kind::Moment).then_some(Part::Day),
+            63..=1100 => Some(Part::Month),
+            _ => Some(Part::Year),
+        })
+    }
+
+    pub(crate) fn plan_shape(&self, shape: &Shape) -> Result<(), Fault> {
+        self.sheet(shape.of)?;
+        if self.shape(shape.of).is_some() {
+            return Err(Fault::new("is_a_summary", "it is a summary itself".into()));
+        }
+        if shape.ask.values.is_empty() {
+            return Err(Fault::new("no_values_asked", "a summary computes something".into()));
+        }
+        if shape.chart.is_some_and(|c| c.value >= shape.ask.values.len()) {
+            return Err(Fault::new("no_such_value", "the chart is of a value that is not there".into()));
+        }
+        let mut groups = shape.ask.rows.iter().chain(&shape.ask.across);
+        groups.try_for_each(|g| self.grouped(shape.of, *g).map(drop))
     }
 
     /// Where rows are in the sheet's own order, from 0.

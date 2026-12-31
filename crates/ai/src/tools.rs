@@ -145,6 +145,13 @@ impl Seen {
                 })?
             }
         };
+        if let Some(of) = b.shape(sheet).map(|s| s.of) {
+            let of = all.iter().find(|s| s.0 == of).map_or("a sheet that is gone", |s| &s.1);
+            return Err(Fault::new(
+                "is_a_summary",
+                format!("{name:?} is a summary of {of:?}: compute from that."),
+            ));
+        }
         Ok(Self { sheet, name, columns: b.columns(sheet).cloned().collect(), withheld: b.withheld(sheet)? })
     }
 
@@ -193,7 +200,13 @@ fn describe(b: &mut Workbook, done: &mut Told) -> Result<Value, Fault> {
     let sheets: Vec<(Id, String)> = b.sheets().map(|s| (s.id, s.name.clone())).collect();
     done.count = sheets.len();
     let mut out = vec![];
-    for (sheet, name) in sheets {
+    for (sheet, name) in &sheets {
+        let (sheet, name) = (*sheet, name.clone());
+        if let Some(of) = b.shape(sheet).map(|s| s.of) {
+            let of = sheets.iter().find(|s| s.0 == of).map(|s| &s.1);
+            out.push(json!({"sheet": name, "summary_of": of}));
+            continue;
+        }
         let withheld = b.withheld(sheet)?;
         let known = b.known_columns(sheet);
         let columns: Vec<Column> = b.columns(sheet).cloned().collect();

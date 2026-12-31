@@ -71,6 +71,7 @@ fn is_ours(t: &str) -> bool {
             | "wb_view"
             | "wb_style"
             | "wb_source"
+            | "wb_summary"
             | "wb_formula"
             | "wb_named"
             | "wb_when"

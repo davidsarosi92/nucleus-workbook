@@ -34,6 +34,13 @@ impl Workbook {
             }
             let views = self.every_saved().filter(|v| v.sheet == s.id && !v.deleted);
             steps.extend(views.map(|v| Step::View(Saved { look: look(&v.look), ..v.clone() })));
+            if let Some(shape) = self.shape(s.id) {
+                // What is filtered or computed can tell of the rows.
+                let mut shape = shape.clone();
+                shape.ask.filters.clear();
+                shape.ask.only = None;
+                steps.push(Step::Shape { sheet: s.id, shape: Some(shape) });
+            }
             if let Some(from) = self.source(s.id) {
                 // The file's name may tell whose it was.
                 let source = Source { file: String::new(), ..from.clone() };

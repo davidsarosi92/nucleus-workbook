@@ -8,11 +8,12 @@ library;
 import 'dart:isolate';
 import 'dart:math';
 import 'dart:typed_data';
-import 'dart:ui' show Color;
+import 'dart:ui' show Color, Offset, Rect, Size;
 
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:pdf/pdf.dart';
 
+import 'chart.dart';
 import 'looks.dart';
 
 /// Rows that go onto paper; of more it is told.
@@ -42,6 +43,7 @@ class SheetPaper {
     this.letter = false,
     this.lying,
     this.fit = true,
+    this.chart,
   });
   final String title;
 
@@ -69,6 +71,81 @@ class SheetPaper {
   /// Made smaller, so that all columns are on one page, as long as it can be
   /// read.
   final bool fit;
+
+  /// Drawn above the rows, on the first page.
+  final (List<Stroke>, Size)? chart;
+}
+
+/// A chart's strokes on a page.
+class _PaperPen implements ChartPen {
+  _PaperPen(this.s, this.left, this.top, this.k);
+  final Sheet s;
+  final double left, top, k;
+
+  double x(double v) => left + v * k;
+  double y(double v) => s.height - top - v * k;
+
+  @override
+  void line(Offset a, Offset b, Color c, {double width = 1}) => s.g
+    ..setStrokeColor(_color(c))
+    ..setLineWidth(width * k)
+    ..setLineDashPattern(const [])
+    ..drawLine(x(a.dx), y(a.dy), x(b.dx), y(b.dy))
+    ..strokePath();
+
+  @override
+  void trace(List<Offset> points, Color c) {
+    s.g
+      ..saveContext()
+      ..setStrokeColor(_color(c))
+      ..setLineWidth(2 * k)
+      ..setLineJoin(PdfLineJoin.round)
+      ..setLineCap(PdfLineCap.round)
+      ..moveTo(x(points.first.dx), y(points.first.dy));
+    for (final p in points.skip(1)) {
+      s.g.lineTo(x(p.dx), y(p.dy));
+    }
+    s.g
+      ..strokePath()
+      ..restoreContext();
+  }
+
+  @override
+  void bar(Rect r, Color c, {required bool lying, required bool negative, bool end = true}) {
+    final e = end ? min(4.0, min(r.width, r.height) / 2) * k : 0.0;
+    final (a, b, l, t) = (x(r.left), x(r.right), y(r.bottom), y(r.top));
+    s.g.setFillColor(_color(c));
+    if (e == 0) {
+      s.g
+        ..drawRect(a, l, b - a, t - l)
+        ..fillPath();
+      return;
+    }
+    s.g
+      ..drawRRect(a, l, b - a, t - l, e, e)
+      ..fillPath();
+    // Round at its far end alone.
+    lying ? s.g.drawRect(negative ? b - e : a, l, e, t - l) : s.g.drawRect(a, negative ? t - e : l, b - a, e);
+    s.g.fillPath();
+  }
+
+  @override
+  void dot(Offset at, double r, Color c, Color ring) {
+    for (final (size, color) in [(r + 2, ring), (r, c)]) {
+      s.g
+        ..setFillColor(_color(color))
+        ..drawEllipse(x(at.dx), y(at.dy), size * k, size * k)
+        ..fillPath();
+    }
+  }
+
+  @override
+  void text(Offset at, String text, Color c, double size, {double align = 0, bool strong = false}) {
+    final font = s.pen.of(null, strong: strong), points = size * k, known = s.pen.known(font, text);
+    s.g
+      ..setFillColor(_color(c))
+      ..drawString(font, points, known, x(at.dx) - s.pen.wide(font, known, points) * align, y(at.dy + size));
+  }
 }
 
 /// The letters a page is written with.
@@ -182,7 +259,7 @@ class Pen {
   }
 
   /// With what these letters do not have shown as a box.
-  String _known(PdfTtfFont f, String s) => String.fromCharCodes([
+  String known(PdfTtfFont f, String s) => String.fromCharCodes([
     for (final r in s.runes) f.isRuneSupported(r) ? r : (f.isRuneSupported(0x25a1) ? 0x25a1 : 0x3f),
   ]);
 
@@ -200,11 +277,11 @@ class Pen {
   }
 
   List<String> lines(PdfTtfFont f, String text, double size, double room, int most) {
-    if (most == 1) return [_cut(f, _known(f, text.replaceAll(RegExp(r'[\n\t]'), ' ')), size, room)];
+    if (most == 1) return [_cut(f, known(f, text.replaceAll(RegExp(r'[\n\t]'), ' ')), size, room)];
     final out = <String>[];
     for (final part in text.split('\n')) {
       var now = '';
-      for (final word in _known(f, part.replaceAll('\t', ' ')).split(' ')) {
+      for (final word in known(f, part.replaceAll('\t', ' ')).split(' ')) {
         final next = now.isEmpty ? word : '$now $word';
         if (now.isEmpty || wide(f, next, size) <= room) {
           now = next;
@@ -268,7 +345,10 @@ class SheetDrawing {
     if (p.fit && sum * k > wide && wide / sum >= _least) k = wide / sum;
     final across = _across(wide, k);
     final row = p.rowHeight * k, head = 26 * k;
-    final top = _margin + 24;
+    // Not over half of the page, so that rows go below it.
+    final scale = p.chart == null ? 0.0 : min(wide / p.chart!.$2.width, height * 0.45 / p.chart!.$2.height);
+    final drawn = p.chart == null ? 0.0 : p.chart!.$2.height * scale + 12;
+    final top = _margin + 24 + drawn;
     final bottom = height - _margin - _under;
     final foot = p.foot.any((f) => f != null);
     int fits(double from) => max(1, ((bottom - from - head) / row).floor());
@@ -285,6 +365,12 @@ class SheetDrawing {
         final page = PdfPage(doc, pageFormat: PdfPageFormat(width, height));
         final s = Sheet(page.getGraphics(), width, height, pen);
         if (d == 0) s.text(p.title, x: _margin, y: _margin - 6, w: wide, h: 22, size: 13, strong: true);
+        if (n == 1 && p.chart != null) {
+          final pen = _PaperPen(s, _margin, _margin + 24, scale);
+          for (final stroke in p.chart!.$1) {
+            stroke(pen);
+          }
+        }
         _table(s, columns, d == 0 ? top : _margin, from, to, k);
         final y = height - _margin - 10;
         final of = p.page.replaceFirst('{page}', '$n').replaceFirst('{all}', '$pages');

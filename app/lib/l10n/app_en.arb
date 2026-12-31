@@ -1213,5 +1213,117 @@
     }
   },
   "aiDidExplain": "looked at a formula",
-  "aiDidNot": "was given nothing"
+  "aiDidNot": "was given nothing",
+  "sumMake": "Summary and chart",
+  "sumName": "Summary of {name}",
+  "@sumName": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "sumOf": "From: {name}",
+  "@sumOf": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "sumBy": "Group by:",
+  "sumAcross": "Across:",
+  "sumShow": "Show:",
+  "sumChart": "Chart:",
+  "sumAdd": "Add",
+  "sumNone": "nothing",
+  "sumRemove": "Remove",
+  "sumRows": "Number of rows",
+  "sumFormula": "A formula",
+  "sumTotal": "Total",
+  "sumFiltered": "Only the filtered rows",
+  "sumFilteredTip": "By the filter of the sheet as it was when this summary was made",
+  "sumGone": "The sheet this summary was made from was deleted. Undo brings it back.",
+  "sumMore": "The first {shown} of {count} lines are shown.",
+  "@sumMore": {
+    "placeholders": {
+      "shown": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "partYear": "by year",
+  "partQuarter": "by quarter",
+  "partMonth": "by month",
+  "partWeek": "by week",
+  "partDay": "by day",
+  "chartBars": "Bars: for longer names",
+  "chartColumns": "Columns: side by side",
+  "chartLines": "Line: how it went",
+  "chartShares": "Parts: how much of the whole",
+  "chartSave": "Save the chart as a picture…",
+  "chartOthers": "Others",
+  "chartRest": "The last {n} groups are drawn together.",
+  "@chartRest": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "chartFirst": "The chart shows the first {n} of {all} groups.",
+  "@chartFirst": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "all": {
+        "type": "int"
+      }
+    }
+  },
+  "chartSeries": "The chart shows the first {n} of {all} columns across.",
+  "@chartSeries": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "all": {
+        "type": "int"
+      }
+    }
+  },
+  "chartUndated": "Groups without a date are not in the chart: {n}.",
+  "@chartUndated": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "chartNothing": "There is nothing to draw: a chart needs a number and at least one group.",
+  "errTooManyGroups": "There would be too many groups (at most {limit}). Group by something that comes more than once.",
+  "@errTooManyGroups": {
+    "placeholders": {
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
+  "errTooManyAcross": "There would be too many columns across ({count}, at most {limit}). Put it among the groups instead.",
+  "@errTooManyAcross": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
+  "errIsASummary": "This sheet is itself a summary.",
+  "errNoColumnsYet": "This sheet has no columns yet."
 }

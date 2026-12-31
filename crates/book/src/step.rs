@@ -17,6 +17,7 @@ use crate::kind::{Kind, Rules};
 use crate::look::Look;
 use crate::place::Place;
 use crate::style::{self, Style, Target};
+use crate::summary::Shape;
 use crate::when::{self, Condition, Named};
 
 /// The format of the tables below. A higher one was made by a newer program.
@@ -45,6 +46,9 @@ const VIEWS: &str = "CREATE TABLE IF NOT EXISTS wb_view (id uuid PRIMARY KEY, sh
 /// So did this: where sheets that were imported came from.
 const SOURCES: &str = "CREATE TABLE IF NOT EXISTS wb_source (sheet uuid PRIMARY KEY, source text NOT NULL)";
 
+/// And this: which sheets are summaries, and of what.
+const SUMMARIES: &str = "CREATE TABLE IF NOT EXISTS wb_summary (sheet uuid PRIMARY KEY, shape text NOT NULL)";
+
 /// And this: the formulas of columns, and those below them.
 const FORMULAS: &str = "CREATE TABLE IF NOT EXISTS wb_formula (id uuid PRIMARY KEY, formula text, \
      below text, every boolean NOT NULL, marks text)";
@@ -56,7 +60,7 @@ pub fn prepare(e: &mut Engine) -> Result<(), Fault> {
         return e.together(|e| {
             TABLES
                 .iter()
-                .chain([&VIEWS, &SOURCES, &FORMULAS])
+                .chain([&VIEWS, &SOURCES, &SUMMARIES, &FORMULAS])
                 .chain(&when::TABLES)
                 .try_for_each(|sql| e.rows(sql, &[]).map(drop))?;
             style::tables().iter().try_for_each(|sql| e.rows(sql, &[]).map(drop))
@@ -70,6 +74,7 @@ pub fn prepare(e: &mut Engine) -> Result<(), Fault> {
     }
     e.rows(VIEWS, &[])?;
     e.rows(SOURCES, &[])?;
+    e.rows(SUMMARIES, &[])?;
     e.rows(FORMULAS, &[])?;
     when::TABLES.iter().try_for_each(|sql| e.rows(sql, &[]).map(drop))?;
     e.rows("ALTER TABLE wb_formula ADD COLUMN IF NOT EXISTS marks text", &[])?;
@@ -203,6 +208,8 @@ pub enum Step {
     Condition(Condition),
     /// What a sheet remembers of the file it came from.
     Source { sheet: Id, source: Option<Source> },
+    /// A sheet is a summary, or not.
+    Shape { sheet: Id, shape: Option<Shape> },
     /// Rows put elsewhere.
     Places { sheet: Id, places: Vec<(Id, Place)> },
 }
@@ -338,6 +345,17 @@ pub fn saved(e: &mut Engine) -> Result<Vec<Saved>, Fault> {
         .collect()
 }
 
+/// Which sheets are summaries.
+pub fn shapes(e: &mut Engine) -> Result<HashMap<Id, Shape>, Fault> {
+    e.rows("SELECT sheet::text, shape FROM wb_summary", &[])?
+        .into_iter()
+        .map(|r| {
+            let [sheet, shape] = <[_; 2]>::try_from(r).expect("two");
+            Ok((text(sheet)?.parse()?, serde_json::from_str(&text(shape)?).map_err(|e| e.to_string())?))
+        })
+        .collect()
+}
+
 /// What sheets remember of the files they came from.
 pub fn sources(e: &mut Engine) -> Result<HashMap<Id, Source>, Fault> {
     e.rows("SELECT sheet::text, source FROM wb_source", &[])?
@@ -457,6 +475,19 @@ impl Step {
             }
             Self::Named(n) => Ok(Some(Self::Named(when::go_named(e, n)?))),
             Self::Condition(c) => Ok(Some(Self::Condition(when::go_condition(e, c)?))),
+            Self::Shape { sheet, shape } => {
+                let old = shapes(e)?.remove(&sheet);
+                let id = sheet.to_string();
+                match &shape {
+                    Some(s) => e.rows(
+                        "INSERT INTO wb_summary VALUES ($1::uuid, $2) ON CONFLICT (sheet) DO UPDATE \
+                         SET shape = excluded.shape",
+                        &[&id, &serde_json::to_string(s).map_err(|e| e.to_string())?],
+                    )?,
+                    None => e.rows("DELETE FROM wb_summary WHERE sheet = $1::uuid", &[&id])?,
+                };
+                Ok(Some(Self::Shape { sheet, shape: old }))
+            }
             Self::Source { sheet, source } => {
                 let old = sources(e)?.remove(&sheet);
                 let id = sheet.to_string();

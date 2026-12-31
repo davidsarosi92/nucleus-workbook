@@ -256,7 +256,8 @@ class _ImportState extends State<_Import> {
               children: [
                 _choice<String>(words.importInto, (_of(i)['into'] as Json?)?['sheet'] as String? ?? '', [
                   ('', words.importNewSheet),
-                  for (final s in book.sheets) (s['id'] as String, s['name'] as String),
+                  for (final s in book.sheets)
+                    if (s['summary'] == null) (s['id'] as String, s['name'] as String),
                 ], (id) => _of(i)['into'] = id.isEmpty ? null : <String, dynamic>{'sheet': id}),
                 if (_differ[i] case final d?)
                   _choice<String>(words.importKey, d['key'] is Map ? (d['key'] as Map)['column'] as String : '', [
@@ -534,16 +535,20 @@ class ToExport {
 
 /// Asks in what form a workbook, or the sheet that is seen, is to be written.
 /// [narrowed]: not all of the sheet is seen.
-Future<ToExport?> askExport(BuildContext context, {required String sheet, required bool narrowed}) =>
-    showDialog<ToExport>(
-      context: context,
-      builder: (_) => _Export(sheet: sheet, narrowed: narrowed),
-    );
+Future<ToExport?> askExport(
+  BuildContext context, {
+  required String sheet,
+  bool narrowed = false,
+  bool summary = false,
+}) => showDialog<ToExport>(
+  context: context,
+  builder: (_) => _Export(sheet: sheet, narrowed: narrowed, summary: summary),
+);
 
 class _Export extends StatefulWidget {
-  const _Export({required this.sheet, required this.narrowed});
+  const _Export({required this.sheet, required this.narrowed, required this.summary});
   final String sheet;
-  final bool narrowed;
+  final bool narrowed, summary;
 
   @override
   State<_Export> createState() => _ExportState();
@@ -576,9 +581,12 @@ class _ExportState extends State<_Export> {
               child: Column(
                 children: [
                   kind('excel', 'Excel (.xlsx)', words.exportExcel),
-                  kind('csv', 'CSV', words.exportCsv(widget.sheet)),
-                  kind('json', 'JSON', words.exportJson(widget.sheet)),
-                  kind('sql', 'SQL', words.exportSql(widget.sheet)),
+                  // A summary has no rows of its own.
+                  if (!widget.summary) ...[
+                    kind('csv', 'CSV', words.exportCsv(widget.sheet)),
+                    kind('json', 'JSON', words.exportJson(widget.sheet)),
+                    kind('sql', 'SQL', words.exportSql(widget.sheet)),
+                  ],
                 ],
               ),
             ),

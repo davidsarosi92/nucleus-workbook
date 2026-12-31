@@ -10,7 +10,7 @@ use rust_xlsxwriter::{
     Color, DataValidation, DocProperties, Format, FormatAlign, FormatBorder, FormatUnderline, Worksheet,
     XlsxError,
 };
-use workbook_book::{Column, Fault, Id, Kind, Language, Style, Workbook, between, file};
+use workbook_book::{Column, Fault, Id, Kind, Language, Shape, Style, Workbook, between, file};
 
 use crate::excel::OURS;
 use crate::looks::{format, to_rgb};
@@ -300,6 +300,64 @@ fn write_cell(
     Ok(())
 }
 
+/// A summary as its numbers are now: Excel would compute it otherwise. One
+/// whose sheet or column is gone is empty.
+fn summary(b: &mut Workbook, shape: &Shape, w: &mut Worksheet, l: Language) -> Result<usize, Fault> {
+    b.speak(l);
+    let Ok(all) = b.summarise(shape.of, &shape.ask) else { return Ok(0) };
+    let all = all.answer((1 << 20) - 2)?;
+    let list = |v: &serde_json::Value| v.as_array().cloned().unwrap_or_default();
+    let text = |v: &serde_json::Value| v.as_str().unwrap_or_default().to_string();
+    let bold = Format::new().set_bold();
+    let columns: Vec<Column> = b.columns(shape.of).cloned().collect();
+    let mut head: Vec<String> = shape
+        .ask
+        .rows
+        .iter()
+        .map(|g| columns.iter().find(|c| c.id == g.column).map(|c| c.name.clone()).unwrap_or_default())
+        .collect();
+    let deep = head.len();
+    let (values, across) = (list(&all["values"]), list(&all["across"]));
+    let sum = if l == Language::Hu { "Összesen" } else { "Total" };
+    for a in across.iter().map(|a| text(&a["shown"])).chain([sum.to_string()]) {
+        for v in &values {
+            let v = text(&v["name"]);
+            head.push(match (across.len(), values.len()) {
+                (0, _) => v,
+                (_, 1) => a.clone(),
+                _ => format!("{a} · {v}"),
+            });
+        }
+    }
+    for (j, h) in head.iter().enumerate() {
+        w.write_string_with_format(0, j as u16, h, &bold).map_err(wrong)?;
+        w.set_column_width_pixels(j as u16, 140).map_err(wrong)?;
+    }
+    w.set_freeze_panes(1, deep as u16).map_err(wrong)?;
+    let (lines, plain) = (list(&all["lines"]), Format::new());
+    let mut line = |r: usize, keys: Vec<String>, cells: &serde_json::Value, f: &Format| {
+        for (j, k) in keys.iter().enumerate() {
+            w.write_string_with_format(r as u32, j as u16, k, f).map_err(wrong)?;
+        }
+        for (j, v) in list(cells).iter().flat_map(&list).enumerate() {
+            let at = (r as u32, (deep + j) as u16);
+            match (v["value"].as_str().and_then(|n| n.parse::<f64>().ok()), v["shown"].as_str()) {
+                (Some(n), _) => drop(w.write_number_with_format(at.0, at.1, n, f).map_err(wrong)?),
+                (None, Some(t)) => drop(w.write_string_with_format(at.0, at.1, t, f).map_err(wrong)?),
+                _ => {}
+            }
+        }
+        Ok::<_, Fault>(())
+    };
+    for (i, one) in lines.iter().enumerate() {
+        line(i + 1, list(&one["keys"]).iter().map(|k| text(&k["shown"])).collect(), &one["cells"], &plain)?;
+    }
+    if deep > 0 {
+        line(lines.len() + 1, vec![sum.into()], &all["total"], &bold)?;
+    }
+    Ok(lines.len())
+}
+
 /// Sheets as an Excel workbook. All their rows and columns, in their own
 /// order; what is hidden is hidden there too.
 pub fn excel(
@@ -314,6 +372,12 @@ pub fn excel(
     let names: Vec<(Id, String)> =
         b.sheets().filter(|s| sheets.contains(&s.id)).map(|s| (s.id, s.name.clone())).collect();
     for (sheet, name) in names {
+        if let Some(shape) = b.shape(sheet).cloned() {
+            let w = book.add_worksheet_with_constant_memory().map_err(wrong)?;
+            w.set_name(sheet_name(&name, &mut taken)).map_err(wrong)?;
+            all += summary(b, &shape, w, l)?;
+            continue;
+        }
         let (view, count) = b.view(sheet)?;
         if count >= 1 << 20 {
             b.close_view(view);

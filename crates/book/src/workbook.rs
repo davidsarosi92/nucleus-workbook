@@ -22,6 +22,7 @@ use crate::own;
 use crate::place::Place;
 use crate::step::{self, Cell, Column, Kept, Saved, Sheet, Step};
 use crate::style::{self, Style, Target};
+use crate::summary::Shape;
 use crate::typed::Language;
 use crate::when::{self, Condition, Named};
 
@@ -35,6 +36,18 @@ pub enum Change {
         name: String,
         #[serde(default)]
         before: Option<Id>,
+    },
+    /// A new sheet that is a summary of another, last or before one.
+    AddSummary {
+        name: String,
+        shape: Shape,
+        #[serde(default)]
+        before: Option<Id>,
+    },
+    /// A summary is to show something else.
+    SetSummary {
+        sheet: Id,
+        shape: Shape,
     },
     RenameSheet {
         sheet: Id,
@@ -166,6 +179,8 @@ impl Change {
     fn name(&self) -> &'static str {
         match self {
             Self::AddSheet { .. } => "add_sheet",
+            Self::AddSummary { .. } => "add_summary",
+            Self::SetSummary { .. } => "set_summary",
             Self::RenameSheet { .. } => "rename_sheet",
             Self::MoveSheet { .. } => "move_sheet",
             Self::DeleteSheet { .. } => "delete_sheet",
@@ -292,6 +307,7 @@ pub struct Workbook {
     saved: Vec<Saved>,
     /// What sheets that were imported remember.
     sources: HashMap<Id, Source>,
+    shapes: HashMap<Id, Shape>,
     /// The looks of the workbook, the sheets and the columns.
     styles: HashMap<Target, Style>,
     views: HashMap<u64, Window>,
@@ -354,6 +370,7 @@ impl Workbook {
         let saved = step::saved(&mut engine)?;
         let styles = style::wide(&mut engine)?;
         let sources = step::sources(&mut engine)?;
+        let shapes = step::shapes(&mut engine)?;
         let outs = leave::read(&mut engine, &columns)?;
         let (named, conditions) = (when::named(&mut engine)?, when::conditions(&mut engine)?);
         Ok(Self {
@@ -365,6 +382,7 @@ impl Workbook {
             orders: HashMap::new(),
             saved,
             sources,
+            shapes,
             styles,
             views: HashMap::new(),
             next_view: 1,
@@ -383,6 +401,10 @@ impl Workbook {
 
     pub(crate) fn engine_mut(&mut self) -> &mut Engine {
         &mut self.engine
+    }
+
+    pub(crate) fn shapes(&self) -> &HashMap<Id, Shape> {
+        &self.shapes
     }
 
     pub(crate) fn sources(&self) -> &HashMap<Id, Source> {
@@ -458,7 +480,8 @@ impl Workbook {
         json!({
             "sheets": self.sheets()
                 .map(|s| json!({"id": s.id, "name": s.name, "columns": columns(s), "views": views(s),
-                                "conditions": self.describe_conditions(s.id)}))
+                                "conditions": self.describe_conditions(s.id),
+                                "summary": self.shape(s.id)}))
                 .collect::<Vec<_>>(),
             "named": self.named.iter().filter(|n| !n.deleted)
                 .map(|n| json!({"id": n.id, "name": n.name, "style": n.style}))
@@ -536,9 +559,12 @@ impl Workbook {
     pub(crate) fn go(&mut self, steps: Vec<Step>) -> Result<Vec<Step>, Fault> {
         let dressed = steps.iter().any(|s| matches!(s, Step::Named(_) | Step::Condition(_)));
         let mut left = leave::changed(&steps);
-        let described = steps
-            .iter()
-            .any(|s| matches!(s, Step::Sheet(_) | Step::Column(_) | Step::View(_) | Step::Source { .. }));
+        let described = steps.iter().any(|s| {
+            matches!(
+                s,
+                Step::Sheet(_) | Step::Column(_) | Step::View(_) | Step::Source { .. } | Step::Shape { .. }
+            )
+        });
         let styled = steps.iter().any(|s| matches!(s, Step::Styles { .. }));
         let moved: Vec<Moved> = steps
             .iter()
@@ -597,6 +623,7 @@ impl Workbook {
             settle(&mut self.columns);
             self.saved = step::saved(&mut self.engine)?;
             self.sources = step::sources(&mut self.engine)?;
+            self.shapes = step::shapes(&mut self.engine)?;
         }
         self.outs = outs;
         if dressed {
@@ -688,6 +715,31 @@ impl Workbook {
                 steps.extend(self.put_sheet(s, *before)?);
                 (steps, vec![id])
             }
+            Change::AddSummary { name, shape, before } => {
+                self.plan_shape(shape)?;
+                let id = Id::new();
+                let s = Sheet { id, name: sheet_name(name, None)?, place: Place::ZERO, deleted: false };
+                let mut steps = vec![Step::Table(id)];
+                steps.extend(self.put_sheet(s, *before)?);
+                steps.push(Step::Shape { sheet: id, shape: Some(shape.clone()) });
+                (steps, vec![id])
+            }
+            Change::SetSummary { sheet, shape } => {
+                let old = self.shape(*sheet);
+                if old.is_none() {
+                    return Err(Fault::new("not_a_summary", "it is no summary".into()));
+                }
+                self.plan_shape(shape)?;
+                let same = old == Some(shape);
+                (
+                    if same {
+                        vec![]
+                    } else {
+                        vec![Step::Shape { sheet: *sheet, shape: Some(shape.clone()) }]
+                    },
+                    vec![],
+                )
+            }
             Change::RenameSheet { sheet, name } => {
                 let s = self.sheet(*sheet)?.clone();
                 let name = sheet_name(name, Some(s.id))?;
@@ -702,6 +754,9 @@ impl Workbook {
             }
             Change::AddColumn { sheet, name, kind, rules, before } => {
                 self.sheet(*sheet)?;
+                if self.shape(*sheet).is_some() {
+                    return Err(Fault::new("is_a_summary", "it has no columns of its own".into()));
+                }
                 let id = Id::new();
                 let c = Column {
                     id,

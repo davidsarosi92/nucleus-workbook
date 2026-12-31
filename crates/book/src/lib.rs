@@ -53,7 +53,10 @@ pub use place::Place;
 pub use registry::{Command, Part, Registry, Taken};
 pub use step::{Column, Sheet};
 pub use style::{Level, Looks, PROPERTIES, Style, Target};
-pub use summary::{Gathering, Group, MOST_ACROSS, MOST_GROUPS, Measure, Order, Part as DatePart, Summary};
+pub use summary::{
+    Chart, ChartKind, Gathering, Group, MOST_ACROSS, MOST_GROUPS, Measure, Order, Part as DatePart, Shape,
+    Summary,
+};
 pub use typed::{Language, between, later};
 pub use workbook::{Change, Set, Workbook};
 

@@ -15,6 +15,7 @@ use crate::computed::set_ahead;
 use crate::desk::{Desk, Paper, data_folder};
 use crate::fault::Fault;
 use crate::formula;
+use crate::id::Id;
 use crate::kind::Kind;
 use crate::registry::{Registry, Taken};
 use crate::style::Style;
@@ -216,6 +217,18 @@ pub fn register(r: &mut Registry) -> Result<(), Taken> {
         })?;
         Ok(json!(asked.answer()?))
     })?;
+    let o = Arc::clone(&open);
+    r.command("summary.read", move |q| {
+        let asked = o.get(q)?.with(|b| {
+            b.speak(arg(q, "language")?);
+            b.refresh()?;
+            let sheet = arg(q, "sheet")?;
+            let shape = b.shape(sheet).cloned();
+            let shape = shape.ok_or_else(|| Fault::new("not_a_summary", "it is no summary".into()))?;
+            b.summarise(shape.of, &shape.ask)
+        })?;
+        asked.answer(arg(q, "limit")?)
+    })?;
     let mut on = |name: &'static str, f: fn(&mut Workbook, &Value) -> Result<Value, Fault>| {
         let o = Arc::clone(&open);
         r.command(name, move |q| {
@@ -272,6 +285,11 @@ pub fn register(r: &mut Registry) -> Result<(), Taken> {
     on("view.close", |b, q| {
         b.close_view(arg(q, "view")?);
         Ok(Value::Null)
+    })?;
+    on("summary.likely", |b, q| {
+        let view = arg(q, "view")?;
+        let (sheet, filters) = (b.sheet_of(view)?, b.how_seen(view)?.filters.clone());
+        Ok(json!(b.likely(sheet, &arg::<Vec<Id>>(q, "columns")?, filters)?))
     })?;
     on("view.find", |b, q| Ok(json!(b.find(arg(q, "view")?, arg(q, "row")?)?)))?;
     on("view.enter", |b, q| {
