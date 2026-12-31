@@ -106,6 +106,24 @@ fn a_device_joins_by_a_link_alone_and_once() {
 }
 
 #[test]
+fn a_hub_stopped_while_it_went_back_has_its_workbooks() {
+    let f = Folder::new();
+    let host = Host::at(&f.0).unwrap();
+    let (stock, _) = host.take_in(goods("Goods").engine().database(), "Stock", "Anna").unwrap();
+    drop(host);
+    let at = |name: &str| f.0.join("books").join(stock.to_string()).join(name);
+    // The one there was is aside, and the other was not put in its place; then it was ready to be.
+    for whole in ["old", "new"] {
+        std::fs::rename(at("db"), at(whole)).unwrap();
+        std::fs::create_dir_all(at("old")).unwrap();
+        let host = Host::at(&f.0).unwrap();
+        assert_eq!(host.people(stock).unwrap().len(), 1, "{whole}");
+        drop(host);
+        assert!(!at("old").exists() && !at("new").exists());
+    }
+}
+
+#[test]
 fn a_hub_is_the_same_when_opened_again() {
     let f = Folder::new();
     let host = Host::at(&f.0).unwrap();

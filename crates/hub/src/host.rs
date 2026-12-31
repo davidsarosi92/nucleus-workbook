@@ -11,7 +11,7 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr, UdpSocket};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use nucleus_client::{Client, Config};
 use nucleus_embedded::Database;
@@ -37,7 +37,9 @@ const LARGEST: u64 = 16 << 30;
 /// How many daily backups of a workbook are kept.
 const BACKUPS: usize = 14;
 /// How long the devices that are there have to hear that it is over.
-const HEARING: std::time::Duration = std::time::Duration::from_millis(1500);
+const HEARING: Duration = Duration::from_millis(1500);
+/// How long a workbook's files are waited for until nobody has them open.
+const PATIENCE: Duration = Duration::from_secs(20);
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
@@ -91,6 +93,7 @@ struct Room {
 
 impl Room {
     fn open(at: &Path) -> Result<Self, Fault> {
+        settle(at).map_err(io)?;
         let db = Database::open(at.join("db").to_str().ok_or("the folder's name is no text")?, OPTIONS)
             .map_err(hub)?;
         let name = std::fs::read_to_string(at.join("name")).map_err(io)?;
@@ -99,19 +102,52 @@ impl Room {
     }
 }
 
-/// Closes a workbook's database once nobody asks anything of it.
-fn end(mut room: Arc<Room>) {
-    for _ in 0..200 {
+/// Where going back to a backup was broken off: the backup was whole before
+/// anything was moved. Without this an empty database would be made there.
+fn settle(at: &Path) -> io::Result<()> {
+    let (db, new, old) = (at.join("db"), at.join("new"), at.join("old"));
+    if !db.exists() && old.exists() {
+        moved(if new.exists() { &new } else { &old }, &db)?;
+    }
+    for f in [&new, &old] {
+        if db.exists() && f.exists() {
+            // Only room is lost if it stays.
+            let _ = std::fs::remove_dir_all(f);
+        }
+    }
+    Ok(())
+}
+
+/// Renames a folder. Windows does not let one go as long as a file in it is
+/// open, by whatever looks for viruses too.
+fn moved(from: &Path, to: &Path) -> io::Result<()> {
+    let start = Instant::now();
+    loop {
+        match std::fs::rename(from, to) {
+            Err(e) if e.kind() == io::ErrorKind::PermissionDenied && start.elapsed() < PATIENCE => {
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            is => return is,
+        }
+    }
+}
+
+/// Closes a workbook's database once nobody asks anything of it; the workbook
+/// again if somebody still does.
+fn end(mut room: Arc<Room>) -> Result<(), Arc<Room>> {
+    let start = Instant::now();
+    while start.elapsed() < PATIENCE {
         match Arc::try_unwrap(room) {
             Ok(Room { inside, db, .. }) => {
                 drop(inside);
                 let _ = db.close();
-                return;
+                return Ok(());
             }
             Err(r) => room = r,
         }
-        std::thread::sleep(std::time::Duration::from_millis(10));
+        std::thread::sleep(Duration::from_millis(10));
     }
+    Err(room)
 }
 
 fn session(db: &Database) -> Result<Client, Fault> {
@@ -273,7 +309,8 @@ impl Inside {
         }
         lock(&self.books.0).remove(&book.to_string());
         shut_out_all(&mut lock(&room.inside)).map_err(hub)?;
-        end(room);
+        // Who still has it finds nothing; its folder goes at the next start then.
+        let _ = end(room);
         let at = self.root.join("books").join(book.to_string());
         // Without its name it is not a workbook any more, whatever happens next.
         std::fs::remove_file(at.join("name")).map_err(io)?;
@@ -587,14 +624,23 @@ impl Host {
             file::load(&backup, None, &db)?;
             copy::another_state(&mut session(&db)?)?;
         }
+        let put = |room| drop(lock(&self.inside.books.0).insert(book.to_string(), room));
         lock(&self.inside.books.0).remove(&book.to_string());
-        shut_out_all(&mut lock(&room.inside)).map_err(hub)?;
-        end(room);
-        std::fs::rename(at.join("db"), &old).map_err(io)?;
-        std::fs::rename(&new, at.join("db")).map_err(io)?;
-        let _ = std::fs::remove_dir_all(&old);
-        lock(&self.inside.books.0).insert(book.to_string(), Arc::new(Room::open(&at)?));
-        Ok(())
+        if let Err(e) = shut_out_all(&mut lock(&room.inside)) {
+            put(Arc::clone(&room));
+            return Err(hub(e));
+        }
+        if let Err(room) = end(room) {
+            put(room);
+            return Err(hub("the workbook is still in use"));
+        }
+        let done = moved(&at.join("db"), &old).and_then(|()| moved(&new, &at.join("db")));
+        if done.is_err() && !at.join("db").exists() {
+            let _ = moved(&old, &at.join("db"));
+        }
+        // Shared on, whether it is the backup or what was there.
+        put(Arc::new(Room::open(&at)?));
+        done.map_err(io)
     }
 }
 
