@@ -3516,6 +3516,324 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'This can only be used on a calculation sheet.'**
   String get errOnlyFree;
+
+  /// No description provided for @srcAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Data source…'**
+  String get srcAdd;
+
+  /// No description provided for @srcTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Data from elsewhere'**
+  String get srcTitle;
+
+  /// No description provided for @srcText.
+  ///
+  /// In en, this message translates to:
+  /// **'A table of another workbook or a database is shown on a sheet of its own. It is only read here, and nothing is ever written to the source.'**
+  String get srcText;
+
+  /// No description provided for @srcBook.
+  ///
+  /// In en, this message translates to:
+  /// **'Another workbook'**
+  String get srcBook;
+
+  /// No description provided for @srcHost.
+  ///
+  /// In en, this message translates to:
+  /// **'Server'**
+  String get srcHost;
+
+  /// No description provided for @srcPort.
+  ///
+  /// In en, this message translates to:
+  /// **'Port'**
+  String get srcPort;
+
+  /// No description provided for @srcDatabase.
+  ///
+  /// In en, this message translates to:
+  /// **'Database'**
+  String get srcDatabase;
+
+  /// No description provided for @srcUser.
+  ///
+  /// In en, this message translates to:
+  /// **'User'**
+  String get srcUser;
+
+  /// No description provided for @srcKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep the password in the system’s keychain'**
+  String get srcKeep;
+
+  /// No description provided for @srcVerify.
+  ///
+  /// In en, this message translates to:
+  /// **'Encrypted, and the server is checked'**
+  String get srcVerify;
+
+  /// No description provided for @srcUnverified.
+  ///
+  /// In en, this message translates to:
+  /// **'Encrypted, without checking the server'**
+  String get srcUnverified;
+
+  /// No description provided for @srcOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Not encrypted'**
+  String get srcOff;
+
+  /// No description provided for @srcWeak.
+  ///
+  /// In en, this message translates to:
+  /// **'Somebody else could pose as the server. Only for a network you trust.'**
+  String get srcWeak;
+
+  /// No description provided for @srcPlain.
+  ///
+  /// In en, this message translates to:
+  /// **'The password and the data cross the network readable.'**
+  String get srcPlain;
+
+  /// No description provided for @srcChooseFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a file…'**
+  String get srcChooseFile;
+
+  /// No description provided for @srcConnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect'**
+  String get srcConnect;
+
+  /// No description provided for @srcWhich.
+  ///
+  /// In en, this message translates to:
+  /// **'Which table?'**
+  String get srcWhich;
+
+  /// No description provided for @srcWhichSheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Which sheet?'**
+  String get srcWhichSheet;
+
+  /// No description provided for @srcNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'There is nothing here that can be shown.'**
+  String get srcNothing;
+
+  /// No description provided for @srcSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search the names'**
+  String get srcSearch;
+
+  /// No description provided for @srcEvery.
+  ///
+  /// In en, this message translates to:
+  /// **'Read again'**
+  String get srcEvery;
+
+  /// No description provided for @srcNever.
+  ///
+  /// In en, this message translates to:
+  /// **'only when asked'**
+  String get srcNever;
+
+  /// No description provided for @srcMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'every {n} minutes'**
+  String srcMinutes(int n);
+
+  /// No description provided for @srcHour.
+  ///
+  /// In en, this message translates to:
+  /// **'every hour'**
+  String get srcHour;
+
+  /// No description provided for @srcDay.
+  ///
+  /// In en, this message translates to:
+  /// **'every day'**
+  String get srcDay;
+
+  /// No description provided for @srcShow.
+  ///
+  /// In en, this message translates to:
+  /// **'Show it'**
+  String get srcShow;
+
+  /// No description provided for @srcRows.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} rows came.'**
+  String srcRows(int n);
+
+  /// No description provided for @srcLeftOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Left out, as it cannot be shown: {names}.'**
+  String srcLeftOut(String names);
+
+  /// No description provided for @srcUnfit.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} values did not fit their column, and are empty here.'**
+  String srcUnfit(int n);
+
+  /// No description provided for @srcFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'From {place} · as of {when} · only read here'**
+  String srcFrom(String place, String when);
+
+  /// No description provided for @srcRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get srcRefresh;
+
+  /// No description provided for @srcReading.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading…'**
+  String get srcReading;
+
+  /// No description provided for @srcMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings of the source'**
+  String get srcMore;
+
+  /// No description provided for @srcMove.
+  ///
+  /// In en, this message translates to:
+  /// **'The file is elsewhere…'**
+  String get srcMove;
+
+  /// No description provided for @srcUnlink.
+  ///
+  /// In en, this message translates to:
+  /// **'Cut it from the source'**
+  String get srcUnlink;
+
+  /// No description provided for @srcSame.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing has changed.'**
+  String get srcSame;
+
+  /// No description provided for @srcRenewed.
+  ///
+  /// In en, this message translates to:
+  /// **'New: {a}, changed: {b}, gone: {c}.'**
+  String srcRenewed(int a, int b, int c);
+
+  /// No description provided for @srcNotAgreed.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody has connected there from this computer yet. Allow it only if you know the source.'**
+  String get srcNotAgreed;
+
+  /// No description provided for @srcAllow.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow connecting'**
+  String get srcAllow;
+
+  /// No description provided for @srcStale.
+  ///
+  /// In en, this message translates to:
+  /// **'It could not be refreshed: {why}'**
+  String srcStale(String why);
+
+  /// No description provided for @srcPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Password for {place}'**
+  String srcPassword(String place);
+
+  /// No description provided for @errFromSource.
+  ///
+  /// In en, this message translates to:
+  /// **'This comes from a data source and cannot be changed here. You can add columns of your own beside it.'**
+  String get errFromSource;
+
+  /// No description provided for @errUnreachable.
+  ///
+  /// In en, this message translates to:
+  /// **'The source cannot be reached now. The last copy is still here.'**
+  String get errUnreachable;
+
+  /// No description provided for @errNoFile.
+  ///
+  /// In en, this message translates to:
+  /// **'The file is not where it was. The last copy is still here.'**
+  String get errNoFile;
+
+  /// No description provided for @errLoginRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'The server did not accept the user or the password.'**
+  String get errLoginRefused;
+
+  /// No description provided for @errNeedsPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'It needs a password.'**
+  String get errNeedsPassword;
+
+  /// No description provided for @errNoDatabase.
+  ///
+  /// In en, this message translates to:
+  /// **'The server has no database of this name.'**
+  String get errNoDatabase;
+
+  /// No description provided for @errNoTable.
+  ///
+  /// In en, this message translates to:
+  /// **'The table or sheet is no longer in the source.'**
+  String get errNoTable;
+
+  /// No description provided for @errNoRight.
+  ///
+  /// In en, this message translates to:
+  /// **'This user has no right to read it.'**
+  String get errNoRight;
+
+  /// No description provided for @errNotSecure.
+  ///
+  /// In en, this message translates to:
+  /// **'No secure connection could be made: the server does not encrypt, or does not prove who it is.'**
+  String get errNotSecure;
+
+  /// No description provided for @errDatabaseSaid.
+  ///
+  /// In en, this message translates to:
+  /// **'The database reported an error: {said}'**
+  String errDatabaseSaid(String said);
+
+  /// No description provided for @errNoKeychain.
+  ///
+  /// In en, this message translates to:
+  /// **'The password could not be put into the keychain. It is remembered until the program ends.'**
+  String get errNoKeychain;
+
+  /// No description provided for @errSourceRows.
+  ///
+  /// In en, this message translates to:
+  /// **'At most {n} rows can be read. Ask whoever looks after the database for a narrower view.'**
+  String errSourceRows(int n);
 }
 
 class _WordsDelegate extends LocalizationsDelegate<Words> {

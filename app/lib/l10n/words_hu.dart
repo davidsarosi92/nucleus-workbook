@@ -2216,4 +2216,192 @@ class WordsHu extends Words {
 
   @override
   String get errOnlyFree => 'Ez csak a számolólapon használható.';
+
+  @override
+  String get srcAdd => 'Adatforrás…';
+
+  @override
+  String get srcTitle => 'Adatok máshonnan';
+
+  @override
+  String get srcText =>
+      'Egy másik munkafüzet vagy adatbázis táblája külön lapon jelenik meg. Itt csak olvasható, a forrásba a program soha nem ír.';
+
+  @override
+  String get srcBook => 'Másik munkafüzet';
+
+  @override
+  String get srcHost => 'Szerver';
+
+  @override
+  String get srcPort => 'Port';
+
+  @override
+  String get srcDatabase => 'Adatbázis';
+
+  @override
+  String get srcUser => 'Felhasználó';
+
+  @override
+  String get srcKeep => 'A jelszó maradjon meg a rendszer kulcstárában';
+
+  @override
+  String get srcVerify => 'Titkosítva, ellenőrzött szerverrel';
+
+  @override
+  String get srcUnverified => 'Titkosítva, a szerver ellenőrzése nélkül';
+
+  @override
+  String get srcOff => 'Titkosítás nélkül';
+
+  @override
+  String get srcWeak =>
+      'Így más is kiadhatja magát a szervernek. Csak megbízható hálózaton használja.';
+
+  @override
+  String get srcPlain =>
+      'A jelszó és az adatok olvashatóan mennek át a hálózaton.';
+
+  @override
+  String get srcChooseFile => 'Fájl kiválasztása…';
+
+  @override
+  String get srcConnect => 'Csatlakozás';
+
+  @override
+  String get srcWhich => 'Melyik tábla?';
+
+  @override
+  String get srcWhichSheet => 'Melyik lap?';
+
+  @override
+  String get srcNothing => 'Nincs itt olyasmi, ami megjeleníthető.';
+
+  @override
+  String get srcSearch => 'Keresés a nevek között';
+
+  @override
+  String get srcEvery => 'Újraolvasás';
+
+  @override
+  String get srcNever => 'csak kérésre';
+
+  @override
+  String srcMinutes(int n) {
+    return '$n percenként';
+  }
+
+  @override
+  String get srcHour => 'óránként';
+
+  @override
+  String get srcDay => 'naponta';
+
+  @override
+  String get srcShow => 'Megjelenítés';
+
+  @override
+  String srcRows(int n) {
+    return '$n sor érkezett.';
+  }
+
+  @override
+  String srcLeftOut(String names) {
+    return 'Nem jeleníthető meg, ezért kimaradt: $names.';
+  }
+
+  @override
+  String srcUnfit(int n) {
+    return '$n érték nem illett az oszlopába, ott üres a cella.';
+  }
+
+  @override
+  String srcFrom(String place, String when) {
+    return 'Forrás: $place · $when állapot · itt csak olvasható';
+  }
+
+  @override
+  String get srcRefresh => 'Frissítés';
+
+  @override
+  String get srcReading => 'Olvasás…';
+
+  @override
+  String get srcMore => 'Az adatforrás beállításai';
+
+  @override
+  String get srcMove => 'A fájl máshol van…';
+
+  @override
+  String get srcUnlink => 'Leválasztás a forrásról';
+
+  @override
+  String get srcSame => 'Nem változott semmi.';
+
+  @override
+  String srcRenewed(int a, int b, int c) {
+    return 'Új: $a, változott: $b, törölt: $c.';
+  }
+
+  @override
+  String get srcNotAgreed =>
+      'Erről a gépről még senki nem csatlakozott ide. Csak akkor engedélyezze, ha ismeri a forrást.';
+
+  @override
+  String get srcAllow => 'Csatlakozás engedélyezése';
+
+  @override
+  String srcStale(String why) {
+    return 'Nem sikerült frissíteni: $why';
+  }
+
+  @override
+  String srcPassword(String place) {
+    return 'Jelszó ide: $place';
+  }
+
+  @override
+  String get errFromSource =>
+      'Ez adatforrásból jön, itt nem módosítható. Mellé felvehet saját oszlopot.';
+
+  @override
+  String get errUnreachable =>
+      'A forrás most nem érhető el. Az utolsó másolat megmaradt.';
+
+  @override
+  String get errNoFile => 'A fájl nincs a helyén. Az utolsó másolat megmaradt.';
+
+  @override
+  String get errLoginRefused =>
+      'A szerver nem fogadta el a felhasználónevet vagy a jelszót.';
+
+  @override
+  String get errNeedsPassword => 'Jelszó kell hozzá.';
+
+  @override
+  String get errNoDatabase => 'Nincs ilyen nevű adatbázis a szerveren.';
+
+  @override
+  String get errNoTable => 'A tábla vagy a lap már nincs a forrásban.';
+
+  @override
+  String get errNoRight => 'Ennek a felhasználónak nincs joga olvasni.';
+
+  @override
+  String get errNotSecure =>
+      'Nem jött létre biztonságos kapcsolat: a szerver nem titkosít, vagy nem igazolja, hogy ő az.';
+
+  @override
+  String errDatabaseSaid(String said) {
+    return 'Az adatbázis hibát jelzett: $said';
+  }
+
+  @override
+  String get errNoKeychain =>
+      'A jelszót nem sikerült a kulcstárba tenni. A program bezárásáig megjegyzem.';
+
+  @override
+  String errSourceRows(int n) {
+    return 'Legfeljebb $n sor olvasható be. Kérjen az adatbázis gazdájától szűkebb nézetet.';
+  }
 }

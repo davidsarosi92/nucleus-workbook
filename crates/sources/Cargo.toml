@@ -1,0 +1,28 @@
+[package]
+name = "workbook-sources"
+description = "Sheets that show other workbooks and databases, which are only read"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+iana-time-zone.workspace = true
+nucleus-client.workspace = true
+nucleus-pg-fdw.workspace = true
+nucleus-tls-client.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+workbook-book.workspace = true
+
+# The system's keychain; phones' ones come with their apps.
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+keyring.workspace = true
+
+[dev-dependencies]
+nucleus-embedded.workspace = true
+nucleus-server.workspace = true

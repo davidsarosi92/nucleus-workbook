@@ -111,7 +111,7 @@ impl Workbook {
         Ok((ids, all))
     }
 
-    fn new_sheets(&self, tables: Vec<Table>) -> Result<(Vec<Step>, Vec<Id>), Fault> {
+    pub(crate) fn new_sheets(&self, tables: Vec<Table>) -> Result<(Vec<Step>, Vec<Id>), Fault> {
         let mut names: Vec<String> = self.sheets().map(|s| s.name.to_lowercase()).collect();
         let last = self.every_sheet().map(|s| s.place).max();
         let places = Place::between(last, None, tables.len()).ok_or("no room for sheets")?;

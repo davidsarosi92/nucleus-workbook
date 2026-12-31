@@ -194,7 +194,7 @@ impl Source {
         let (mut table, unfit) = raw.table_of(&taking, self.written(how), &how.column, kinds);
         table.from = Some((self.name.clone(), raw.name.clone()));
         let no_doubles = table.no_doubles;
-        Ok((goes.sheet, Again { table, unfit, key: goes.key, delete: goes.delete, no_doubles }))
+        Ok((goes.sheet, Again { table, unfit, ids: None, key: goes.key, delete: goes.delete, no_doubles }))
     }
 
     /// Those that become new sheets.

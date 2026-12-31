@@ -518,12 +518,13 @@ impl Workbook {
     pub fn describe(&self) -> Value {
         let columns = |s: &Sheet| -> Vec<Value> {
             let known = self.known_columns(s.id);
+            let drawn = self.drawn(s.id);
             self.columns(s.id)
                 .map(|c| {
                     let (formula, below) = self.describe_formulas(c, &known);
                     let written = crate::formula::name_of(c.id, self.language, &known);
                     json!({"id": c.id, "name": c.name, "kind": c.kind, "rules": c.rules,
-                           "formula": formula, "below": below, "written": written})
+                           "drawn": drawn.contains(&c.id), "formula": formula, "below": below, "written": written})
                 })
                 .collect()
         };
@@ -535,6 +536,7 @@ impl Workbook {
             "sheets": self.sheets()
                 .map(|s| json!({"id": s.id, "name": s.name, "free": self.is_free(s.id), "columns": columns(s), "views": views(s),
                                 "conditions": self.describe_conditions(s.id),
+                                "link": self.describe_link(s.id),
                                 "summary": self.shape(s.id), "pages": self.describe_pages(s.id)}))
                 .collect::<Vec<_>>(),
             "named": self.named.iter().filter(|n| !n.deleted)
@@ -554,9 +556,22 @@ impl Workbook {
 
     /// Does steps as one change, which can be taken back.
     pub(crate) fn done(&mut self, what: &'static str, steps: Vec<Step>) -> Result<(), Fault> {
+        self.done_from(what, steps, None)
+    }
+
+    /// The same, where what is written into the sheet `drawn` came from where it is linked to.
+    pub(crate) fn done_from(
+        &mut self,
+        what: &'static str,
+        steps: Vec<Step>,
+        drawn: Option<Id>,
+    ) -> Result<(), Fault> {
         let steps = self.related(steps)?;
         let steps = self.mended(steps)?;
-        self.check_locks(&steps)?;
+        if drawn.is_none() {
+            self.check_drawn(&steps)?;
+            self.check_locks(&steps)?;
+        }
         let steps = self.unmarked(steps);
         let back = self.go(steps)?;
         // What changed nothing is nothing to undo.

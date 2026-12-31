@@ -15,6 +15,7 @@ use crate::bring::{COLUMNS, Table, free_name};
 use crate::engine::Row;
 use crate::fault::Fault;
 use crate::kind::Kind;
+use crate::link::Link;
 use crate::place::Place;
 use crate::step::{self, Cell, Column, Kept, Step};
 use crate::style::Target;
@@ -48,6 +49,9 @@ pub struct Source {
     pub key: Option<Key>,
     /// Rows that are in the file more than once are taken once.
     pub no_doubles: bool,
+    /// It is no file's: the sheet shows what is kept elsewhere.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub link: Option<Link>,
 }
 
 impl Source {
@@ -79,6 +83,8 @@ pub struct Again {
     pub table: Table,
     /// Cells, by row and column, that are not of the kind: nothing is written there.
     pub unfit: HashSet<(usize, usize)>,
+    /// The rows' ids, if they are known by those: `key` is then of no use.
+    pub ids: Option<Vec<Id>>,
     /// None: the last one, or the one that seems right.
     pub key: Option<Key>,
     /// Rows that are not in the file any more go.
@@ -123,7 +129,7 @@ impl Workbook {
         let all: Vec<(Id, &Source)> = self
             .sheets()
             .filter_map(|s| Some((s.id, self.source(s.id)?)))
-            .filter(|(_, s)| s.is_like(columns))
+            .filter(|(_, s)| s.link.is_none() && s.is_like(columns))
             .collect();
         match all.iter().find(|(_, s)| s.sheet == name) {
             Some((id, _)) => Some(*id),
@@ -196,6 +202,24 @@ impl Workbook {
             let id: Id = r.remove(0).ok_or("a row without an id")?.parse()?;
             d.there.insert(id, r);
         }
+        if let Some(by) = &a.ids {
+            let mut gone: HashSet<Id> = ids.iter().copied().collect();
+            for (i, id) in by.iter().enumerate() {
+                if !gone.remove(id) {
+                    d.new.push(i);
+                    continue;
+                }
+                d.met.push((i, *id));
+                for (n, (j, _)) in columns.iter().enumerate() {
+                    let was = &d.there[id][n];
+                    if *was != d.rows[i][*j] {
+                        d.cells.push((i, *j, was.clone()));
+                    }
+                }
+            }
+            d.gone = ids.into_iter().filter(|id| gone.contains(id)).collect();
+            return Ok(d);
+        }
         let empty = |r: &Row| r.iter().all(Option::is_none);
         let usable = |k: &Key| match k {
             Key::Whole => true,
@@ -249,7 +273,7 @@ impl Workbook {
     /// and the order of its rows stay.
     pub(crate) fn steps_again(&mut self, sheet: Id, a: Again) -> Result<(Vec<Step>, Difference), Fault> {
         let d = self.differ(sheet, &a)?;
-        let Again { table, no_doubles, .. } = a;
+        let Again { table, no_doubles, ids, .. } = a;
         let from: Vec<String> = table.columns.iter().map(|c| c.from.clone()).collect();
         let mut steps = vec![];
         // By the table's column, the sheet's.
@@ -323,7 +347,7 @@ impl Workbook {
             let (first, places) = self.room(sheet, None, d.new.len())?;
             steps.extend(first);
             let rows = d.new.iter().zip(places).map(|(i, place)| Kept {
-                id: Id::new(),
+                id: ids.as_ref().map_or_else(Id::new, |ids| ids[*i]),
                 place,
                 values: order.iter().map(|j| d.rows[*i][*j].clone()).collect(),
             });

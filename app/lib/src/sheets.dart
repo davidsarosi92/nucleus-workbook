@@ -26,6 +26,7 @@ import 'pages.dart';
 import 'rules.dart' hide Json;
 import 'form.dart' hide Json;
 import 'search.dart';
+import 'sources.dart' hide Json;
 import 'summary.dart';
 
 class SheetsPage extends StatefulWidget {
@@ -56,6 +57,26 @@ class SheetsPageState extends State<SheetsPage> {
   };
 
   Words get words => Words.of(context);
+
+  late final _sources = Sources(book);
+
+  @override
+  void initState() {
+    super.initState();
+    _sources;
+  }
+
+  @override
+  void dispose() {
+    _sources.dispose();
+    super.dispose();
+  }
+
+  Future<void> _addSource() async {
+    if (book.working || sheet?.grid.finish() == false) return;
+    await addSource(context, book);
+    if (mounted) setState(() {});
+  }
 
   final _search = GlobalKey<SearchBarRowState>();
   bool _searching = false;
@@ -253,6 +274,8 @@ class SheetsPageState extends State<SheetsPage> {
         children: [
           if (sheet case final s? when !book.readOnly) FormatBar(sheet: s),
           if (_searching) SearchBarRow(key: _search, sheet: () => sheet, readOnly: book.readOnly, close: _found),
+          if (all.firstWhere((s) => s['id'] == _now) case final s when s['link'] != null)
+            SourceBar(sources: _sources, sheet: s),
           Expanded(
             child: IndexedStack(
               index: shown.indexWhere((s) => s['id'] == _now),
@@ -306,6 +329,7 @@ class SheetsPageState extends State<SheetsPage> {
                                     spacing: 6,
                                     children: [
                                       if (s['summary'] != null) const Icon(Icons.insert_chart_outlined, size: 15),
+                                      if (s['link'] != null) const Icon(Icons.link, size: 15),
                                       if (s['free'] == true) const Icon(Icons.calculate_outlined, size: 15),
                                       Text(s['name'] as String),
                                     ],
@@ -326,6 +350,13 @@ class SheetsPageState extends State<SheetsPage> {
                               tooltip: words.addCalculation,
                               visualDensity: VisualDensity.compact,
                             ),
+                            if (Sources.there)
+                              IconButton(
+                                onPressed: _addSource,
+                                icon: const Icon(Icons.link, size: 18),
+                                tooltip: words.srcAdd,
+                                visualDensity: VisualDensity.compact,
+                              ),
                           ],
                         ],
                       ),

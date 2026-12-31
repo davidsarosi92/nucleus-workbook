@@ -509,6 +509,7 @@ build time shows it, the common part becomes a crate of its own. It also has to 
 
 ```
 crates/book     sheets, columns, formulas, the function register, properties, undo
+crates/sources  sheets from other workbooks and databases        (can be left out)
 crates/share    sync, presence, invitations, To review           (can be left out)
 crates/hub      the hub: inside the app and as a service
 crates/ai       AI inside the program, and the MCP server        (can be left out)
@@ -733,7 +734,8 @@ A sheet can show another's data to compute with, without ever writing to it.
 | Needs a hub | a file or a database: no; a live workbook: yes |
 
 - A source appears as a sheet of its own, marked as read only. Formulas and lookups may use it like any other; own columns can be added beside it.
-- **Databases:** nucleus reads PostgreSQL, MySQL, SQL Server, ODBC and others through its foreign tables; which come first is decided by use.
+- **Databases:** PostgreSQL and nucleus first (3.3), read by nucleus's own clients; MySQL, SQL Server and others when they are needed.
+- **Agreed to on each computer:** a workbook that comes from elsewhere connects nowhere until its user says so once, for each place.
 - **A database's password** is in the keychain; in a shared workbook at the hub only, never on the users' devices.
 - The hub reads a database with one account, so everyone in the workbook sees what that account sees; the program says so when a source is added.
 - A data source is never written to. To edit a database's tables, a workbook is opened **on** it (§15).
@@ -1065,6 +1067,10 @@ The trial's code is in `trial/` and is thrown away. What 0.2 made stays, in `cra
 - *Decided:* merged cells keep the first one's value only, after a question. Sorting, filters, conditions, forms and summaries are for data sheets.
 
 **3.3 Data sources** — another workbook's file, then databases, kept as a local copy with its date. The embedded edition does not carry nucleus's modules for foreign databases, while `wb-core` has drivers of its own: which is used is decided first. *Done when* a source out of reach stops nothing, and nothing is ever written to it.
+- **Done** (2026-12-31): tried on a workbook's file, on nucleus and on PostgreSQL 18. With the file moved, the table dropped or the server stopped the last copy stays, with its date. A `DELETE` sent on the connection is refused by PostgreSQL itself.
+- *Decided:* neither foreign tables nor `wb-core`'s drivers, but the clients of nucleus's modules (`nucleus-pg-fdw`), which speak to the database directly. The embedded edition needs no change for it, and Java and Arrow stay out.
+- *Decided:* a row's id is made of its key there, so that columns of one's own stay with their rows. A row of a table without a key is known by all of its values: changed there, it is another row here.
+- *Decided:* reading again is a change like any other and can be undone. If nothing differs, only the date is new.
 
 **3.4 Working on a database** — §15: open tables as sheets, write back single cells, D5's question; nucleus, then PostgreSQL. *Done when* two programs editing one table lose nothing.
 
@@ -1094,5 +1100,5 @@ holds the texts of the licences and the notices of what is built in, also of the
 | Go on after the trial | 0.5 | by its results |
 | Step 3 or step 4 first | after 2.9 | from everyday use |
 | Engine of the calculation sheet | decided at 3.2 | our own, by the trial |
-| Foreign databases through nucleus's modules or `wb-core`'s drivers | 3.3 | by a trial |
+| Foreign databases through nucleus's modules or `wb-core`'s drivers | decided at 3.3 | by the clients of nucleus's modules |
 | First AI providers; use of subscriptions | 3.5 | after the terms are read |

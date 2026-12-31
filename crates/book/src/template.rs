@@ -46,7 +46,8 @@ impl Workbook {
                 shape.ask.only = None;
                 steps.push(Step::Shape { sheet: s.id, shape: Some(shape) });
             }
-            if let Some(from) = self.source(s.id) {
+            // Where a sheet is linked to is not for others either.
+            if let Some(from) = self.source(s.id).filter(|f| f.link.is_none()) {
                 // The file's name may tell whose it was.
                 let source = Source { file: String::new(), ..from.clone() };
                 steps.push(Step::Source { sheet: s.id, source: Some(source) });

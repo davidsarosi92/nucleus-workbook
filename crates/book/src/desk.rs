@@ -354,6 +354,13 @@ impl Desk {
         }
     }
 
+    /// Opens a workbook's file only to read from it: the file stays as it is,
+    /// and it is not among the recent ones.
+    pub fn peek(&self, path: &Path, password: Option<&str>) -> Result<Paper, Fault> {
+        let path = canonical(path)?;
+        self.look_at(&path, (path.clone(), 0), password, None)
+    }
+
     /// Opens a file of the program's own data only to be looked at.
     pub(crate) fn look_at(
         &self,

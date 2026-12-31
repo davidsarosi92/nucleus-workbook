@@ -2258,4 +2258,193 @@ class WordsEn extends Words {
 
   @override
   String get errOnlyFree => 'This can only be used on a calculation sheet.';
+
+  @override
+  String get srcAdd => 'Data source…';
+
+  @override
+  String get srcTitle => 'Data from elsewhere';
+
+  @override
+  String get srcText =>
+      'A table of another workbook or a database is shown on a sheet of its own. It is only read here, and nothing is ever written to the source.';
+
+  @override
+  String get srcBook => 'Another workbook';
+
+  @override
+  String get srcHost => 'Server';
+
+  @override
+  String get srcPort => 'Port';
+
+  @override
+  String get srcDatabase => 'Database';
+
+  @override
+  String get srcUser => 'User';
+
+  @override
+  String get srcKeep => 'Keep the password in the system’s keychain';
+
+  @override
+  String get srcVerify => 'Encrypted, and the server is checked';
+
+  @override
+  String get srcUnverified => 'Encrypted, without checking the server';
+
+  @override
+  String get srcOff => 'Not encrypted';
+
+  @override
+  String get srcWeak =>
+      'Somebody else could pose as the server. Only for a network you trust.';
+
+  @override
+  String get srcPlain =>
+      'The password and the data cross the network readable.';
+
+  @override
+  String get srcChooseFile => 'Choose a file…';
+
+  @override
+  String get srcConnect => 'Connect';
+
+  @override
+  String get srcWhich => 'Which table?';
+
+  @override
+  String get srcWhichSheet => 'Which sheet?';
+
+  @override
+  String get srcNothing => 'There is nothing here that can be shown.';
+
+  @override
+  String get srcSearch => 'Search the names';
+
+  @override
+  String get srcEvery => 'Read again';
+
+  @override
+  String get srcNever => 'only when asked';
+
+  @override
+  String srcMinutes(int n) {
+    return 'every $n minutes';
+  }
+
+  @override
+  String get srcHour => 'every hour';
+
+  @override
+  String get srcDay => 'every day';
+
+  @override
+  String get srcShow => 'Show it';
+
+  @override
+  String srcRows(int n) {
+    return '$n rows came.';
+  }
+
+  @override
+  String srcLeftOut(String names) {
+    return 'Left out, as it cannot be shown: $names.';
+  }
+
+  @override
+  String srcUnfit(int n) {
+    return '$n values did not fit their column, and are empty here.';
+  }
+
+  @override
+  String srcFrom(String place, String when) {
+    return 'From $place · as of $when · only read here';
+  }
+
+  @override
+  String get srcRefresh => 'Refresh';
+
+  @override
+  String get srcReading => 'Reading…';
+
+  @override
+  String get srcMore => 'Settings of the source';
+
+  @override
+  String get srcMove => 'The file is elsewhere…';
+
+  @override
+  String get srcUnlink => 'Cut it from the source';
+
+  @override
+  String get srcSame => 'Nothing has changed.';
+
+  @override
+  String srcRenewed(int a, int b, int c) {
+    return 'New: $a, changed: $b, gone: $c.';
+  }
+
+  @override
+  String get srcNotAgreed =>
+      'Nobody has connected there from this computer yet. Allow it only if you know the source.';
+
+  @override
+  String get srcAllow => 'Allow connecting';
+
+  @override
+  String srcStale(String why) {
+    return 'It could not be refreshed: $why';
+  }
+
+  @override
+  String srcPassword(String place) {
+    return 'Password for $place';
+  }
+
+  @override
+  String get errFromSource =>
+      'This comes from a data source and cannot be changed here. You can add columns of your own beside it.';
+
+  @override
+  String get errUnreachable =>
+      'The source cannot be reached now. The last copy is still here.';
+
+  @override
+  String get errNoFile =>
+      'The file is not where it was. The last copy is still here.';
+
+  @override
+  String get errLoginRefused =>
+      'The server did not accept the user or the password.';
+
+  @override
+  String get errNeedsPassword => 'It needs a password.';
+
+  @override
+  String get errNoDatabase => 'The server has no database of this name.';
+
+  @override
+  String get errNoTable => 'The table or sheet is no longer in the source.';
+
+  @override
+  String get errNoRight => 'This user has no right to read it.';
+
+  @override
+  String get errNotSecure =>
+      'No secure connection could be made: the server does not encrypt, or does not prove who it is.';
+
+  @override
+  String errDatabaseSaid(String said) {
+    return 'The database reported an error: $said';
+  }
+
+  @override
+  String get errNoKeychain =>
+      'The password could not be put into the keychain. It is remembered until the program ends.';
+
+  @override
+  String errSourceRows(int n) {
+    return 'At most $n rows can be read. Ask whoever looks after the database for a narrower view.';
+  }
 }

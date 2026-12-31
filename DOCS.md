@@ -9,10 +9,11 @@ What is built. What is to be built is in `PLAN.md`.
 | `crates/book` | an open workbook (`Workbook`), what can be changed in it (`Change`), the engine beneath (`engine`), a workbook as one file (`file`), and the registry of commands (`Registry`, `Part`) |
 | `crates/exchange` | files of other programs: Excel, CSV and JSON in (`excel`, `plain`), these and SQL out (`out`), what looks are called there (`looks`) |
 | `crates/ai` | assistants from outside: the gate they come in by (`gate`), what they can ask (`tools`), and `workbook-mcp`, for those that start a program |
+| `crates/sources` | sheets that show another workbook's or a database's table: where from (`place`), reading a database (`database`), passwords (`keys`) |
 | `crates/share` | working together: so far the rule by which two people's changes of one row meet (`merge`), and a device's way to its hub (`reach`) |
 | `crates/hub` | the hub's port (`Door`) and certificates (`Identity`); nothing in the program opens it yet |
 | `crates/ffi` | the C interface, and `library!`, which makes a program's library |
-| `crates/library` | this program's library: the parts above. `--no-default-features` leaves working together and assistants out |
+| `crates/library` | this program's library: the parts above. `--no-default-features` leaves working together, assistants and data sources out |
 | `app` | the window, in Flutter. `hook/build.dart` builds the library and puts it into the app |
 
 ## Asking the core
@@ -85,6 +86,10 @@ in `with`, what the window needs besides to say it in the user's language.
 | `column.beside` of such a `column` | the other columns of that sheet |
 | `column.bring_over` of such a `column`, the `other`, in a `language` | a new column after it, with an `XLOOKUP`; its id |
 | `states.take_back` of a `book` `with` another, `what` | makes something of it as it is in the other, in one change: a `sheet`, a `column`, or `rows` (`changed` with the columns, `new`, `gone`). Code `cannot_come_back`: it is not there any more |
+| `sources.look` at a place, `from`, with a `password` and whether to `keep` it | what can be shown there: a file's sheets (`id`, `name`), a database's tables (`schema`, `name`). It is what agrees to the place |
+| `sources.add` to a `book`, `from`, with a `name`, `every` so many minutes or null | the new `sheet`; in `is` how many rows are `new` and values `unfit`; the columns `left_out` |
+| `sources.renew` of a `sheet`, maybe `from` another place | in `is` how many rows are `new`, `changed`, `gone`, or null if a file is as it was. Codes `not_agreed` unless `agree`, `needs_password`, `unreachable`, `no_file`, `no_table` |
+| `sources.every` of a `sheet`, `sources.unlink` | how often the window reads it again; the sheet becomes one like any other |
 | `page.fill` of a `view` by a `form`, `from`, `count`, in a `language` | for each row the text of each block, `null` where a line has only empty places |
 | `book.compare` of a `path`, `how`, its sheet `at` | how it differs from the sheet it goes `into`: how many are `new`, `changed`, `same`, `gone`, the first of them, and by which `key` |
 | `file.forget` | lets go of what `file.look` read |
@@ -122,6 +127,11 @@ A page (`set_page` of a `sheet`, `delete_page`; `crates/book/src/page.rs`) has a
 `blocks`: a `text`, a `line` or a `space`, with a `size`, `bold`, `align`. In a text `{Price}` is the row's value and `{today}` the day; `{{` is a brace. They are kept by the column's id, so a renamed column stays in its place.
 `app/lib/src/pages.dart` lays them out once, for the PDF and for what is seen while it is written.
 
+A place, `from`, has a `kind`: `book` with a `path` and a `sheet`, or `postgres` or `nucleus` with `host`, `port`, `database`, `user`, `tls` (`verify`, `unverified`, `off`), `schema` and `table`.
+A sheet's `link` in `book.describe` has it, with when it was read (`at`, seconds since 1970) and `every`; its columns that are from there are `drawn`, and to write them is refused with `from_source`
+(`crates/book/src/link.rs`). A row's id is a hash of the sheet's and of the row's key there. Times with a zone are shown in this computer's.
+The test needs PostgreSQL's programs for its part and leaves it out without them; with `NEED_POSTGRES` set it fails instead.
+
 An area is `top`, `left`, `bottom`, `right`, by numbers as seen, the last two not in it. `how` says how values are typed: the `language`, the name of a new `column`,
 and with `lenient` that what does not fit is left out. Without that the error has `count` and the first `cells`, each with its row, column and code.
 
@@ -157,7 +167,7 @@ A column kept from assistants takes with it those computed from it, and those wi
 | `wb_view` | ways of looking at a sheet, by name, and how it was last looked at |
 | `wb_summary` | for a sheet that is a summary, what it asks for |
 | `wb_page` | pages filled by a sheet's rows |
-| `wb_source` | for a sheet that was imported, the file's columns and which one of its own each became |
+| `wb_source` | for a sheet that was imported or is from a data source, the columns there and which one of its own each became; and the place |
 | `wb_formula` | the formula of a column, and the one below it, in no language. What they give is not kept. `marks` names the field of the sheet's table that tells which cells have something of their own: in it `reason`, a new line, `formula`; both empty for a typed value. What a cell's own formula gives is kept as the cell's value, and computed again in the same change as anything it needs |
 | `wb_style` | how things look: a row for whatever has something set, a column for each property |
 | `wb_named` | looks with a name |

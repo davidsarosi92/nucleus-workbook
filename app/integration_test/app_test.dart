@@ -293,7 +293,7 @@ void main() {
 
   /// All of a sheet, as it would be copied.
   String all(SheetViewState s) => s.book.ask('view.copy', {
-    'view': 1,
+    'view': s.view,
     'at': {'top': 0, 'left': 0, 'bottom': 1000, 'right': 100},
     'language': s.book.language,
   }) as String;
@@ -817,7 +817,6 @@ void main() {
       'Offer',
     );
     expect(paper.length, greaterThan(1000));
-    if (shots.isNotEmpty) File('${dir.path}/../offer-32.pdf').writeAsBytesSync(paper);
     book.undo();
     s.grid.go(0, 0);
     await settle(t);
@@ -1670,6 +1669,85 @@ void main() {
     await see(t, 'This is not an Excel file, or it is damaged.');
     await tap(t, 'Cancel');
     await settle(t);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('a sheet shows another workbook, which is only read', (t) async {
+    // Somebody's price list, in a file.
+    final prices = '${dir.path}/Prices.ncwb';
+    final there = Core.ask('book.new', {'sheet': 'Prices'});
+    dynamic of(String command, [Map<String, Object?> q = const {}]) => Core.ask(command, {...q, 'book': there});
+    List<String> change(Map<String, Object?> c) => ((of('book.change', {'change': c}) as Map)['new'] as List).cast();
+    final far = (((of('book.describe') as Map)['sheets'] as List).first as Map)['id'] as String;
+    final columns = [
+      for (final (name, kind) in [('Good', 'text'), ('Price', 'number')])
+        change({'what': 'add_column', 'sheet': far, 'name': name, 'kind': kind}).first,
+    ];
+    final rows = change({
+      'what': 'add_rows',
+      'sheet': far,
+      'rows': [
+        for (final (good, price) in [('Bolt M8', '25'), ('Nut M8', '10'), ('Washer', '4')])
+          {columns[0]: good, columns[1]: price},
+      ],
+    });
+    of('book.save', {'path': prices});
+
+    await show(t);
+    await tap(t, 'New workbook');
+    await settle(t);
+    answers.open = prices;
+    await t.tap(find.byTooltip('Data source…'));
+    await see(t, 'Data from elsewhere');
+    await tap(t, 'PostgreSQL');
+    await settle(t);
+    final fields = find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField));
+    for (final (i, text) in ['db.example.com', '5432', 'shop', 'reader', 'secret'].indexed) {
+      await t.enterText(fields.at(i), text);
+    }
+    await picture(t, 'source-database');
+    await tap(t, 'Another workbook');
+    await tap(t, 'Choose a file…');
+    await see(t, 'Which sheet?');
+    await picture(t, 'source-workbook');
+    await tap(t, 'Show it');
+    await until(t, () => find.textContaining('From Prices.ncwb').evaluate().isNotEmpty, 'the sheet');
+    SheetViewState s() => t.state(find.byType(SheetView).last);
+    await until(t, () => s().rows == 3, 'its rows');
+    expect(all(s()), 'Bolt M8\t25\nNut M8\t10\nWasher\t4');
+
+    // It is only read, but a column of one's own can be beside it.
+    s().grid.go(0, 1);
+    await type(t, '1');
+    await until(t, () => find.textContaining('comes from a data source').evaluate().isNotEmpty, 'the refusal');
+    await press(t, LogicalKeyboardKey.escape);
+    await settle(t);
+    s().grid.go(1, 2);
+    await type(t, 'our supplier');
+    await until(t, () => all(s()).contains('our supplier'), 'the note');
+
+    // There something changes.
+    of('book.change', {
+      'change': {
+        'what': 'set_cells',
+        'sheet': far,
+        'cells': [
+          {'row': rows[1], 'column': columns[1], 'value': '11'},
+        ],
+      },
+    });
+    of('book.save');
+    await tap(t, 'Refresh');
+    await until(t, () => all(s()).contains('Nut M8\t11\tour supplier'), 'the new price');
+    await picture(t, 'source');
+
+    // And then it is gone: what was read last is still here.
+    File(prices).renameSync('$prices.away');
+    await tap(t, 'Refresh');
+    await until(t, () => find.textContaining('could not be refreshed').evaluate().isNotEmpty, 'why');
+    expect(s().rows, 3);
+    await picture(t, 'source-gone');
+    of('book.close', {'lose': true});
     expect(t.takeException(), isNull);
   });
 

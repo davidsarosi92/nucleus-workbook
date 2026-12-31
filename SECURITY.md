@@ -32,7 +32,7 @@ None yet. Later, the newest release.
 
 ## Scope
 
-There is no release yet, and the program speaks to no network but this computer's own. In scope today:
+There is no release yet. The program speaks to no network but this computer's own, unless its user adds a data source in a database elsewhere. In scope today:
 
 - **Opening a workbook** (`crates/book/src/file.rs`, `only_data.rs`), also one that is only compared with: a file from elsewhere is
   looked at before anything in it can run, and is refused if it holds more than a workbook's data.
@@ -61,6 +61,11 @@ There is no release yet, and the program speaks to no network but this computer'
   gets in; requests from a page in a browser are refused. The key is in `agents/kept.json`, which only the user may read. They can read what was let and nothing
   else, change nothing, and do not get columns kept from them, nor what is computed from those. What they do with what they read is up to them and their provider.
   The log tells what they asked, not what they were given; of a workbook with a password not even what they asked.
+- **Data sources** (`crates/sources`): a sheet can name another workbook's file or a database. A workbook from elsewhere may name any, so nothing is
+  opened or connected to before the user of this computer has agreed to that very place: the file, or the server, port, database, user and way of
+  encrypting. What they agreed to is in `settings.json`. A database is read in a transaction that can only read. Its certificate is checked unless
+  the user chooses otherwise; on this computer itself a connection may be unencrypted. The place is in the workbook for anyone who has its file; a password never is: it is in the
+  system's keychain if the user asks for that, else in memory until the program ends. What was read is in the workbook like any other data.
 - **A password** seals the file and that folder. Names of files and when they were worked on are not secret: `about.json`, `recent.json`.
 
 Also in scope: the C interface between the window and the core
