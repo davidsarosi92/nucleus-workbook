@@ -74,6 +74,6 @@ Linux)
   WORKBOOK_DOWNLOAD_URL=$(cygpath -w "$from") powershell -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w "$here/install.ps1")"
   powershell -NoProfile -Command "\$p = Start-Process msiexec -Wait -PassThru -ArgumentList '/x', '$(cygpath -w "$(ls "$from"/*.msi)")', '/quiet', '/norestart'; exit \$p.ExitCode"
   [ ! -e "$app/workbook.exe" ] || { echo ".msi: the app is there after its removal" >&2; exit 1; }
-  (cd "$from" && powershell -NoProfile -Command "Expand-Archive -Path (Get-Item nucleus-workbook-*.zip) -DestinationPath zip")
+  (cd "$from" && powershell -NoProfile -Command "Expand-Archive -Path (Get-Item nucleus-workbook-[0-9]*.zip) -DestinationPath zip")
   stays .zip "$from/zip/nucleus-workbook/workbook.exe" ;;
 esac
