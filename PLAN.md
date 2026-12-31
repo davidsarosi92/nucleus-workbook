@@ -1079,6 +1079,10 @@ The trial's code is in `trial/` and is thrown away. What 0.2 made stays, in `cra
 - *Left for later, by use:* adding and deleting rows, live changes from nucleus (now at intervals, from a minute up), a filtered part of a large table, and the workbook's own things kept in the database.
 
 **3.5 AI** — providers behind one interface (own key, a local model; subscriptions where allowed, after reading the terms); formula, explain, ask, tidy, fill in, build; proposals as commands to be approved, for MCP as well. *Done when* a proposal can be accepted in part and undone in one step, and texts in cells that give orders change nothing.
+- **Done** (2026-12-31), but no real provider was asked yet: the tests have a model made for them, one of which does whatever a cell tells it. It could only propose, and nothing changed.
+- *Decided:* two dialects cover the providers: Claude's own, and the one OpenAI, Ollama, LM Studio and others share. They are spoken over nucleus's HTTP client, so no new dependency came.
+- *Decided:* the assistant inside has the very tools of those outside, so there is one set of limits, one log, and one place where proposals wait.
+- *Terms read (2026-12-31):* **Anthropic** does not let other programs offer signing in with a Claude subscription, so inside the program it is an API key; a subscription works through MCP, from the assistant's own program. **OpenAI** lets open-source programs offer "Continue with ChatGPT"; that is an addition for later, once its terms are accepted and it can be tried.
 
 ### Step 4: sharing
 

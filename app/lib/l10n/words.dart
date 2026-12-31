@@ -2716,7 +2716,7 @@ abstract class Words {
   /// No description provided for @aiText.
   ///
   /// In en, this message translates to:
-  /// **'An assistant you already have, such as Claude, can read this workbook and answer questions about it. It cannot change anything.'**
+  /// **'An assistant you already have, such as Claude, can read this workbook and answer questions about it. It can propose changes, which are made only if you accept them.'**
   String get aiText;
 
   /// No description provided for @aiAllow.
@@ -2782,7 +2782,7 @@ abstract class Words {
   /// No description provided for @aiLog.
   ///
   /// In en, this message translates to:
-  /// **'What they read'**
+  /// **'What they did'**
   String get aiLog;
 
   /// No description provided for @aiLogNone.
@@ -3954,6 +3954,522 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'This table has no key, so it can only be opened for reading.'**
   String get errNoKey;
+
+  /// No description provided for @aiPanel.
+  ///
+  /// In en, this message translates to:
+  /// **'Assistant'**
+  String get aiPanel;
+
+  /// No description provided for @aiWaits.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 proposed change waits} other{{n} proposed changes wait}} for you. Nothing changes until you accept.'**
+  String aiWaits(int n);
+
+  /// No description provided for @aiReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Review'**
+  String get aiReview;
+
+  /// No description provided for @aiReviewCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Review {n, plural, =1{1 change} other{{n} changes}}'**
+  String aiReviewCount(int n);
+
+  /// No description provided for @aiMade.
+  ///
+  /// In en, this message translates to:
+  /// **'Filled in by {who}: looked over'**
+  String aiMade(String who);
+
+  /// No description provided for @aiDidPropose.
+  ///
+  /// In en, this message translates to:
+  /// **'proposed {n, plural, =1{1 change} other{{n} changes}}'**
+  String aiDidPropose(int n);
+
+  /// No description provided for @aiDidStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'looked what became of its proposals'**
+  String get aiDidStatus;
+
+  /// No description provided for @aiSetUpText.
+  ///
+  /// In en, this message translates to:
+  /// **'The assistant answers questions about the workbook, writes and explains formulas, tidies and fills in values. It is off until you choose who answers: a provider, with a key of your own, or a model on this computer.'**
+  String get aiSetUpText;
+
+  /// No description provided for @aiSetUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up…'**
+  String get aiSetUp;
+
+  /// No description provided for @aiLetHere.
+  ///
+  /// In en, this message translates to:
+  /// **'The model runs on this computer, and nothing leaves it. It can read the workbook, and changes it only if you accept what it proposes.'**
+  String get aiLetHere;
+
+  /// No description provided for @aiLetThere.
+  ///
+  /// In en, this message translates to:
+  /// **'What you ask, and what it reads for the answer, goes to the provider ({who}): names of sheets and columns, rows, sums, formulas. Columns marked “Keep from assistants” never do. All it reads is logged (File, Assistants). It changes something only if you accept what it proposes.'**
+  String aiLetThere(String who);
+
+  /// No description provided for @aiLet.
+  ///
+  /// In en, this message translates to:
+  /// **'Let it read this workbook'**
+  String get aiLet;
+
+  /// No description provided for @aiLetNot.
+  ///
+  /// In en, this message translates to:
+  /// **'Do not let it read this workbook any more'**
+  String get aiLetNot;
+
+  /// No description provided for @aiCan.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask, or begin with one of these:'**
+  String get aiCan;
+
+  /// No description provided for @aiDoAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask about the data'**
+  String get aiDoAsk;
+
+  /// No description provided for @aiSayAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'How much is '**
+  String get aiSayAsk;
+
+  /// No description provided for @aiDoFormula.
+  ///
+  /// In en, this message translates to:
+  /// **'Write a formula'**
+  String get aiDoFormula;
+
+  /// No description provided for @aiSayFormula.
+  ///
+  /// In en, this message translates to:
+  /// **'Write a formula that computes '**
+  String get aiSayFormula;
+
+  /// No description provided for @aiDoExplain.
+  ///
+  /// In en, this message translates to:
+  /// **'Explain a formula'**
+  String get aiDoExplain;
+
+  /// No description provided for @aiSayExplain.
+  ///
+  /// In en, this message translates to:
+  /// **'Explain the formula of this column.'**
+  String get aiSayExplain;
+
+  /// No description provided for @aiDoTidy.
+  ///
+  /// In en, this message translates to:
+  /// **'Tidy a column'**
+  String get aiDoTidy;
+
+  /// No description provided for @aiSayTidy.
+  ///
+  /// In en, this message translates to:
+  /// **'Make the spelling in this column consistent.'**
+  String get aiSayTidy;
+
+  /// No description provided for @aiDoFill.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill in empty cells'**
+  String get aiDoFill;
+
+  /// No description provided for @aiSayFill.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill in the empty cells of this column from the other columns.'**
+  String get aiSayFill;
+
+  /// No description provided for @aiDoBuild.
+  ///
+  /// In en, this message translates to:
+  /// **'Build a sheet'**
+  String get aiDoBuild;
+
+  /// No description provided for @aiSayBuild.
+  ///
+  /// In en, this message translates to:
+  /// **'Make a sheet for '**
+  String get aiSayBuild;
+
+  /// No description provided for @aiAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask or tell it'**
+  String get aiAsk;
+
+  /// No description provided for @aiSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Send'**
+  String get aiSend;
+
+  /// No description provided for @aiStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get aiStop;
+
+  /// No description provided for @aiAnew.
+  ///
+  /// In en, this message translates to:
+  /// **'Begin anew'**
+  String get aiAnew;
+
+  /// No description provided for @aiSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Who answers'**
+  String get aiSettings;
+
+  /// No description provided for @aiHere.
+  ///
+  /// In en, this message translates to:
+  /// **'on this computer'**
+  String get aiHere;
+
+  /// No description provided for @aiUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'{used} tokens this month'**
+  String aiUsed(int used);
+
+  /// No description provided for @aiUsedOf.
+  ///
+  /// In en, this message translates to:
+  /// **'{used} of {limit} tokens this month'**
+  String aiUsedOf(int used, int limit);
+
+  /// No description provided for @aiWhoClaude.
+  ///
+  /// In en, this message translates to:
+  /// **'From Anthropic, with an API key of your own'**
+  String get aiWhoClaude;
+
+  /// No description provided for @aiWhoOpenai.
+  ///
+  /// In en, this message translates to:
+  /// **'With an API key of your own'**
+  String get aiWhoOpenai;
+
+  /// No description provided for @aiWhoHere.
+  ///
+  /// In en, this message translates to:
+  /// **'A model on this computer'**
+  String get aiWhoHere;
+
+  /// No description provided for @aiWhoHereText.
+  ///
+  /// In en, this message translates to:
+  /// **'Ollama, LM Studio or the like. Nothing leaves the computer.'**
+  String get aiWhoHereText;
+
+  /// No description provided for @aiWhoOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Another provider'**
+  String get aiWhoOther;
+
+  /// No description provided for @aiWhoOtherText.
+  ///
+  /// In en, this message translates to:
+  /// **'One that understands the interface of OpenAI, your company’s own server too.'**
+  String get aiWhoOtherText;
+
+  /// No description provided for @aiAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Address'**
+  String get aiAddress;
+
+  /// No description provided for @aiKey.
+  ///
+  /// In en, this message translates to:
+  /// **'API key'**
+  String get aiKey;
+
+  /// No description provided for @aiKeyHad.
+  ///
+  /// In en, this message translates to:
+  /// **'There is a key already. Leave it empty to keep that.'**
+  String get aiKeyHad;
+
+  /// No description provided for @aiKeyKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep it in the system’s keychain'**
+  String get aiKeyKeep;
+
+  /// No description provided for @aiModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Model'**
+  String get aiModel;
+
+  /// No description provided for @aiModels.
+  ///
+  /// In en, this message translates to:
+  /// **'Look up models'**
+  String get aiModels;
+
+  /// No description provided for @aiModelsPick.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose'**
+  String get aiModelsPick;
+
+  /// No description provided for @aiLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly limit in tokens'**
+  String get aiLimit;
+
+  /// No description provided for @aiLimitText.
+  ///
+  /// In en, this message translates to:
+  /// **'Once used up, it does not ask until next month. Empty: no limit. A token is about a short word; the provider sets its price.'**
+  String get aiLimitText;
+
+  /// No description provided for @aiOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn off'**
+  String get aiOff;
+
+  /// No description provided for @propTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Proposed changes'**
+  String get propTitle;
+
+  /// No description provided for @propText.
+  ///
+  /// In en, this message translates to:
+  /// **'Only what you accept is done, and one Undo takes all of it back.'**
+  String get propText;
+
+  /// No description provided for @propStaleLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 cell has} other{{n} cells have}} changed meanwhile and were left alone.'**
+  String propStaleLeft(int n);
+
+  /// No description provided for @propStale.
+  ///
+  /// In en, this message translates to:
+  /// **'It has changed or gone meanwhile.'**
+  String get propStale;
+
+  /// No description provided for @propAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Accept all'**
+  String get propAll;
+
+  /// No description provided for @propSome.
+  ///
+  /// In en, this message translates to:
+  /// **'Accept {n}'**
+  String propSome(int n);
+
+  /// No description provided for @propDecline.
+  ///
+  /// In en, this message translates to:
+  /// **'Decline all'**
+  String get propDecline;
+
+  /// No description provided for @propLater.
+  ///
+  /// In en, this message translates to:
+  /// **'Later'**
+  String get propLater;
+
+  /// No description provided for @propSheet.
+  ///
+  /// In en, this message translates to:
+  /// **'New sheet'**
+  String get propSheet;
+
+  /// No description provided for @propColumn.
+  ///
+  /// In en, this message translates to:
+  /// **'New column ({kind})'**
+  String propColumn(String kind);
+
+  /// No description provided for @propRename.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename column'**
+  String get propRename;
+
+  /// No description provided for @propRules.
+  ///
+  /// In en, this message translates to:
+  /// **'{column}: rules'**
+  String propRules(String column);
+
+  /// No description provided for @propFormula.
+  ///
+  /// In en, this message translates to:
+  /// **'{column}: formula'**
+  String propFormula(String column);
+
+  /// No description provided for @propBelow.
+  ///
+  /// In en, this message translates to:
+  /// **'{column}: below the column'**
+  String propBelow(String column);
+
+  /// No description provided for @propCell.
+  ///
+  /// In en, this message translates to:
+  /// **'{column}, row {row}'**
+  String propCell(String column, int row);
+
+  /// No description provided for @propRow.
+  ///
+  /// In en, this message translates to:
+  /// **'New row'**
+  String get propRow;
+
+  /// No description provided for @propGone.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete row {row}'**
+  String propGone(int row);
+
+  /// No description provided for @propRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'required'**
+  String get propRequired;
+
+  /// No description provided for @propGives.
+  ///
+  /// In en, this message translates to:
+  /// **'In the first rows: {values}'**
+  String propGives(String values);
+
+  /// No description provided for @propEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'(empty)'**
+  String get propEmpty;
+
+  /// No description provided for @errAiKey.
+  ///
+  /// In en, this message translates to:
+  /// **'The provider did not accept the key. {why}'**
+  String errAiKey(String why);
+
+  /// No description provided for @errAiPaid.
+  ///
+  /// In en, this message translates to:
+  /// **'There is something to settle about payment at the provider.'**
+  String get errAiPaid;
+
+  /// No description provided for @errAiNoModel.
+  ///
+  /// In en, this message translates to:
+  /// **'The provider has no such model or address. {why}'**
+  String errAiNoModel(String why);
+
+  /// No description provided for @errAiBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'The provider is busy, or your allowance there is used up. Try again later. {why}'**
+  String errAiBusy(String why);
+
+  /// No description provided for @errAiLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'The month’s limit is used up. It can be raised in the settings.'**
+  String get errAiLimit;
+
+  /// No description provided for @errAiUnreachable.
+  ///
+  /// In en, this message translates to:
+  /// **'It cannot be reached. {why}'**
+  String errAiUnreachable(String why);
+
+  /// No description provided for @errAiRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'The model declined this. Try putting it another way.'**
+  String get errAiRefused;
+
+  /// No description provided for @errAiCut.
+  ///
+  /// In en, this message translates to:
+  /// **'The answer would have been too long. Ask for smaller parts.'**
+  String get errAiCut;
+
+  /// No description provided for @errAiTurns.
+  ///
+  /// In en, this message translates to:
+  /// **'It went on for too long and was stopped. Ask for smaller parts.'**
+  String get errAiTurns;
+
+  /// No description provided for @errAiStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopped.'**
+  String get errAiStopped;
+
+  /// No description provided for @errAiAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'The address has to begin with https://, or be a program on this computer.'**
+  String get errAiAddress;
+
+  /// No description provided for @errAiNobody.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody is chosen to answer.'**
+  String get errAiNobody;
+
+  /// No description provided for @errAiNotLet.
+  ///
+  /// In en, this message translates to:
+  /// **'The assistant is not let to this workbook.'**
+  String get errAiNotLet;
+
+  /// No description provided for @errAiAnswering.
+  ///
+  /// In en, this message translates to:
+  /// **'It is still answering the last one.'**
+  String get errAiAnswering;
+
+  /// No description provided for @errAiFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The provider reported an error. {why}'**
+  String errAiFailed(String why);
+
+  /// No description provided for @errNeedsAnother.
+  ///
+  /// In en, this message translates to:
+  /// **'It builds on one that is not accepted.'**
+  String get errNeedsAnother;
 }
 
 class _WordsDelegate extends LocalizationsDelegate<Words> {

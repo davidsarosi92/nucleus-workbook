@@ -18,6 +18,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use workbook_book::{Open, Paper};
 
+use crate::propose::Proposals;
 use crate::tools::{self, Told};
 
 /// Where it listens, if that is free. The workbench's is 20440.
@@ -72,6 +73,7 @@ pub struct Deed {
 /// come to, and hands on what is about a workbook of another.
 struct Inner {
     books: Arc<Open>,
+    proposals: Arc<Proposals>,
     folder: PathBuf,
     /// Open workbooks let in without a file.
     numbers: Mutex<HashSet<u64>>,
@@ -108,7 +110,7 @@ fn random() -> Result<String, String> {
 }
 
 /// Written so that only this user can read it.
-fn private(path: &Path, text: &str) -> std::io::Result<()> {
+pub(crate) fn private(path: &Path, text: &str) -> std::io::Result<()> {
     let new = path.with_extension(format!("{}.new", std::process::id()));
     let _ = std::fs::remove_file(&new);
     let mut o = std::fs::OpenOptions::new();
@@ -152,6 +154,7 @@ impl Gate {
     pub fn new(books: Arc<Open>, data: &Path) -> Self {
         Self(Arc::new(Inner {
             books,
+            proposals: Arc::default(),
             folder: data.join("agents"),
             numbers: Mutex::default(),
             doors: Mutex::default(),
@@ -230,6 +233,17 @@ impl Gate {
         let port = lock(&self.0.doors).front.as_ref().map(|d| d.port);
         let port = port.or_else(|| port_of(&self.0.folder.join("front.json")))?;
         Some((port, kept(&self.0.folder).token))
+    }
+
+    /// Writes down what one did, in the program too.
+    pub(crate) fn write(&self, who: &str, tool: &str, told: Told, ok: bool) {
+        let _ = std::fs::create_dir_all(&self.0.folder);
+        self.0.write(who, tool, told, ok);
+    }
+
+    /// What assistants proposed.
+    pub fn proposals(&self) -> Arc<Proposals> {
+        Arc::clone(&self.0.proposals)
     }
 
     /// What assistants did, the last first.
@@ -718,7 +732,7 @@ impl Inner {
     }
 
     fn do_it(&self, who: &str, tool: &str, a: &Value) -> Result<String, String> {
-        let (answer, mut told) = tools::call(&self.allowed(), tool, a);
+        let (answer, mut told) = tools::call(&self.allowed(), &self.proposals, who, tool, a);
         if let Err(why) = &answer {
             told.why.clone_from(why);
         }

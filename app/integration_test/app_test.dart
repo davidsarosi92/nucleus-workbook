@@ -1300,6 +1300,146 @@ void main() {
     await tap(t, 'Close');
   });
 
+  testWidgets('the assistant proposes, and some of it is accepted', (t) async {
+    final s = await goods(t);
+    s.grid.go(0, 1);
+    // A model on this computer, made for the test.
+    final answers = [
+      [
+        ('describe_workbook', <String, Object?>{}),
+        (
+          'compute',
+          {
+            'formulas': ['SUM(Price * Quantity)'],
+          },
+        ),
+      ],
+      [
+        (
+          'propose_changes',
+          {
+            'note': 'The value of each product, and the missing quantity',
+            'new_columns': [
+              {'name': 'Value', 'formula': 'Price * Quantity'},
+              {
+                'name': 'Group',
+                'kind': 'choice',
+                'rules': {
+                  'choices': ['fixing', 'fitting'],
+                },
+              },
+            ],
+            'below': [
+              {'column': 'Value', 'formula': 'SUM(Value)'},
+            ],
+            'cells': [
+              {'row': 3, 'column': 'Quantity', 'value': 500},
+              {'row': 1, 'column': 'Group', 'value': 'fixing'},
+              {'row': 4, 'column': 'Product', 'value': 'Door hinge'},
+            ],
+          },
+        ),
+      ],
+      'Together they are worth 7,660, without the washers, which have no quantity. I proposed a column for the '
+          'value of each product, and two small corrections.',
+    ];
+    final asked = <Map<String, dynamic>>[];
+    final server = (await t.runAsync(() => HttpServer.bind('127.0.0.1', 0)))!;
+    server.listen((q) async {
+      final body = await utf8.decodeStream(q);
+      q.response.headers.contentType = ContentType.json;
+      if (q.uri.path.endsWith('/models')) {
+        q.response.write(
+          jsonEncode({
+            'data': [
+              {'id': 'small-model'},
+              {'id': 'large-model'},
+            ],
+          }),
+        );
+      } else {
+        final next = answers[asked.length];
+        asked.add(jsonDecode(body) as Map<String, dynamic>);
+        q.response.write(
+          jsonEncode({
+            'choices': [
+              {
+                'finish_reason': next is String ? 'stop' : 'tool_calls',
+                'message': {
+                  'role': 'assistant',
+                  'content': next is String ? next : null,
+                  if (next is List<(String, Map<String, Object?>)>)
+                    'tool_calls': [
+                      for (final (i, (name, with_)) in next.indexed)
+                        {
+                          'id': 'c$i',
+                          'type': 'function',
+                          'function': {'name': name, 'arguments': jsonEncode(with_)},
+                        },
+                    ],
+                },
+              },
+            ],
+            'usage': {'prompt_tokens': 900, 'completion_tokens': 60},
+          }),
+        );
+      }
+      await q.response.close();
+    });
+    addTearDown(() => server.close(force: true));
+
+    await t.tap(find.byTooltip('Assistant'));
+    await tap(t, 'Set up…');
+    await see(t, 'From Anthropic, with an API key of your own');
+    await picture(t, 'assistant-settings');
+    await tap(t, 'A model on this computer');
+    await settle(t);
+    await t.enterText(find.widgetWithText(TextField, 'Address'), 'http://127.0.0.1:${server.port}/v1');
+    await tap(t, 'Look up models');
+    await see(t, 'small-model');
+    await tap(t, 'OK');
+    // Nothing is sent before it is let to the workbook.
+    expect(asked, isEmpty);
+    await tap(t, 'Let it read this workbook');
+    await see(t, 'Fill in empty cells');
+    await t.enterText(find.widgetWithText(TextField, 'Ask or tell it'), 'What are the products worth?');
+    await t.tap(find.byTooltip('Send'));
+    await see(t, 'Review 6 changes');
+    expect(((asked.first['messages'] as List).last as Map)['content'], contains('{"column":"Price","row":1'));
+    expect(find.textContaining('SUM(Price * Quantity)'), findsOneWidget);
+    expect(s.columns.length, 3, reason: 'nothing has changed yet');
+    await picture(t, 'assistant');
+
+    await tap(t, 'Review 6 changes');
+    await see(t, 'New column (number)');
+    await picture(t, 'proposals');
+    // Without its column the group cannot be either.
+    final group = find.ancestor(of: find.text('New column (one of a list)'), matching: find.byType(CheckboxListTile));
+    await t.tap(group);
+    await tap(t, 'Accept 4');
+    await until(t, () => s.columns.length == 4, 'the new column');
+    await tap(t, 'Later');
+    await settle(t);
+    expect(all(s), 'Bolt M8\t25\t100\t2500\nNut M8\t12\t250\t3000\nWasher\t4\t500\t2000\nDoor hinge\t180\t12\t2160');
+    await see(t, 'Review 2 changes');
+    s.grid.go(2, 2);
+    await see(t, 'Filled in by small-model: looked over');
+    await picture(t, 'assistant-filled');
+    s.book.undo();
+    await settle(t);
+    expect(all(s), 'Bolt M8\t25\t100\nNut M8\t12\t250\nWasher\t4\t\nHinge\t180\t12');
+    s.book.redo();
+    await settle(t);
+    s.grid.go(2, 2);
+    await tap(t, 'Filled in by small-model: looked over');
+    await settle(t);
+    expect(find.textContaining('looked over'), findsNothing);
+    await tap(t, 'Review 2 changes');
+    await tap(t, 'Decline all');
+    await until(t, () => find.textContaining('Review').evaluate().isEmpty, 'nothing to wait');
+    expect(t.takeException(), isNull);
+  });
+
   testWidgets('a summary with a chart is two clicks away, and its numbers lead to their rows', (t) async {
     await show(t);
     await tap(t, 'New workbook');

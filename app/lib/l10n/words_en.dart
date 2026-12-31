@@ -1766,7 +1766,7 @@ class WordsEn extends Words {
 
   @override
   String get aiText =>
-      'An assistant you already have, such as Claude, can read this workbook and answer questions about it. It cannot change anything.';
+      'An assistant you already have, such as Claude, can read this workbook and answer questions about it. It can propose changes, which are made only if you accept them.';
 
   @override
   String get aiAllow => 'Let assistants read this workbook';
@@ -1804,7 +1804,7 @@ class WordsEn extends Words {
       'The old key does not work any more: assistants have to be set up again.';
 
   @override
-  String get aiLog => 'What they read';
+  String get aiLog => 'What they did';
 
   @override
   String get aiLogNone => 'Nothing yet.';
@@ -2527,4 +2527,341 @@ class WordsEn extends Words {
   @override
   String get errNoKey =>
       'This table has no key, so it can only be opened for reading.';
+
+  @override
+  String get aiPanel => 'Assistant';
+
+  @override
+  String aiWaits(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n proposed changes wait',
+      one: '1 proposed change waits',
+    );
+    return '$_temp0 for you. Nothing changes until you accept.';
+  }
+
+  @override
+  String get aiReview => 'Review';
+
+  @override
+  String aiReviewCount(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n changes',
+      one: '1 change',
+    );
+    return 'Review $_temp0';
+  }
+
+  @override
+  String aiMade(String who) {
+    return 'Filled in by $who: looked over';
+  }
+
+  @override
+  String aiDidPropose(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n changes',
+      one: '1 change',
+    );
+    return 'proposed $_temp0';
+  }
+
+  @override
+  String get aiDidStatus => 'looked what became of its proposals';
+
+  @override
+  String get aiSetUpText =>
+      'The assistant answers questions about the workbook, writes and explains formulas, tidies and fills in values. It is off until you choose who answers: a provider, with a key of your own, or a model on this computer.';
+
+  @override
+  String get aiSetUp => 'Set up…';
+
+  @override
+  String get aiLetHere =>
+      'The model runs on this computer, and nothing leaves it. It can read the workbook, and changes it only if you accept what it proposes.';
+
+  @override
+  String aiLetThere(String who) {
+    return 'What you ask, and what it reads for the answer, goes to the provider ($who): names of sheets and columns, rows, sums, formulas. Columns marked “Keep from assistants” never do. All it reads is logged (File, Assistants). It changes something only if you accept what it proposes.';
+  }
+
+  @override
+  String get aiLet => 'Let it read this workbook';
+
+  @override
+  String get aiLetNot => 'Do not let it read this workbook any more';
+
+  @override
+  String get aiCan => 'Ask, or begin with one of these:';
+
+  @override
+  String get aiDoAsk => 'Ask about the data';
+
+  @override
+  String get aiSayAsk => 'How much is ';
+
+  @override
+  String get aiDoFormula => 'Write a formula';
+
+  @override
+  String get aiSayFormula => 'Write a formula that computes ';
+
+  @override
+  String get aiDoExplain => 'Explain a formula';
+
+  @override
+  String get aiSayExplain => 'Explain the formula of this column.';
+
+  @override
+  String get aiDoTidy => 'Tidy a column';
+
+  @override
+  String get aiSayTidy => 'Make the spelling in this column consistent.';
+
+  @override
+  String get aiDoFill => 'Fill in empty cells';
+
+  @override
+  String get aiSayFill =>
+      'Fill in the empty cells of this column from the other columns.';
+
+  @override
+  String get aiDoBuild => 'Build a sheet';
+
+  @override
+  String get aiSayBuild => 'Make a sheet for ';
+
+  @override
+  String get aiAsk => 'Ask or tell it';
+
+  @override
+  String get aiSend => 'Send';
+
+  @override
+  String get aiStop => 'Stop';
+
+  @override
+  String get aiAnew => 'Begin anew';
+
+  @override
+  String get aiSettings => 'Who answers';
+
+  @override
+  String get aiHere => 'on this computer';
+
+  @override
+  String aiUsed(int used) {
+    return '$used tokens this month';
+  }
+
+  @override
+  String aiUsedOf(int used, int limit) {
+    return '$used of $limit tokens this month';
+  }
+
+  @override
+  String get aiWhoClaude => 'From Anthropic, with an API key of your own';
+
+  @override
+  String get aiWhoOpenai => 'With an API key of your own';
+
+  @override
+  String get aiWhoHere => 'A model on this computer';
+
+  @override
+  String get aiWhoHereText =>
+      'Ollama, LM Studio or the like. Nothing leaves the computer.';
+
+  @override
+  String get aiWhoOther => 'Another provider';
+
+  @override
+  String get aiWhoOtherText =>
+      'One that understands the interface of OpenAI, your company’s own server too.';
+
+  @override
+  String get aiAddress => 'Address';
+
+  @override
+  String get aiKey => 'API key';
+
+  @override
+  String get aiKeyHad => 'There is a key already. Leave it empty to keep that.';
+
+  @override
+  String get aiKeyKeep => 'Keep it in the system’s keychain';
+
+  @override
+  String get aiModel => 'Model';
+
+  @override
+  String get aiModels => 'Look up models';
+
+  @override
+  String get aiModelsPick => 'Choose';
+
+  @override
+  String get aiLimit => 'Monthly limit in tokens';
+
+  @override
+  String get aiLimitText =>
+      'Once used up, it does not ask until next month. Empty: no limit. A token is about a short word; the provider sets its price.';
+
+  @override
+  String get aiOff => 'Turn off';
+
+  @override
+  String get propTitle => 'Proposed changes';
+
+  @override
+  String get propText =>
+      'Only what you accept is done, and one Undo takes all of it back.';
+
+  @override
+  String propStaleLeft(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n cells have',
+      one: '1 cell has',
+    );
+    return '$_temp0 changed meanwhile and were left alone.';
+  }
+
+  @override
+  String get propStale => 'It has changed or gone meanwhile.';
+
+  @override
+  String get propAll => 'Accept all';
+
+  @override
+  String propSome(int n) {
+    return 'Accept $n';
+  }
+
+  @override
+  String get propDecline => 'Decline all';
+
+  @override
+  String get propLater => 'Later';
+
+  @override
+  String get propSheet => 'New sheet';
+
+  @override
+  String propColumn(String kind) {
+    return 'New column ($kind)';
+  }
+
+  @override
+  String get propRename => 'Rename column';
+
+  @override
+  String propRules(String column) {
+    return '$column: rules';
+  }
+
+  @override
+  String propFormula(String column) {
+    return '$column: formula';
+  }
+
+  @override
+  String propBelow(String column) {
+    return '$column: below the column';
+  }
+
+  @override
+  String propCell(String column, int row) {
+    return '$column, row $row';
+  }
+
+  @override
+  String get propRow => 'New row';
+
+  @override
+  String propGone(int row) {
+    return 'Delete row $row';
+  }
+
+  @override
+  String get propRequired => 'required';
+
+  @override
+  String propGives(String values) {
+    return 'In the first rows: $values';
+  }
+
+  @override
+  String get propEmpty => '(empty)';
+
+  @override
+  String errAiKey(String why) {
+    return 'The provider did not accept the key. $why';
+  }
+
+  @override
+  String get errAiPaid =>
+      'There is something to settle about payment at the provider.';
+
+  @override
+  String errAiNoModel(String why) {
+    return 'The provider has no such model or address. $why';
+  }
+
+  @override
+  String errAiBusy(String why) {
+    return 'The provider is busy, or your allowance there is used up. Try again later. $why';
+  }
+
+  @override
+  String get errAiLimit =>
+      'The month’s limit is used up. It can be raised in the settings.';
+
+  @override
+  String errAiUnreachable(String why) {
+    return 'It cannot be reached. $why';
+  }
+
+  @override
+  String get errAiRefused =>
+      'The model declined this. Try putting it another way.';
+
+  @override
+  String get errAiCut =>
+      'The answer would have been too long. Ask for smaller parts.';
+
+  @override
+  String get errAiTurns =>
+      'It went on for too long and was stopped. Ask for smaller parts.';
+
+  @override
+  String get errAiStopped => 'Stopped.';
+
+  @override
+  String get errAiAddress =>
+      'The address has to begin with https://, or be a program on this computer.';
+
+  @override
+  String get errAiNobody => 'Nobody is chosen to answer.';
+
+  @override
+  String get errAiNotLet => 'The assistant is not let to this workbook.';
+
+  @override
+  String get errAiAnswering => 'It is still answering the last one.';
+
+  @override
+  String errAiFailed(String why) {
+    return 'The provider reported an error. $why';
+  }
+
+  @override
+  String get errNeedsAnother => 'It builds on one that is not accepted.';
 }

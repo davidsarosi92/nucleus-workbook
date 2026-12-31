@@ -77,6 +77,7 @@ fn is_ours(t: &str) -> bool {
             | "wb_named"
             | "wb_when"
             | "wb_waits"
+            | "wb_made"
     ) || is_named(t, "s_")
 }
 

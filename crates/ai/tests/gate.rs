@@ -296,6 +296,6 @@ fn both_eras_of_the_protocol() {
                    "params": {"_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28"}}});
     let head = "MCP-Protocol-Version: 2026-07-28\r\nMcp-Method: tools/list\r\n";
     let (code, v) = w.post(&key, head, &q);
-    assert_eq!((code, v["result"]["tools"].as_array().unwrap().len()), (200, 6));
+    assert_eq!((code, v["result"]["tools"].as_array().unwrap().len()), (200, 8));
     assert_eq!(w.post(&key, "", &q).0, 400);
 }

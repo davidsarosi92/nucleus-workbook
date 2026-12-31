@@ -1737,7 +1737,7 @@ class WordsHu extends Words {
 
   @override
   String get aiText =>
-      'Egy asszisztens, amely már megvan, például a Claude, olvashatja ezt a munkafüzetet, és válaszolhat a kérdésekre. Módosítani semmit sem tud.';
+      'Egy asszisztens, amely már megvan, például a Claude, olvashatja ezt a munkafüzetet, és válaszolhat a kérdésekre. Módosítást javasolhat, de az csak akkor történik meg, ha Ön elfogadja.';
 
   @override
   String get aiAllow => 'Asszisztensek olvashatják ezt a munkafüzetet';
@@ -1775,7 +1775,7 @@ class WordsHu extends Words {
       'A régi kulcs már nem jó. Az asszisztenseket újra be kell állítani.';
 
   @override
-  String get aiLog => 'Mit olvastak';
+  String get aiLog => 'Mit csináltak';
 
   @override
   String get aiLogNone => 'Még semmit.';
@@ -2478,4 +2478,315 @@ class WordsHu extends Words {
   @override
   String get errNoKey =>
       'Ennek a táblának nincs kulcsa, ezért csak olvasásra nyitható meg.';
+
+  @override
+  String get aiPanel => 'Asszisztens';
+
+  @override
+  String aiWaits(int n) {
+    return '$n javasolt változás vár Önre. Amíg el nem fogadja, semmi sem módosul.';
+  }
+
+  @override
+  String get aiReview => 'Átnézem';
+
+  @override
+  String aiReviewCount(int n) {
+    return '$n javaslat átnézése';
+  }
+
+  @override
+  String aiMade(String who) {
+    return '$who töltötte ki: átnéztem';
+  }
+
+  @override
+  String aiDidPropose(int n) {
+    return '$n változást javasolt';
+  }
+
+  @override
+  String get aiDidStatus => 'megnézte, mi lett a javaslataival';
+
+  @override
+  String get aiSetUpText =>
+      'Az asszisztens válaszol a munkafüzetről szóló kérdésekre, képletet ír és magyaráz, értékeket tesz rendbe és tölt ki. Ki van kapcsolva, amíg ki nem választja, ki válaszoljon: egy szolgáltató a saját kulcsával, vagy egy modell ezen a gépen.';
+
+  @override
+  String get aiSetUp => 'Beállítás…';
+
+  @override
+  String get aiLetHere =>
+      'A modell ezen a gépen fut, semmi sem hagyja el. Olvashatja a munkafüzetet, módosítani csak az Ön jóváhagyásával tudja.';
+
+  @override
+  String aiLetThere(String who) {
+    return 'Amit kérdez, és amit a válaszhoz elolvas, a szolgáltatóhoz kerül ($who): lapok és oszlopok neve, sorok, összegek, képletek. Az „Asszisztensek nem kapják meg” jelölésű oszlopok soha. Minden olvasás naplóba kerül (Fájl, Asszisztensek). Módosítani csak az Ön jóváhagyásával tud.';
+  }
+
+  @override
+  String get aiLet => 'Olvashatja ezt a munkafüzetet';
+
+  @override
+  String get aiLetNot => 'Ne olvassa többé ezt a munkafüzetet';
+
+  @override
+  String get aiCan => 'Kérdezzen, vagy kezdje valamelyikkel:';
+
+  @override
+  String get aiDoAsk => 'Kérdés az adatokról';
+
+  @override
+  String get aiSayAsk => 'Mennyi összesen ';
+
+  @override
+  String get aiDoFormula => 'Képlet írása';
+
+  @override
+  String get aiSayFormula => 'Írj képletet, amely kiszámolja, hogy ';
+
+  @override
+  String get aiDoExplain => 'Képlet magyarázata';
+
+  @override
+  String get aiSayExplain => 'Magyarázd el ennek az oszlopnak a képletét.';
+
+  @override
+  String get aiDoTidy => 'Oszlop rendbetétele';
+
+  @override
+  String get aiSayTidy => 'Tedd egységessé az írásmódot ebben az oszlopban.';
+
+  @override
+  String get aiDoFill => 'Üres cellák kitöltése';
+
+  @override
+  String get aiSayFill =>
+      'Töltsd ki az üres cellákat ebben az oszlopban a többi oszlop alapján.';
+
+  @override
+  String get aiDoBuild => 'Új lap felépítése';
+
+  @override
+  String get aiSayBuild => 'Készíts egy lapot ehhez: ';
+
+  @override
+  String get aiAsk => 'Kérdés vagy kérés';
+
+  @override
+  String get aiSend => 'Küldés';
+
+  @override
+  String get aiStop => 'Leállítás';
+
+  @override
+  String get aiAnew => 'Új beszélgetés';
+
+  @override
+  String get aiSettings => 'Ki válaszol';
+
+  @override
+  String get aiHere => 'ezen a gépen';
+
+  @override
+  String aiUsed(int used) {
+    return '$used token ebben a hónapban';
+  }
+
+  @override
+  String aiUsedOf(int used, int limit) {
+    return '$used / $limit token ebben a hónapban';
+  }
+
+  @override
+  String get aiWhoClaude => 'Az Anthropictól, saját API-kulccsal';
+
+  @override
+  String get aiWhoOpenai => 'Saját API-kulccsal';
+
+  @override
+  String get aiWhoHere => 'Modell ezen a gépen';
+
+  @override
+  String get aiWhoHereText =>
+      'Ollama, LM Studio vagy hasonló program. Semmi sem hagyja el a gépet.';
+
+  @override
+  String get aiWhoOther => 'Más szolgáltató';
+
+  @override
+  String get aiWhoOtherText =>
+      'Amelyik az OpenAI felületét érti: a cég saját szervere is lehet.';
+
+  @override
+  String get aiAddress => 'Cím';
+
+  @override
+  String get aiKey => 'API-kulcs';
+
+  @override
+  String get aiKeyHad => 'Van már kulcs. Üresen hagyva az marad.';
+
+  @override
+  String get aiKeyKeep => 'Megőrzés a rendszer kulcstárában';
+
+  @override
+  String get aiModel => 'Modell';
+
+  @override
+  String get aiModels => 'Modellek lekérése';
+
+  @override
+  String get aiModelsPick => 'Választás';
+
+  @override
+  String get aiLimit => 'Havi keret tokenben';
+
+  @override
+  String get aiLimitText =>
+      'Ha elfogyott, a következő hónapig nem kérdez. Üresen: nincs keret. Egy token nagyjából egy rövid szó, az árát a szolgáltató szabja meg.';
+
+  @override
+  String get aiOff => 'Kikapcsolás';
+
+  @override
+  String get propTitle => 'Javasolt változások';
+
+  @override
+  String get propText =>
+      'Csak az történik meg, amit elfogad. Egyetlen visszavonással az egész visszavonható.';
+
+  @override
+  String propStaleLeft(int n) {
+    return '$n cella időközben megváltozott, ezek maradtak, ahogy voltak.';
+  }
+
+  @override
+  String get propStale => 'Időközben megváltozott vagy eltűnt.';
+
+  @override
+  String get propAll => 'Mind elfogadása';
+
+  @override
+  String propSome(int n) {
+    return '$n elfogadása';
+  }
+
+  @override
+  String get propDecline => 'Mind elvetése';
+
+  @override
+  String get propLater => 'Később';
+
+  @override
+  String get propSheet => 'Új lap';
+
+  @override
+  String propColumn(String kind) {
+    return 'Új oszlop ($kind)';
+  }
+
+  @override
+  String get propRename => 'Oszlop átnevezése';
+
+  @override
+  String propRules(String column) {
+    return '$column: szabályok';
+  }
+
+  @override
+  String propFormula(String column) {
+    return '$column: képlet';
+  }
+
+  @override
+  String propBelow(String column) {
+    return '$column: az oszlop alatt';
+  }
+
+  @override
+  String propCell(String column, int row) {
+    return '$column, $row. sor';
+  }
+
+  @override
+  String get propRow => 'Új sor';
+
+  @override
+  String propGone(int row) {
+    return '$row. sor törlése';
+  }
+
+  @override
+  String get propRequired => 'kötelező';
+
+  @override
+  String propGives(String values) {
+    return 'Az első sorokban: $values';
+  }
+
+  @override
+  String get propEmpty => '(üres)';
+
+  @override
+  String errAiKey(String why) {
+    return 'A szolgáltató nem fogadta el a kulcsot. $why';
+  }
+
+  @override
+  String get errAiPaid => 'A szolgáltatónál rendezni kell a fizetést.';
+
+  @override
+  String errAiNoModel(String why) {
+    return 'Nincs ilyen modell vagy cím a szolgáltatónál. $why';
+  }
+
+  @override
+  String errAiBusy(String why) {
+    return 'A szolgáltató most túlterhelt, vagy elfogyott nála a keret. Próbálja meg később. $why';
+  }
+
+  @override
+  String get errAiLimit => 'Elfogyott a havi keret. A beállításoknál emelhető.';
+
+  @override
+  String errAiUnreachable(String why) {
+    return 'Nem érhető el. $why';
+  }
+
+  @override
+  String get errAiRefused =>
+      'A modell ezt nem vállalta. Fogalmazza át a kérést.';
+
+  @override
+  String get errAiCut =>
+      'A válasz túl hosszú lett volna. Kérje kisebb részletekben.';
+
+  @override
+  String get errAiTurns =>
+      'Túl sokáig dolgozott rajta, ezért leállt. Kérje kisebb részletekben.';
+
+  @override
+  String get errAiStopped => 'Leállítva.';
+
+  @override
+  String get errAiAddress =>
+      'A cím https:// kezdetű legyen, vagy egy program ezen a gépen.';
+
+  @override
+  String get errAiNobody => 'Nincs kiválasztva, ki válaszoljon.';
+
+  @override
+  String get errAiNotLet => 'Az asszisztens nem olvashatja ezt a munkafüzetet.';
+
+  @override
+  String get errAiAnswering => 'Még az előzőre válaszol.';
+
+  @override
+  String errAiFailed(String why) {
+    return 'A szolgáltató hibát jelzett. $why';
+  }
+
+  @override
+  String get errNeedsAnother => 'Olyanra épül, amelyet nem fogadott el.';
 }

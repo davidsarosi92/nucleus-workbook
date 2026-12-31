@@ -2015,9 +2015,11 @@ name = "workbook-ai"
 version = "0.0.1"
 dependencies = [
  "getrandom 0.4.4",
+ "nucleus-http",
  "serde",
  "serde_json",
  "workbook-book",
+ "workbook-keys",
 ]
 
 [[package]]
@@ -2077,6 +2079,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "workbook-keys"
+version = "0.0.1"
+dependencies = [
+ "keyring",
+ "workbook-book",
+]
+
+[[package]]
 name = "workbook-library"
 version = "0.0.1"
 dependencies = [
@@ -2104,7 +2114,6 @@ name = "workbook-sources"
 version = "0.0.1"
 dependencies = [
  "iana-time-zone",
- "keyring",
  "nucleus-client",
  "nucleus-embedded",
  "nucleus-pg-fdw",
@@ -2113,6 +2122,7 @@ dependencies = [
  "serde",
  "serde_json",
  "workbook-book",
+ "workbook-keys",
 ]
 
 [[package]]

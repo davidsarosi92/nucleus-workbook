@@ -19,6 +19,7 @@ use crate::held::{self, Around, Held};
 use crate::kind::{Kind, Rules};
 use crate::leave::{self, Outs};
 use crate::look::Look;
+use crate::made;
 use crate::own;
 use crate::page::{self, Form, Page};
 use crate::place::Place;
@@ -346,6 +347,10 @@ pub struct Workbook {
     pub(crate) outs: Outs,
     pub(crate) named: Vec<Named>,
     pub(crate) conditions: Vec<Condition>,
+    /// Whether an assistant has ever filled a cell in.
+    pub(crate) has_made: bool,
+    /// While several changes are made as one: what takes back those made.
+    one: Option<Vec<Step>>,
 }
 
 impl Workbook {
@@ -401,6 +406,7 @@ impl Workbook {
         let pages = page::pages(&mut engine)?;
         let outs = leave::read(&mut engine, &columns)?;
         let (named, conditions) = (when::named(&mut engine)?, when::conditions(&mut engine)?);
+        let has_made = made::any(&mut engine)?;
         let mut b = Self {
             engine,
             sheets,
@@ -422,6 +428,8 @@ impl Workbook {
             outs,
             named,
             conditions,
+            has_made,
+            one: None,
         };
         b.hold_all()?;
         Ok(b)
@@ -574,7 +582,39 @@ impl Workbook {
             self.check_locks(&steps)?;
         }
         let steps = self.unmarked(steps);
-        let back = self.go(steps)?;
+        let mut back = self.go(steps)?;
+        if let Some(one) = &mut self.one {
+            // The last is taken back first.
+            back.append(one);
+            *one = back;
+            return Ok(());
+        }
+        self.can_undo(what, back);
+        Ok(())
+    }
+
+    /// Makes several changes as one, which is taken back as one; after an
+    /// error none of them.
+    pub fn as_one<T>(
+        &mut self,
+        what: &'static str,
+        f: impl FnOnce(&mut Self) -> Result<T, Fault>,
+    ) -> Result<T, Fault> {
+        if self.one.is_some() {
+            return f(self);
+        }
+        self.one = Some(vec![]);
+        let done = f(self);
+        let back = self.one.take().unwrap_or_default();
+        match &done {
+            Ok(_) => self.can_undo(what, back),
+            Err(_) if !back.is_empty() => drop(self.go(back)?),
+            Err(_) => {}
+        }
+        done
+    }
+
+    fn can_undo(&mut self, what: &'static str, back: Vec<Step>) {
         // What changed nothing is nothing to undo.
         if !back.is_empty() {
             self.redo.clear();
@@ -587,7 +627,6 @@ impl Workbook {
             let old = self.undo.len() - keep.count();
             self.undo.drain(..old);
         }
-        Ok(())
     }
 
     /// From here on nothing before can be taken back.

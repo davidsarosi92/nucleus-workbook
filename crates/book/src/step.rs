@@ -15,6 +15,7 @@ use crate::engine::Engine;
 use crate::fault::Fault;
 use crate::kind::{Kind, Rules};
 use crate::look::Look;
+use crate::made;
 use crate::page::{self, Page};
 use crate::place::Place;
 use crate::style::{self, Style, Target};
@@ -62,7 +63,7 @@ pub fn prepare(e: &mut Engine) -> Result<(), Fault> {
         return e.together(|e| {
             TABLES
                 .iter()
-                .chain([&VIEWS, &SOURCES, &SUMMARIES, &page::PAGES, &FORMULAS, &work::TABLE])
+                .chain([&VIEWS, &SOURCES, &SUMMARIES, &page::PAGES, &FORMULAS, &work::TABLE, &made::TABLE])
                 .chain(&when::TABLES)
                 .try_for_each(|sql| e.rows(sql, &[]).map(drop))?;
             style::tables().iter().try_for_each(|sql| e.rows(sql, &[]).map(drop))
@@ -77,6 +78,7 @@ pub fn prepare(e: &mut Engine) -> Result<(), Fault> {
     e.rows(VIEWS, &[])?;
     e.rows(SOURCES, &[])?;
     e.rows(work::TABLE, &[])?;
+    e.rows(made::TABLE, &[])?;
     e.rows(SUMMARIES, &[])?;
     e.rows(page::PAGES, &[])?;
     e.rows(FORMULAS, &[])?;

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Dávid Sárosi
 // SPDX-License-Identifier: AGPL-3.0-only
 
-//! Passwords: in the system's keychain if the user wants them kept, else only
+//! Passwords and keys: in the system's keychain if the user wants them kept, else only
 //! here until the program ends. Never in a workbook.
 
 use std::collections::HashMap;

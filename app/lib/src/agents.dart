@@ -30,6 +30,18 @@ abstract final class Assistants {
   }
 }
 
+/// What one did, by the tool it used; [n] of whatever it was given.
+String didText(Words words, String tool, int n) => switch (tool) {
+  'list_workbooks' => words.aiDidBooks,
+  'list_functions' => words.aiDidFunctions,
+  'describe_workbook' => words.aiDidDescribe,
+  'read_rows' => words.aiDidRows(n),
+  'compute' => words.aiDidCompute(n),
+  'propose_changes' => words.aiDidPropose(n),
+  'proposal_status' => words.aiDidStatus,
+  _ => words.aiDidExplain,
+};
+
 Future<void> showAssistants(BuildContext context, Book book) => showDialog(
   context: context,
   builder: (_) => _Assistants(book: book),
@@ -108,18 +120,8 @@ class _AssistantsState extends State<_Assistants> {
     );
   }
 
-  String _did(Words words, Map<String, dynamic> d) {
-    if (d['ok'] != true) return words.aiDidNot;
-    final n = d['count'] as int;
-    return switch (d['tool']) {
-      'list_workbooks' => words.aiDidBooks,
-      'list_functions' => words.aiDidFunctions,
-      'describe_workbook' => words.aiDidDescribe,
-      'read_rows' => words.aiDidRows(n),
-      'compute' => words.aiDidCompute(n),
-      _ => words.aiDidExplain,
-    };
-  }
+  String _did(Words words, Map<String, dynamic> d) =>
+      d['ok'] != true ? words.aiDidNot : didText(words, d['tool'] as String, d['count'] as int);
 
   @override
   Widget build(BuildContext context) {

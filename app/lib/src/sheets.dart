@@ -14,6 +14,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../l10n/words.dart';
 import 'agents.dart';
+import 'assistant.dart' hide Json;
 import 'book.dart';
 import 'columns.dart';
 import 'core.dart';
@@ -59,16 +60,20 @@ class SheetsPageState extends State<SheetsPage> {
   Words get words => Words.of(context);
 
   late final _sources = Sources(book);
+  late final _helper = Helper(book);
+  bool _asking = false;
 
   @override
   void initState() {
     super.initState();
     _sources;
+    _helper;
   }
 
   @override
   void dispose() {
     _sources.dispose();
+    _helper.dispose();
     super.dispose();
   }
 
@@ -260,7 +265,6 @@ class SheetsPageState extends State<SheetsPage> {
       for (final s in all)
         if (_seen.containsKey(s['id'])) s,
     ];
-    final colors = ColorScheme.of(context);
     if (_seen[_now]!.currentState == null) {
       // How many rows it has is known once it is there.
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -270,139 +274,161 @@ class SheetsPageState extends State<SheetsPage> {
     final find = SingleActivator(LogicalKeyboardKey.keyF, meta: Platform.isMacOS, control: !Platform.isMacOS);
     return CallbackShortcuts(
       bindings: {find: _find},
-      child: Column(
+      child: Row(
+        crossAxisAlignment: .stretch,
         children: [
-          if (sheet case final s? when !book.readOnly) FormatBar(sheet: s),
-          if (_searching) SearchBarRow(key: _search, sheet: () => sheet, readOnly: book.readOnly, close: _found),
-          if (all.firstWhere((s) => s['id'] == _now) case final s when s['link'] != null)
-            SourceBar(sources: _sources, sheet: s),
-          Expanded(
-            child: IndexedStack(
-              index: shown.indexWhere((s) => s['id'] == _now),
-              sizing: StackFit.expand,
-              children: [
-                for (final s in shown)
-                  ExcludeFocus(
-                    key: ValueKey(s['id']),
-                    excluding: s['id'] != _now,
-                    child: s['summary'] == null
-                        ? SheetView(key: _seen[s['id']], book: book, sheet: s)
-                        : SummaryView(
-                            key: _seen[s['id']],
-                            book: book,
-                            sheet: s,
-                            seen: s['id'] == _now,
-                            rowsOf: _rowsOf,
-                          ),
-                  ),
-              ],
+          Expanded(child: _all(context, all, shown)),
+          if (_asking)
+            AssistantPanel(
+              helper: _helper,
+              at: () => sheet?.where,
+              close: () {
+                setState(() => _asking = false);
+                sheet?.grid.focus();
+              },
             ),
+        ],
+      ),
+    );
+  }
+
+  Widget _all(BuildContext context, List<Json> all, List<Json> shown) {
+    final colors = ColorScheme.of(context);
+    return Column(
+      children: [
+        if (_helper.there) ProposalsBar(helper: _helper),
+        if (sheet case final s? when !book.readOnly) FormatBar(sheet: s),
+        if (_searching) SearchBarRow(key: _search, sheet: () => sheet, readOnly: book.readOnly, close: _found),
+        if (all.firstWhere((s) => s['id'] == _now) case final s when s['link'] != null)
+          SourceBar(sources: _sources, sheet: s),
+        Expanded(
+          child: IndexedStack(
+            index: shown.indexWhere((s) => s['id'] == _now),
+            sizing: StackFit.expand,
+            children: [
+              for (final s in shown)
+                ExcludeFocus(
+                  key: ValueKey(s['id']),
+                  excluding: s['id'] != _now,
+                  child: s['summary'] == null
+                      ? SheetView(key: _seen[s['id']], book: book, sheet: s)
+                      : SummaryView(key: _seen[s['id']], book: book, sheet: s, seen: s['id'] == _now, rowsOf: _rowsOf),
+                ),
+            ],
           ),
-          Material(
-            color: colors.surfaceContainer,
-            child: SizedBox(
-              height: 34,
-              child: Row(
-                children: [
-                  Expanded(
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: [
-                          for (final (i, s) in all.indexed)
-                            GestureDetector(
-                              onSecondaryTapUp: book.readOnly ? null : (d) => _menu(d.globalPosition, i),
-                              child: InkWell(
-                                onTap: () => _to(s['id'] as String),
-                                onDoubleTap: book.readOnly || s['id'] != _now ? null : () => _rename(s),
-                                child: Container(
-                                  alignment: Alignment.center,
-                                  height: 34,
-                                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                                  decoration: s['id'] == _now
-                                      ? BoxDecoration(
-                                          color: colors.surface,
-                                          border: Border(top: BorderSide(color: colors.primary, width: 2)),
-                                        )
-                                      : null,
-                                  child: Row(
-                                    spacing: 6,
-                                    children: [
-                                      if (s['summary'] != null) const Icon(Icons.insert_chart_outlined, size: 15),
-                                      if (s['link'] != null) const Icon(Icons.link, size: 15),
-                                      if (s['free'] == true) const Icon(Icons.calculate_outlined, size: 15),
-                                      Text(s['name'] as String),
-                                    ],
-                                  ),
+        ),
+        Material(
+          color: colors.surfaceContainer,
+          child: SizedBox(
+            height: 34,
+            child: Row(
+              children: [
+                Expanded(
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        for (final (i, s) in all.indexed)
+                          GestureDetector(
+                            onSecondaryTapUp: book.readOnly ? null : (d) => _menu(d.globalPosition, i),
+                            child: InkWell(
+                              onTap: () => _to(s['id'] as String),
+                              onDoubleTap: book.readOnly || s['id'] != _now ? null : () => _rename(s),
+                              child: Container(
+                                alignment: Alignment.center,
+                                height: 34,
+                                padding: const EdgeInsets.symmetric(horizontal: 16),
+                                decoration: s['id'] == _now
+                                    ? BoxDecoration(
+                                        color: colors.surface,
+                                        border: Border(top: BorderSide(color: colors.primary, width: 2)),
+                                      )
+                                    : null,
+                                child: Row(
+                                  spacing: 6,
+                                  children: [
+                                    if (s['summary'] != null) const Icon(Icons.insert_chart_outlined, size: 15),
+                                    if (s['link'] != null) const Icon(Icons.link, size: 15),
+                                    if (s['free'] == true) const Icon(Icons.calculate_outlined, size: 15),
+                                    Text(s['name'] as String),
+                                  ],
                                 ),
                               ),
                             ),
-                          if (!book.readOnly) ...[
+                          ),
+                        if (!book.readOnly) ...[
+                          IconButton(
+                            onPressed: _add,
+                            icon: const Icon(Icons.add, size: 18),
+                            tooltip: words.addSheet,
+                            visualDensity: VisualDensity.compact,
+                          ),
+                          IconButton(
+                            onPressed: _addFree,
+                            icon: const Icon(Icons.calculate_outlined, size: 18),
+                            tooltip: words.addCalculation,
+                            visualDensity: VisualDensity.compact,
+                          ),
+                          if (Sources.there)
                             IconButton(
-                              onPressed: _add,
-                              icon: const Icon(Icons.add, size: 18),
-                              tooltip: words.addSheet,
+                              onPressed: _addSource,
+                              icon: const Icon(Icons.link, size: 18),
+                              tooltip: words.srcAdd,
                               visualDensity: VisualDensity.compact,
                             ),
-                            IconButton(
-                              onPressed: _addFree,
-                              icon: const Icon(Icons.calculate_outlined, size: 18),
-                              tooltip: words.addCalculation,
-                              visualDensity: VisualDensity.compact,
-                            ),
-                            if (Sources.there)
-                              IconButton(
-                                onPressed: _addSource,
-                                icon: const Icon(Icons.link, size: 18),
-                                tooltip: words.srcAdd,
-                                visualDensity: VisualDensity.compact,
-                              ),
-                          ],
                         ],
-                      ),
+                      ],
                     ),
                   ),
-                  if (sheet case final s? when !s.free && s.columns.isNotEmpty && !book.readOnly)
-                    IconButton(
-                      tooltip: words.sumMake,
-                      icon: const Icon(Icons.insert_chart_outlined, size: 18),
-                      onPressed: () => _summary(s),
+                ),
+                if (sheet case final s? when !s.free && s.columns.isNotEmpty && !book.readOnly)
+                  IconButton(
+                    tooltip: words.sumMake,
+                    icon: const Icon(Icons.insert_chart_outlined, size: 18),
+                    onPressed: () => _summary(s),
+                  ),
+                if (sheet case final s? when !s.free && s.columns.isNotEmpty) _pages(s),
+                if (sheet case final s? when !s.free && s.columns.isNotEmpty)
+                  IconButton(
+                    tooltip: Words.of(context).formMenu,
+                    icon: const Icon(Icons.dynamic_form_outlined, size: 18),
+                    onPressed: () => s.book.working || !s.grid.finish() ? null : showForm(context, s),
+                  ),
+                if (_helper.there && !book.readOnly)
+                  IconButton(
+                    onPressed: () => setState(() => _asking = !_asking),
+                    icon: const Icon(Icons.auto_awesome_outlined, size: 18),
+                    tooltip: words.aiPanel,
+                    isSelected: _asking,
+                    visualDensity: VisualDensity.compact,
+                  ),
+                if (summary == null)
+                  IconButton(
+                    onPressed: _searching ? _found : _find,
+                    icon: const Icon(Icons.search, size: 18),
+                    tooltip: words.find,
+                    visualDensity: VisualDensity.compact,
+                  ),
+                if (sheet case final s?) ...[
+                  if (!s.free) _views(s),
+                  if (s.filtered)
+                    TextButton(
+                      onPressed: () => s.setLook({...s.look, 'filters': <Json>[]}),
+                      child: Text(words.showAllRows),
                     ),
-                  if (sheet case final s? when !s.free && s.columns.isNotEmpty) _pages(s),
-                  if (sheet case final s? when !s.free && s.columns.isNotEmpty)
-                    IconButton(
-                      tooltip: Words.of(context).formMenu,
-                      icon: const Icon(Icons.dynamic_form_outlined, size: 18),
-                      onPressed: () => s.book.working || !s.grid.finish() ? null : showForm(context, s),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Text(
+                      s.filtered ? words.someRows(s.rows, s.all) : words.rowCount(s.rows),
+                      style: TextStyle(color: colors.onSurfaceVariant),
                     ),
-                  if (summary == null)
-                    IconButton(
-                      onPressed: _searching ? _found : _find,
-                      icon: const Icon(Icons.search, size: 18),
-                      tooltip: words.find,
-                      visualDensity: VisualDensity.compact,
-                    ),
-                  if (sheet case final s?) ...[
-                    if (!s.free) _views(s),
-                    if (s.filtered)
-                      TextButton(
-                        onPressed: () => s.setLook({...s.look, 'filters': <Json>[]}),
-                        child: Text(words.showAllRows),
-                      ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: Text(
-                        s.filtered ? words.someRows(s.rows, s.all) : words.rowCount(s.rows),
-                        style: TextStyle(color: colors.onSurfaceVariant),
-                      ),
-                    ),
-                  ],
+                  ),
                 ],
-              ),
+              ],
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -677,6 +703,7 @@ class SheetViewState extends State<SheetView> implements GridSource {
     final computed = at.left < columns.length && columns[at.left]['formula'] != null;
     String? why;
     var formula = computed, own = false, left = false;
+    String? made;
     if (at.top < rows && at.left < columns.length) {
       final row = book.ask('view.rows', {'view': _view, 'from': at.top, 'count': 1, 'language': book.language}) as Map;
       why = (row['reasons'] as List).cast<List>().where((r) => r[1] == at.left).firstOrNull?[3] as String?;
@@ -684,6 +711,7 @@ class SheetViewState extends State<SheetView> implements GridSource {
         (own, formula) = (true, o[2] != null);
       }
       left = (row['left'] as List).cast<List>().any((r) => r[1] == at.left);
+      made = (row['made'] as List).cast<List>().where((r) => r[1] == at.left).firstOrNull?[2] as String?;
     }
     if (hidden || selected.value.$1['formula_hidden'] == 'true') formula = false;
     line.value = (
@@ -691,10 +719,17 @@ class SheetViewState extends State<SheetView> implements GridSource {
       marks: formula ? _marks(at.top, at.left, text) : const [],
       why: why,
       offers: [
+        if (made != null && !book.readOnly) (words.aiMade(made), _lookedOver),
         if (left) (words.leftSome, () => showLeftOut(context, this, row: at.top, column: at.left)),
         if (!book.readOnly) ?_offer(at.top, at.left, text, own: own, computed: computed, formula: formula),
       ],
     );
+  }
+
+  /// The user takes over what an assistant filled in.
+  void _lookedOver() {
+    book.act('view.looked_over', {'view': _view, 'at': grid.range.area});
+    chosen();
   }
 
   /// The last formula entered: where, what, whether it became the column's,
@@ -824,6 +859,16 @@ class SheetViewState extends State<SheetView> implements GridSource {
   int get view => _view;
   String get name => book.sheets.firstWhere((s) => s['id'] == _id)['name'] as String;
 
+  /// What the user looks at, for the assistant: no value of it.
+  Json get where => {
+    'sheet': name,
+    if (_grid.currentState?.range case final r? when !free && r.left < columns.length) ...{
+      'column': columns[r.left]['name'],
+      // Rows are numbered as they are without a filter.
+      if (_filters.isEmpty && _sort.isEmpty && r.top < rows) 'row': r.top + 1,
+    },
+  };
+
   /// Whether some rows or columns are not seen.
   bool get narrowed => _filters.isNotEmpty || (look['hidden'] as List? ?? const []).isNotEmpty;
 
@@ -920,14 +965,25 @@ class SheetViewState extends State<SheetView> implements GridSource {
     for (final [row as int, column as int] in (got['left'] as List).cast<List>()) {
       (left[row] ??= {}).add(column);
     }
+    final made = <int, Set<int>>{};
+    for (final [row as int, column as int, _] in (got['made'] as List).cast<List>()) {
+      (made[row] ??= {}).add(column);
+    }
     List<String?> cells(int i, List<String?> had) => [for (var c = 0; c < had.length; c++) why[i]?[c] ?? had[c]];
     List<CellLook>? looked(int i) {
       final of = looks[i] == null ? null : [for (final l in looks[i] as List) each[l as int]];
       final wrong = why[i];
-      final its = own[i], lacks = left[i];
+      final its = own[i], lacks = left[i], filled = made[i];
       final out = of != null && of.any((l) => l.is_('left_out') && l.set['color'] == null);
       final numbers = right?[i] ?? const [];
-      if ((wrong == null || wrong.isEmpty) && its == null && lacks == null && !out && numbers.isEmpty) return of;
+      if ((wrong == null || wrong.isEmpty) &&
+          its == null &&
+          lacks == null &&
+          filled == null &&
+          !out &&
+          numbers.isEmpty) {
+        return of;
+      }
       bool dim(int c) => out && of[c].is_('left_out') && of[c].set['color'] == null;
       return [
         for (var c = 0; c < wide; c++)
@@ -935,6 +991,7 @@ class SheetViewState extends State<SheetView> implements GridSource {
               (wrong?.containsKey(c) ?? false) ||
               (its?.contains(c) ?? false) ||
               (lacks?.contains(c) ?? false) ||
+              (filled?.contains(c) ?? false) ||
               numbers.contains(c))
             CellLook({
               ...?of?[c].set,
@@ -944,6 +1001,7 @@ class SheetViewState extends State<SheetView> implements GridSource {
               if (numbers.contains(c)) 'number': 'true',
               if (its?.contains(c) ?? false) 'own': 'true',
               if (lacks?.contains(c) ?? false) 'left': 'true',
+              if (filled?.contains(c) ?? false) 'made': 'true',
             })
           else
             of?[c] ?? CellLook(const {}),

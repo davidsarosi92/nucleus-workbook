@@ -15,6 +15,8 @@ use workbook_book::{
     Column, DatePart, Fault, Group, Id, Language, Look, Measure, Order, Paper, Sort, Summary, Workbook,
 };
 
+use crate::propose::{self, Proposals};
+
 /// Rows given unless asked otherwise, and at most.
 const ROWS: usize = 100;
 const MOST_ROWS: usize = 1000;
@@ -25,7 +27,8 @@ const EN: Language = Language::En;
 
 pub const INSTRUCTIONS: &str = "\
 The user's workbooks, open in Nucleus Workbook: spreadsheets whose sheets are tables with typed columns.  \
-Begin with list_workbooks and describe_workbook.  You can only read.  Never add up or count rows \
+Begin with list_workbooks and describe_workbook.  You change nothing yourself: propose_changes puts \
+what you suggest before the user, who accepts or declines it.  Never add up or count rows \
 yourself: compute does it exactly, over all rows, also by groups.  Formulas are written in English with \
 commas, naming columns: SUM(Price * Quantity), and [Unit price] where a name has spaces; list_functions \
 tells what there is.  Rows are numbered as the user sees them without a filter.  A column marked withheld \
@@ -73,9 +76,15 @@ pub fn books(books: &Books) -> Vec<Book> {
 }
 
 /// Answers it: `books` are those the user let.
-pub fn call(books: &Books, tool: &str, a: &Value) -> (Result<String, String>, Told) {
+pub fn call(
+    books: &Books,
+    proposals: &Proposals,
+    who: &str,
+    tool: &str,
+    a: &Value,
+) -> (Result<String, String>, Told) {
     let mut done = Told::default();
-    let r = match answer(books, tool, a, &mut done) {
+    let r = match answer(books, proposals, who, tool, a, &mut done) {
         Ok(v) => {
             let text = v.to_string();
             if text.len() > ANSWER {
@@ -105,7 +114,14 @@ fn some<T: DeserializeOwned>(a: &Value, name: &str, or: T) -> Result<T, Fault> {
     if a[name].is_null() { Ok(or) } else { get(a, name) }
 }
 
-fn answer(books: &Books, tool: &str, a: &Value, done: &mut Told) -> Result<Value, Fault> {
+fn answer(
+    books: &Books,
+    proposals: &Proposals,
+    who: &str,
+    tool: &str,
+    a: &Value,
+    done: &mut Told,
+) -> Result<Value, Fault> {
     if tool == "list_functions" {
         return Ok(formula::describe(EN));
     }
@@ -118,6 +134,14 @@ fn answer(books: &Books, tool: &str, a: &Value, done: &mut Told) -> Result<Value
         "read_rows" => paper.with(|b| read_rows(b, a, done)),
         "explain_formula" => paper.with(|b| explain(b, a, done)),
         "compute" => compute(paper, a, done),
+        "propose_changes" => {
+            paper.writable()?;
+            done.asked = a["new_sheet"].as_str().or(a["sheet"].as_str()).unwrap_or_default().into();
+            let (n, v) = paper.with(|b| proposals.propose(*n, b, who, a))?;
+            done.count = n;
+            Ok(v)
+        }
+        "proposal_status" => Ok(proposals.status(*n)),
         _ => Err(Fault::new("no_tool", format!("no tool {tool}"))),
     }
 }
@@ -444,6 +468,34 @@ fn list(v: &Value) -> &[Value] {
     v.as_array().map_or(&[], Vec::as_slice)
 }
 
+/// Those of the assistant in the program: it is asked in one workbook.
+pub fn within() -> Vec<Value> {
+    let mut out = list(&all()).to_vec();
+    out.retain(|t| t["name"] != "list_workbooks");
+    for t in &mut out {
+        if let Some(has) = t["inputSchema"]["properties"].as_object_mut() {
+            has.remove("workbook");
+        }
+    }
+    out
+}
+
+/// Answers the assistant in the program, of the workbook it is asked in.
+pub fn call_within(
+    n: u64,
+    paper: &Arc<Paper>,
+    proposals: &Proposals,
+    who: &str,
+    tool: &str,
+    mut a: Value,
+) -> (Result<String, String>, Told) {
+    if !a.is_object() {
+        a = json!({});
+    }
+    a["workbook"] = id_of(n).into();
+    call(&[(n, Arc::clone(paper))], proposals, who, tool, &a)
+}
+
 /// The tools, as they are told to an assistant.
 pub fn all() -> Value {
     let book = json!({"type": "string", "description": "Its name or id, from list_workbooks; can be left out if there is only one"});
@@ -461,7 +513,7 @@ pub fn all() -> Value {
             "inputSchema": {"type": "object", "properties": has, "required": needs, "additionalProperties": false},
             "annotations": {"readOnlyHint": true, "destructiveHint": false, "openWorldHint": false}})
     };
-    json!([
+    let mut out = json!([
         tool("list_workbooks", "The open workbooks the user let you read.", json!({}), &[]),
         tool(
             "list_functions",
@@ -506,5 +558,9 @@ pub fn all() -> Value {
             json!({"sheet": sheet, "column": {"type": "string"}, "row": {"type": "integer", "minimum": 1}}),
             &["column"]
         ),
-    ])
+    ]);
+    if let Some(out) = out.as_array_mut() {
+        out.extend(propose::tools(&sheet, |name, about, has| tool(name, about, has, &[])));
+    }
+    out
 }

@@ -1577,6 +1577,16 @@ class _RenderGrid extends RenderBox {
     Paint()..color = _w.colors.primary,
   );
 
+  /// An assistant filled it in.
+  void _made(Canvas canvas, Offset at) => canvas.drawPath(
+    Path()
+      ..moveTo(at.dx - 1, at.dy + 1)
+      ..lineTo(at.dx - 7, at.dy + 1)
+      ..lineTo(at.dx - 1, at.dy + 7)
+      ..close(),
+    Paint()..color = _w.colors.tertiary,
+  );
+
   /// Something is left out of what is computed here.
   void _corner(Canvas canvas, Offset at) => canvas.drawPath(
     Path()
@@ -1675,6 +1685,7 @@ class _RenderGrid extends RenderBox {
             if (high) canvas.restore();
           }
           if (look?.is_('left') ?? false) _corner(canvas, Offset(x + 1, y + h - 1));
+          if (look?.is_('made') ?? false) _made(canvas, Offset(x + width, y));
           // It is not as the rest of its column: a formula or a value of its own.
           if (look?.is_('own') ?? false) {
             _ownFormula(canvas, Offset(x, y));

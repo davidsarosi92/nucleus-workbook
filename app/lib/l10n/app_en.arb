@@ -1170,7 +1170,7 @@
   "paperOpens": "The PDF opens in the system’s reader, and is printed from there.",
   "aiMenu": "Assistants…",
   "aiTitle": "Assistants",
-  "aiText": "An assistant you already have, such as Claude, can read this workbook and answer questions about it. It cannot change anything.",
+  "aiText": "An assistant you already have, such as Claude, can read this workbook and answer questions about it. It can propose changes, which are made only if you accept them.",
   "aiAllow": "Let assistants read this workbook",
   "aiSent": "What an assistant asks for it gets, and may send to its provider: names of sheets and columns, rows, sums.",
   "aiWithheld": "Kept from them: {columns} ({sheet})",
@@ -1191,7 +1191,7 @@
   "aiCopied": "Copied, with the key in it.",
   "aiRenew": "New key",
   "aiRenewed": "The old key does not work any more: assistants have to be set up again.",
-  "aiLog": "What they read",
+  "aiLog": "What they did",
   "aiLogNone": "Nothing yet.",
   "aiDidBooks": "looked which workbooks are open",
   "aiDidFunctions": "looked at the functions",
@@ -1732,5 +1732,244 @@
   "srcEmpty": "(empty)",
   "errItsRows": "This is a table of a database: rows cannot be added or deleted here.",
   "errItsKey": "The database does not let this column be changed: it identifies the row, or is computed there.",
-  "errNoKey": "This table has no key, so it can only be opened for reading."
+  "errNoKey": "This table has no key, so it can only be opened for reading.",
+  "aiPanel": "Assistant",
+  "aiWaits": "{n, plural, =1{1 proposed change waits} other{{n} proposed changes wait}} for you. Nothing changes until you accept.",
+  "@aiWaits": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "aiReview": "Review",
+  "aiReviewCount": "Review {n, plural, =1{1 change} other{{n} changes}}",
+  "@aiReviewCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "aiMade": "Filled in by {who}: looked over",
+  "@aiMade": {
+    "placeholders": {
+      "who": {
+        "type": "String"
+      }
+    }
+  },
+  "aiDidPropose": "proposed {n, plural, =1{1 change} other{{n} changes}}",
+  "@aiDidPropose": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "aiDidStatus": "looked what became of its proposals",
+  "aiSetUpText": "The assistant answers questions about the workbook, writes and explains formulas, tidies and fills in values. It is off until you choose who answers: a provider, with a key of your own, or a model on this computer.",
+  "aiSetUp": "Set up…",
+  "aiLetHere": "The model runs on this computer, and nothing leaves it. It can read the workbook, and changes it only if you accept what it proposes.",
+  "aiLetThere": "What you ask, and what it reads for the answer, goes to the provider ({who}): names of sheets and columns, rows, sums, formulas. Columns marked “Keep from assistants” never do. All it reads is logged (File, Assistants). It changes something only if you accept what it proposes.",
+  "@aiLetThere": {
+    "placeholders": {
+      "who": {
+        "type": "String"
+      }
+    }
+  },
+  "aiLet": "Let it read this workbook",
+  "aiLetNot": "Do not let it read this workbook any more",
+  "aiCan": "Ask, or begin with one of these:",
+  "aiDoAsk": "Ask about the data",
+  "aiSayAsk": "How much is ",
+  "aiDoFormula": "Write a formula",
+  "aiSayFormula": "Write a formula that computes ",
+  "aiDoExplain": "Explain a formula",
+  "aiSayExplain": "Explain the formula of this column.",
+  "aiDoTidy": "Tidy a column",
+  "aiSayTidy": "Make the spelling in this column consistent.",
+  "aiDoFill": "Fill in empty cells",
+  "aiSayFill": "Fill in the empty cells of this column from the other columns.",
+  "aiDoBuild": "Build a sheet",
+  "aiSayBuild": "Make a sheet for ",
+  "aiAsk": "Ask or tell it",
+  "aiSend": "Send",
+  "aiStop": "Stop",
+  "aiAnew": "Begin anew",
+  "aiSettings": "Who answers",
+  "aiHere": "on this computer",
+  "aiUsed": "{used} tokens this month",
+  "@aiUsed": {
+    "placeholders": {
+      "used": {
+        "type": "int"
+      }
+    }
+  },
+  "aiUsedOf": "{used} of {limit} tokens this month",
+  "@aiUsedOf": {
+    "placeholders": {
+      "used": {
+        "type": "int"
+      },
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
+  "aiWhoClaude": "From Anthropic, with an API key of your own",
+  "aiWhoOpenai": "With an API key of your own",
+  "aiWhoHere": "A model on this computer",
+  "aiWhoHereText": "Ollama, LM Studio or the like. Nothing leaves the computer.",
+  "aiWhoOther": "Another provider",
+  "aiWhoOtherText": "One that understands the interface of OpenAI, your company’s own server too.",
+  "aiAddress": "Address",
+  "aiKey": "API key",
+  "aiKeyHad": "There is a key already. Leave it empty to keep that.",
+  "aiKeyKeep": "Keep it in the system’s keychain",
+  "aiModel": "Model",
+  "aiModels": "Look up models",
+  "aiModelsPick": "Choose",
+  "aiLimit": "Monthly limit in tokens",
+  "aiLimitText": "Once used up, it does not ask until next month. Empty: no limit. A token is about a short word; the provider sets its price.",
+  "aiOff": "Turn off",
+  "propTitle": "Proposed changes",
+  "propText": "Only what you accept is done, and one Undo takes all of it back.",
+  "propStaleLeft": "{n, plural, =1{1 cell has} other{{n} cells have}} changed meanwhile and were left alone.",
+  "@propStaleLeft": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "propStale": "It has changed or gone meanwhile.",
+  "propAll": "Accept all",
+  "propSome": "Accept {n}",
+  "@propSome": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "propDecline": "Decline all",
+  "propLater": "Later",
+  "propSheet": "New sheet",
+  "propColumn": "New column ({kind})",
+  "@propColumn": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "propRename": "Rename column",
+  "propRules": "{column}: rules",
+  "@propRules": {
+    "placeholders": {
+      "column": {
+        "type": "String"
+      }
+    }
+  },
+  "propFormula": "{column}: formula",
+  "@propFormula": {
+    "placeholders": {
+      "column": {
+        "type": "String"
+      }
+    }
+  },
+  "propBelow": "{column}: below the column",
+  "@propBelow": {
+    "placeholders": {
+      "column": {
+        "type": "String"
+      }
+    }
+  },
+  "propCell": "{column}, row {row}",
+  "@propCell": {
+    "placeholders": {
+      "column": {
+        "type": "String"
+      },
+      "row": {
+        "type": "int"
+      }
+    }
+  },
+  "propRow": "New row",
+  "propGone": "Delete row {row}",
+  "@propGone": {
+    "placeholders": {
+      "row": {
+        "type": "int"
+      }
+    }
+  },
+  "propRequired": "required",
+  "propGives": "In the first rows: {values}",
+  "@propGives": {
+    "placeholders": {
+      "values": {
+        "type": "String"
+      }
+    }
+  },
+  "propEmpty": "(empty)",
+  "errAiKey": "The provider did not accept the key. {why}",
+  "@errAiKey": {
+    "placeholders": {
+      "why": {
+        "type": "String"
+      }
+    }
+  },
+  "errAiPaid": "There is something to settle about payment at the provider.",
+  "errAiNoModel": "The provider has no such model or address. {why}",
+  "@errAiNoModel": {
+    "placeholders": {
+      "why": {
+        "type": "String"
+      }
+    }
+  },
+  "errAiBusy": "The provider is busy, or your allowance there is used up. Try again later. {why}",
+  "@errAiBusy": {
+    "placeholders": {
+      "why": {
+        "type": "String"
+      }
+    }
+  },
+  "errAiLimit": "The month’s limit is used up. It can be raised in the settings.",
+  "errAiUnreachable": "It cannot be reached. {why}",
+  "@errAiUnreachable": {
+    "placeholders": {
+      "why": {
+        "type": "String"
+      }
+    }
+  },
+  "errAiRefused": "The model declined this. Try putting it another way.",
+  "errAiCut": "The answer would have been too long. Ask for smaller parts.",
+  "errAiTurns": "It went on for too long and was stopped. Ask for smaller parts.",
+  "errAiStopped": "Stopped.",
+  "errAiAddress": "The address has to begin with https://, or be a program on this computer.",
+  "errAiNobody": "Nobody is chosen to answer.",
+  "errAiNotLet": "The assistant is not let to this workbook.",
+  "errAiAnswering": "It is still answering the last one.",
+  "errAiFailed": "The provider reported an error. {why}",
+  "@errAiFailed": {
+    "placeholders": {
+      "why": {
+        "type": "String"
+      }
+    }
+  },
+  "errNeedsAnother": "It builds on one that is not accepted."
 }

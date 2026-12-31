@@ -59,8 +59,13 @@ There is no release yet. The program speaks to no network but this computer's ow
   the paper without any password, and is deleted when the workbook is closed, or by the system.
 - **Assistants** (`crates/ai`): while a workbook is let to them, and only then, the program listens on this computer, at `127.0.0.1`. Whoever has the key
   gets in; requests from a page in a browser are refused. The key is in `agents/kept.json`, which only the user may read. They can read what was let and nothing
-  else, change nothing, and do not get columns kept from them, nor what is computed from those. What they do with what they read is up to them and their provider.
+  else, and do not get columns kept from them, nor what is computed from those. They change nothing: what they propose waits until the user accepts it. What they do with what they read is up to them and their provider.
   The log tells what they asked, not what they were given; of a workbook with a password not even what they asked.
+- **The assistant in the program** (`crates/ai`, `talk` and `provider`): off until the user names who answers, and let to each workbook separately. Only then does
+  the program connect out, to that one address, over TLS with its certificate checked; without encryption only to this computer. What is asked, and what the
+  assistant reads with the tools above, goes there; columns kept from assistants do not. The key goes to that address only. It is in the system's keychain if the user asks
+  for that, else in memory until the program ends, and in no file. What cells hold may be written by anyone and may give orders to a model: it is handed on as data, and as the
+  model has no tool that changes, exports, invites or connects, the worst it can do is propose something, which the user sees before it happens, or say something untrue.
 - **Data sources** (`crates/sources`): a sheet can name another workbook's file or a database. A workbook from elsewhere may name any, so nothing is
   opened or connected to before the user of this computer has agreed to that very place: the file, or the server, port, database, user and way of
   encrypting. What they agreed to is in `settings.json`. A database is read in a transaction that can only read. Its certificate is checked unless

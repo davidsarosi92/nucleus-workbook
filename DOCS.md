@@ -8,8 +8,9 @@ What is built. What is to be built is in `PLAN.md`.
 |---|---|
 | `crates/book` | an open workbook (`Workbook`), what can be changed in it (`Change`), the engine beneath (`engine`), a workbook as one file (`file`), and the registry of commands (`Registry`, `Part`) |
 | `crates/exchange` | files of other programs: Excel, CSV and JSON in (`excel`, `plain`), these and SQL out (`out`), what looks are called there (`looks`) |
-| `crates/ai` | assistants from outside: the gate they come in by (`gate`), what they can ask (`tools`), and `workbook-mcp`, for those that start a program |
-| `crates/sources` | sheets that show another workbook's or a database's table: where from (`place`), reading a database (`database`), passwords (`keys`) |
+| `crates/ai` | assistants: the gate those from outside come in by (`gate`), what any can ask (`tools`), what they propose (`propose`), the one in the program (`talk`) and who answers in it (`provider`), and `workbook-mcp`, for those that start a program |
+| `crates/keys` | the system's keychain, for passwords and keys |
+| `crates/sources` | sheets that show another workbook's or a database's table: where from (`place`), reading a database (`database`) |
 | `crates/share` | working together: so far the rule by which two people's changes of one row meet (`merge`), and a device's way to its hub (`reach`) |
 | `crates/hub` | the hub's port (`Door`) and certificates (`Identity`); nothing in the program opens it yet |
 | `crates/ffi` | the C interface, and `library!`, which makes a program's library |
@@ -79,6 +80,12 @@ in `with`, what the window needs besides to say it in the user's language.
 | `agents.allow` of a `book`, `yes` or not | lets assistants read it; one with a file whenever that is open |
 | `agents.status` of a `book` | whether it is `allowed`; the columns `withheld`; the `way` in while the gate is open (`url`, `key`); the `recent` things assistants did |
 | `agents.renew` | a new key: whoever has the old one is out |
+| `proposals.count`, `proposals.show` of a `book` | how many changes wait; each with its `id`, `who` proposed it, `what` it is, what it `was` and its `value`, which others it `needs`, and whether it is `gone` because the workbook has changed |
+| `proposals.accept`, `proposals.decline` of `ids` | accepting is one step to undo; cells that have changed since are left, and told in `stale` |
+| `ai.settings`, `ai.set`, `ai.limit`, `ai.models` | who answers (`provider`: `dialect`, `address`, `model`), whether there is a `key`, never the key itself; what was used this month and may be |
+| `ai.allow` of a `book`, `yes` or not | lets the assistant in the program read it |
+| `ai.say` of a `book`, a `text`, `at` what the user looks at | asks it; answers when it is ready, so it is called beside the window. `ai.talk` tells meanwhile what was said and done, `ai.stop` stops it, `ai.forget` begins anew |
+| `view.looked_over` of a `view`, `at` cells | what an assistant filled in there counts as the user's |
 | `summary.likely` of `columns` of a `view` | the summary one likely wants of what is seen: for `add_summary` |
 | `summary.read` of a `sheet` that is a summary, `limit` | its numbers as they are now: `values`, the columns `across`, `lines` with their `keys` and `cells` (by the columns across, then of all), `total`, and the `count` of lines. Each key has the `filter` that lets its rows through |
 | `states.compare` of a `book` `with` another open one, in a `language`, with a `limit` of rows | for each sheet its `state` (`new`, `gone`, `changed`, `same`), and in `of` how many rows are `new`, `gone`, `changed`, `same`, the `columns` that differ and the `rows`, with their `cells` as each `is` and `was`; `by` what rows were matched: `id`, a `column` (the `key`), or `whole` |
@@ -152,12 +159,19 @@ emptied, or deleted with its row, column or sheet (`locked_cells`); undoing goes
 ## Assistants
 
 The gate (`crates/ai`) is an MCP server on `127.0.0.1`, port 20450 if that is free, open while the program is and a workbook is let. Its tools are `list_workbooks`,
-`describe_workbook`, `read_rows`, `compute`, `explain_formula` and `list_functions`; none changes anything. Each window is a process of its own: each has a door
+`describe_workbook`, `read_rows`, `compute`, `explain_formula`, `list_functions`, `propose_changes` and `proposal_status`; none changes anything by itself. Each window is a process of its own: each has a door
 of its own at any port, and the first one also the door assistants come to, which hands on what is about another's workbook. What they keep in common
 is in `agents` within the program's data: `kept.json` (the key, the files let), `front.json` and `<process>.json` (ports, each with a lock beside it that
 tells whether it is open), `log`.
 
 An assistant that starts a program instead of connecting to an address is given `workbook-mcp`: `cargo build --release -p workbook-ai`.
+
+The assistant in the program (`talk`) has the same tools and the same limits, and nothing else: the program asks the provider, runs the tools it answers with, and
+asks again, at most 25 times for one question. There are two dialects, Claude's Messages and the Chat Completions that OpenAI, Ollama, LM Studio and
+others speak, over nucleus's own HTTP client. The conversation is in memory only. `assistant.json` in the program's data holds who answers, the limit and what was used.
+
+A proposal is checked when it is made, as if it were typed: what the workbook would refuse, the assistant is told at once. It is kept in memory until the user
+decides, and checked again then. Cells that got their value from one are in `wb_made`, and marked for as long as they hold that value.
 
 A column kept from assistants takes with it those computed from it, and those with a single cell computed from it (`withheld.rs`).
 
@@ -173,6 +187,7 @@ A column kept from assistants takes with it those computed from it, and those wi
 | `wb_page` | pages filled by a sheet's rows |
 | `wb_source` | for a sheet that was imported or is from a data source, the columns there and which one of its own each became; and the place |
 | `wb_formula` | the formula of a column, and the one below it, in no language. What they give is not kept. `marks` names the field of the sheet's table that tells which cells have something of their own: in it `reason`, a new line, `formula`; both empty for a typed value. What a cell's own formula gives is kept as the cell's value, and computed again in the same change as anything it needs |
+| `wb_made` | cells an assistant filled in: with what, and which one |
 | `wb_style` | how things look: a row for whatever has something set, a column for each property |
 | `wb_named` | looks with a name |
 | `wb_when` | the conditions of sheets: where, the formula, the look |

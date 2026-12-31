@@ -285,6 +285,7 @@ pub fn register(r: &mut Registry) -> Result<(), Taken> {
             let paper = o.get(q)?;
             let changes = [
                 "enter",
+                "looked_over",
                 "formula",
                 "paste",
                 "fill",
@@ -440,6 +441,7 @@ pub fn register(r: &mut Registry) -> Result<(), Taken> {
     on("view.copy", |b, q| {
         Ok(json!(b.copy(arg(q, "view")?, arg(q, "at")?, arg(q, "language")?, q["cut"] == true)?))
     })?;
+    on("view.looked_over", |b, q| b.looked_over(arg(q, "view")?, &arg(q, "at")?).map(|()| Value::Null))?;
     on("view.rows", |b, q| {
         let view = arg(q, "view")?;
         let (from, count) = (arg(q, "from")?, arg(q, "count")?);
@@ -468,6 +470,7 @@ pub fn register(r: &mut Registry) -> Result<(), Taken> {
             is["reasons"] = json!(b.reasons(view, &ids)?);
             is["own"] = json!(b.own_cells(view, &ids)?);
             is["left"] = json!(b.leaving(view, &ids)?);
+            is["made"] = json!(b.made(view, &ids)?);
             if b.is_free(b.sheet_of(view)?) {
                 // Which stand on the right, as their columns do not tell it.
                 let right = |v: &Option<String>| {

@@ -7,7 +7,6 @@
 //! connected before.
 
 pub mod database;
-mod keys;
 pub mod place;
 
 use std::path::Path;
@@ -19,8 +18,8 @@ use serde_json::{Value, json};
 use workbook_book::{Drawn, Fault, Id, Kind, Link, Part, Registry, Taken, Waiting, Workbook, arg, commands};
 
 use database::Reader;
-use keys::Keys;
 use place::From;
+use workbook_keys::Keys;
 
 /// Where the user has connected to: in the program's own settings.
 const SETTING: &str = "sources";
