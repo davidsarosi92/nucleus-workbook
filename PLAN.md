@@ -1075,7 +1075,8 @@ The trial's code is in `trial/` and is thrown away. What 0.2 made stays, in `cra
 
 **5.1 Presence and live signs** — frames with names, flashing cells, who is here, the three switches. *Done when* five people in one sheet do not slow typing, and losing presence harms no data.
 
-**6.1 Packages and updates** — signed packages for macOS and Windows by the workbench's pattern. Unsigned ones from 1.6 on.
+**6.1 Packages and updates** — signed packages for macOS and Windows by the workbench's pattern. Unsigned ones from 1.6 on. Every package
+holds the texts of the licences and the notices of what is built in, also of the fonts (OFL-1.1), and the program shows them.
 
 **6.2 Release** — encryption and access looked at by someone from outside, a guide, templates, a name and icon clearly unlike the workbench's.
 

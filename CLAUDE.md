@@ -12,7 +12,7 @@ What is to be built and why is in `PLAN.md`; what is built, in `DOCS.md`. Its us
 - Learn from documentation, papers and behaviour. Reading another project's source to write ours is the grey zone: avoid
   it, and where it happened, say so in `PLAN.md`.
 - Where code or data must come from elsewhere, **ask first**. Then: a licence that goes with AGPL-3.0 (MIT, BSD,
-  Apache-2.0, zlib, ISC; for data also CDLA-Permissive-2.0), its notice kept, listed in `THIRD_PARTY.md` and `REUSE.toml`, its text in `LICENSES/`.
+  Apache-2.0, zlib, ISC; for data also CDLA-Permissive-2.0; for fonts also OFL-1.1), its notice kept, listed in `THIRD_PARTY.md` and `REUSE.toml`, its text in `LICENSES/`.
 - A new dependency is weighed: its licence, who keeps it, how much it brings.
 
 ## Documents kept fresh, in the same commit
