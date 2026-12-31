@@ -240,7 +240,7 @@ fn a_shared_workbook_stays_on_this_computer_and_a_copy_of_it_is_only_data() {
         join(&host.invite(stock, owner, &[]).unwrap(), &Device::new().unwrap(), "", "mine").unwrap();
 
     let desk = Desk::at(f.0.join("desk")).unwrap();
-    let shared = Shared { name, way: serde_json::to_value(&way).unwrap() };
+    let shared = Shared { name, way: serde_json::to_value(&way).unwrap(), over: None, paused: false };
     let paper = desk
         .new_shared(shared, |db| {
             let s = nucleus_client::Client::over(Box::new(db.connect().unwrap()), Default::default());

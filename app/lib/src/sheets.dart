@@ -16,6 +16,7 @@ import '../l10n/words.dart';
 import 'agents.dart';
 import 'assistant.dart' hide Json;
 import 'book.dart';
+import 'changes.dart';
 import 'columns.dart';
 import 'core.dart';
 import 'dialogs.dart';
@@ -150,7 +151,14 @@ class SheetsPageState extends State<SheetsPage> {
   }
 
   /// Goes to a cell, if it can be seen.
-  void _toCell(String id, String row, String? column) {
+  /// Opens the form for a new row of the sheet shown.
+  void newRow() {
+    if (sheet case final s? when !s.free && s.columns.isNotEmpty && !s.book.working && s.grid.finish()) {
+      unawaited(showForm(context, s, fresh: true));
+    }
+  }
+
+  void toCell(String id, String row, String? column) {
     if (!book.sheets.any((s) => s['id'] == id)) return;
     _to(id);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -309,7 +317,7 @@ class SheetsPageState extends State<SheetsPage> {
     return Column(
       children: [
         if (_helper.there) ProposalsBar(helper: _helper),
-        if (book.sharedAs != null) UnsentBar(book: book, go: _toCell),
+        if (book.sharedAs != null) UnsentBar(book: book, go: toCell),
         if (sheet case final s? when !book.readOnly) FormatBar(sheet: s),
         if (_searching) SearchBarRow(key: _search, sheet: () => sheet, readOnly: book.readOnly, close: _found),
         if (all.firstWhere((s) => s['id'] == _now) case final s when s['link'] != null)
@@ -1400,6 +1408,17 @@ class SheetViewState extends State<SheetView> implements GridSource {
           (words.insertBelow(count), () => _do('view.insert_rows', {'at': r.top + count, 'count': count}, count)),
           if (count == 1 && !free) (words.useAsNames, () => _names(r.top)),
           (words.deleteRows(count), () => _do('view.delete_rows', {'from': r.top, 'to': r.top + count}, count)),
+          if (r.single && book.sharedAs != null && r.left < columns.length)
+            (
+              words.changesCell,
+              () => showChanges(
+                context,
+                book,
+                of: {'sheet': widget.sheet['id'], 'view': _view, 'at': r.top, 'column': columns[r.left]['id']},
+                cell: columns[r.left]['name'] as String,
+                go: (_, _, _) {},
+              ),
+            ),
         ],
       ],
     ]);

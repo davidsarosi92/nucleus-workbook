@@ -4636,7 +4636,7 @@ abstract class Words {
   /// No description provided for @inviteText.
   ///
   /// In en, this message translates to:
-  /// **'Whoever is invited sees all of the workbook and can change it. What they have seen cannot be taken back later.'**
+  /// **'Whoever is invited sees all of the workbook, whatever their role. What they have seen cannot be taken back later.'**
   String get inviteText;
 
   /// No description provided for @inviteDevice.
@@ -4696,7 +4696,7 @@ abstract class Words {
   /// No description provided for @endText.
   ///
   /// In en, this message translates to:
-  /// **'Nobody gets changes any more. The copies there are stay with everyone, and with you.'**
+  /// **'Nobody gets changes any more. The copies there are stay with everyone, and with you, only to be looked at. Anyone can save theirs as a workbook of their own.'**
   String get endText;
 
   /// No description provided for @errNotALink.
@@ -4848,6 +4848,270 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'Mine for all'**
   String get unsentOverAll;
+
+  /// No description provided for @roleContributor.
+  ///
+  /// In en, this message translates to:
+  /// **'Contributor'**
+  String get roleContributor;
+
+  /// No description provided for @roleReader.
+  ///
+  /// In en, this message translates to:
+  /// **'Reader'**
+  String get roleReader;
+
+  /// No description provided for @roleOwnerText.
+  ///
+  /// In en, this message translates to:
+  /// **'Changes anything, and decides who has access.'**
+  String get roleOwnerText;
+
+  /// No description provided for @roleEditorText.
+  ///
+  /// In en, this message translates to:
+  /// **'Changes anything.'**
+  String get roleEditorText;
+
+  /// No description provided for @roleContributorText.
+  ///
+  /// In en, this message translates to:
+  /// **'Sees everything, and adds rows by the form.'**
+  String get roleContributorText;
+
+  /// No description provided for @roleReaderText.
+  ///
+  /// In en, this message translates to:
+  /// **'Sees everything, and changes nothing.'**
+  String get roleReaderText;
+
+  /// No description provided for @roleSet.
+  ///
+  /// In en, this message translates to:
+  /// **'Role'**
+  String get roleSet;
+
+  /// No description provided for @mayRead.
+  ///
+  /// In en, this message translates to:
+  /// **'You may look at this workbook, not change it.'**
+  String get mayRead;
+
+  /// No description provided for @mayAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'You may add rows to this workbook, by the form.'**
+  String get mayAdd;
+
+  /// No description provided for @overEnded.
+  ///
+  /// In en, this message translates to:
+  /// **'This workbook is not shared any more (since {when}). This is your copy, and can only be looked at. To go on with it, save it as a workbook of your own.'**
+  String overEnded(String when);
+
+  /// No description provided for @overOut.
+  ///
+  /// In en, this message translates to:
+  /// **'The sharing computer does not let this device in any more (since {when}). This is your copy, and can only be looked at.'**
+  String overOut(String when);
+
+  /// No description provided for @overState.
+  ///
+  /// In en, this message translates to:
+  /// **'Not shared any more'**
+  String get overState;
+
+  /// No description provided for @pauseMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause live updates'**
+  String get pauseMenu;
+
+  /// No description provided for @syncPaused.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused'**
+  String get syncPaused;
+
+  /// No description provided for @syncPausedWaits.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{Paused, 1 change waiting} other{Paused, {n} changes waiting}}'**
+  String syncPausedWaits(int n);
+
+  /// No description provided for @errRole.
+  ///
+  /// In en, this message translates to:
+  /// **'Your role does not let you do this.'**
+  String get errRole;
+
+  /// No description provided for @errNotShared.
+  ///
+  /// In en, this message translates to:
+  /// **'This workbook is not shared any more.'**
+  String get errNotShared;
+
+  /// No description provided for @changesMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'Who changed what…'**
+  String get changesMenu;
+
+  /// No description provided for @changesCell.
+  ///
+  /// In en, this message translates to:
+  /// **'Who changed it…'**
+  String get changesCell;
+
+  /// No description provided for @changesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Who changed what'**
+  String get changesTitle;
+
+  /// No description provided for @changesOf.
+  ///
+  /// In en, this message translates to:
+  /// **'Who changed it: {name}'**
+  String changesOf(String name);
+
+  /// No description provided for @changesNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing has changed since it is shared.'**
+  String get changesNone;
+
+  /// No description provided for @changesMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Earlier ones'**
+  String get changesMore;
+
+  /// No description provided for @didSomebody.
+  ///
+  /// In en, this message translates to:
+  /// **'The sharing computer'**
+  String get didSomebody;
+
+  /// No description provided for @didRowNew.
+  ///
+  /// In en, this message translates to:
+  /// **'new row'**
+  String get didRowNew;
+
+  /// No description provided for @didRowGone.
+  ///
+  /// In en, this message translates to:
+  /// **'deleted the row'**
+  String get didRowGone;
+
+  /// No description provided for @didCells.
+  ///
+  /// In en, this message translates to:
+  /// **'changed it'**
+  String get didCells;
+
+  /// No description provided for @didOwnFormula.
+  ///
+  /// In en, this message translates to:
+  /// **'{value} (by a formula)'**
+  String didOwnFormula(String value);
+
+  /// No description provided for @didSheetNew.
+  ///
+  /// In en, this message translates to:
+  /// **'new sheet: {name}'**
+  String didSheetNew(String name);
+
+  /// No description provided for @didSheetGone.
+  ///
+  /// In en, this message translates to:
+  /// **'deleted the sheet {name}'**
+  String didSheetGone(String name);
+
+  /// No description provided for @didSheetBack.
+  ///
+  /// In en, this message translates to:
+  /// **'brought back the sheet {name}'**
+  String didSheetBack(String name);
+
+  /// No description provided for @didSheetNamed.
+  ///
+  /// In en, this message translates to:
+  /// **'renamed the sheet {was} → {name}'**
+  String didSheetNamed(String was, String name);
+
+  /// No description provided for @didColumnNew.
+  ///
+  /// In en, this message translates to:
+  /// **'new column: {name}'**
+  String didColumnNew(String name);
+
+  /// No description provided for @didColumnGone.
+  ///
+  /// In en, this message translates to:
+  /// **'deleted the column {name}'**
+  String didColumnGone(String name);
+
+  /// No description provided for @didColumnBack.
+  ///
+  /// In en, this message translates to:
+  /// **'brought back the column {name}'**
+  String didColumnBack(String name);
+
+  /// No description provided for @didColumnNamed.
+  ///
+  /// In en, this message translates to:
+  /// **'renamed the column {was} → {name}'**
+  String didColumnNamed(String was, String name);
+
+  /// No description provided for @didFormula.
+  ///
+  /// In en, this message translates to:
+  /// **'changed the formula of the column {name}'**
+  String didFormula(String name);
+
+  /// No description provided for @didJoined.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} joined ({role})'**
+  String didJoined(String name, String role);
+
+  /// No description provided for @didInvited.
+  ///
+  /// In en, this message translates to:
+  /// **'invited {name} ({role})'**
+  String didInvited(String name, String role);
+
+  /// No description provided for @didShutOut.
+  ///
+  /// In en, this message translates to:
+  /// **'shut out {name}'**
+  String didShutOut(String name);
+
+  /// No description provided for @didRole.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} from {was} to {role}'**
+  String didRole(String name, String was, String role);
+
+  /// No description provided for @unsentFirstBy.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} changed this cell before you ({when}).'**
+  String unsentFirstBy(String who, String when);
+
+  /// No description provided for @unsentLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'It was locked meanwhile, so it stayed as it was.'**
+  String get unsentLocked;
+
+  /// No description provided for @unsentRole.
+  ///
+  /// In en, this message translates to:
+  /// **'Your role does not let you change this any more.'**
+  String get unsentRole;
 }
 
 class _WordsDelegate extends LocalizationsDelegate<Words> {

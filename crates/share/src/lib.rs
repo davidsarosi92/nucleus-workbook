@@ -9,6 +9,7 @@
 //! No other part depends on this one, so a program can be built without it.
 
 pub mod copy;
+pub mod guard;
 pub mod link;
 pub mod live;
 pub mod merge;
@@ -50,7 +51,8 @@ fn again<T>(f: impl Fn() -> Result<T, Fault>) -> Result<T, Fault> {
 
 /// This computer's copy, on `desk`, of the workbook `way` leads to.
 pub fn copied(desk: &Desk, way: Way, name: String) -> Result<Paper, Fault> {
-    let kept = Shared { name, way: serde_json::to_value(&way).map_err(|e| e.to_string())? };
+    let way_kept = serde_json::to_value(&way).map_err(|e| e.to_string())?;
+    let kept = Shared { name, way: way_kept, over: None, paused: false };
     desk.new_shared(kept, |db| {
         let mut hub = way.connect(SILENCE).map_err(|e| Fault::new("hub_unreachable", e.to_string()))?;
         let mut device = Client::over(Box::new(db.connect()?), Config::default())?;
@@ -110,7 +112,11 @@ impl Part for Share {
         })?;
         r.command("share.list", |_| {
             let all = commands::desk()?.shared()?;
-            Ok(json!(all.into_iter().map(|(id, s)| json!({"id": id, "name": s.name})).collect::<Vec<_>>()))
+            Ok(json!(
+                all.into_iter()
+                    .map(|(id, s)| json!({"id": id, "name": s.name, "over": s.over}))
+                    .collect::<Vec<_>>()
+            ))
         })?;
         let lives = Arc::new(Lives::default());
         let (books, of) = (r.books(), Arc::clone(&lives));
@@ -160,6 +166,30 @@ impl Part for Share {
         r.command("share.unsent", move |q| {
             let paper = books.get(q)?;
             Ok(json!(of.of(&paper)?.count(&paper)?))
+        })?;
+        let (books, of) = (r.books(), Arc::clone(&lives));
+        r.command("share.pause", move |q| {
+            let paper = books.get(q)?;
+            of.of(&paper)?.pause(&paper, arg(q, "on")?).map(|()| Value::Null)
+        })?;
+        // Who changed what and when, the latest first: of a `sheet`, a `row`, a
+        // `column`, all where not given; a row also by the `view` and where it is `at`; `before` the entry last seen. `next` is
+        // what to go on before, if there may be more.
+        let books = r.books();
+        r.command("share.log", move |q| {
+            let paper = books.get(q)?;
+            let mut ask = paper.with(|b| {
+                let row = match (q["view"].as_u64(), q["at"].as_u64()) {
+                    (Some(view), Some(at)) => b.ids(view, at as usize, at as usize + 1)?.first().copied(),
+                    _ => arg(q, "row")?,
+                };
+                b.log_of(arg(q, "sheet")?, row, arg(q, "column")?)
+            })?;
+            (ask["do"], ask["before"]) = (json!("log"), q["before"].clone());
+            let is = way_of(&paper)?.manage(&ask)?;
+            let all = is.as_array().cloned().unwrap_or_default();
+            let next = all.last().filter(|_| all.len() >= guard::AT_ONCE).map(|e| e["id"].clone());
+            Ok(json!({"entries": paper.with(|b| b.logged(&all))?, "next": next}))
         })?;
         let (books, of) = (r.books(), lives);
         r.command("share.answer", move |q| {

@@ -26,6 +26,7 @@ mod id;
 mod kind;
 mod leave;
 mod link;
+mod logged;
 mod look;
 mod made;
 mod merge;
@@ -65,7 +66,7 @@ pub use look::{Filter, Look, Sort, Sought, Test};
 pub use page::{Align, Block, Form, Is, Page, Paper as PagePaper};
 pub use place::Place;
 pub use registry::{Command, Part, Registry, Taken};
-pub use shared::Shared;
+pub use shared::{Over, Shared};
 pub use step::{Column, Sheet};
 pub use style::{Level, Looks, PROPERTIES, Style, Target};
 pub use summary::{

@@ -2955,7 +2955,7 @@ class WordsEn extends Words {
 
   @override
   String get inviteText =>
-      'Whoever is invited sees all of the workbook and can change it. What they have seen cannot be taken back later.';
+      'Whoever is invited sees all of the workbook, whatever their role. What they have seen cannot be taken back later.';
 
   @override
   String get inviteDevice => 'A link for one more device';
@@ -2993,7 +2993,7 @@ class WordsEn extends Words {
 
   @override
   String get endText =>
-      'Nobody gets changes any more. The copies there are stay with everyone, and with you.';
+      'Nobody gets changes any more. The copies there are stay with everyone, and with you, only to be looked at. Anyone can save theirs as a workbook of their own.';
 
   @override
   String get errNotALink => 'That is not a link for this.';
@@ -3100,4 +3100,181 @@ class WordsEn extends Words {
 
   @override
   String get unsentOverAll => 'Mine for all';
+
+  @override
+  String get roleContributor => 'Contributor';
+
+  @override
+  String get roleReader => 'Reader';
+
+  @override
+  String get roleOwnerText => 'Changes anything, and decides who has access.';
+
+  @override
+  String get roleEditorText => 'Changes anything.';
+
+  @override
+  String get roleContributorText =>
+      'Sees everything, and adds rows by the form.';
+
+  @override
+  String get roleReaderText => 'Sees everything, and changes nothing.';
+
+  @override
+  String get roleSet => 'Role';
+
+  @override
+  String get mayRead => 'You may look at this workbook, not change it.';
+
+  @override
+  String get mayAdd => 'You may add rows to this workbook, by the form.';
+
+  @override
+  String overEnded(String when) {
+    return 'This workbook is not shared any more (since $when). This is your copy, and can only be looked at. To go on with it, save it as a workbook of your own.';
+  }
+
+  @override
+  String overOut(String when) {
+    return 'The sharing computer does not let this device in any more (since $when). This is your copy, and can only be looked at.';
+  }
+
+  @override
+  String get overState => 'Not shared any more';
+
+  @override
+  String get pauseMenu => 'Pause live updates';
+
+  @override
+  String get syncPaused => 'Paused';
+
+  @override
+  String syncPausedWaits(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'Paused, $n changes waiting',
+      one: 'Paused, 1 change waiting',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get errRole => 'Your role does not let you do this.';
+
+  @override
+  String get errNotShared => 'This workbook is not shared any more.';
+
+  @override
+  String get changesMenu => 'Who changed what…';
+
+  @override
+  String get changesCell => 'Who changed it…';
+
+  @override
+  String get changesTitle => 'Who changed what';
+
+  @override
+  String changesOf(String name) {
+    return 'Who changed it: $name';
+  }
+
+  @override
+  String get changesNone => 'Nothing has changed since it is shared.';
+
+  @override
+  String get changesMore => 'Earlier ones';
+
+  @override
+  String get didSomebody => 'The sharing computer';
+
+  @override
+  String get didRowNew => 'new row';
+
+  @override
+  String get didRowGone => 'deleted the row';
+
+  @override
+  String get didCells => 'changed it';
+
+  @override
+  String didOwnFormula(String value) {
+    return '$value (by a formula)';
+  }
+
+  @override
+  String didSheetNew(String name) {
+    return 'new sheet: $name';
+  }
+
+  @override
+  String didSheetGone(String name) {
+    return 'deleted the sheet $name';
+  }
+
+  @override
+  String didSheetBack(String name) {
+    return 'brought back the sheet $name';
+  }
+
+  @override
+  String didSheetNamed(String was, String name) {
+    return 'renamed the sheet $was → $name';
+  }
+
+  @override
+  String didColumnNew(String name) {
+    return 'new column: $name';
+  }
+
+  @override
+  String didColumnGone(String name) {
+    return 'deleted the column $name';
+  }
+
+  @override
+  String didColumnBack(String name) {
+    return 'brought back the column $name';
+  }
+
+  @override
+  String didColumnNamed(String was, String name) {
+    return 'renamed the column $was → $name';
+  }
+
+  @override
+  String didFormula(String name) {
+    return 'changed the formula of the column $name';
+  }
+
+  @override
+  String didJoined(String name, String role) {
+    return '$name joined ($role)';
+  }
+
+  @override
+  String didInvited(String name, String role) {
+    return 'invited $name ($role)';
+  }
+
+  @override
+  String didShutOut(String name) {
+    return 'shut out $name';
+  }
+
+  @override
+  String didRole(String name, String was, String role) {
+    return '$name from $was to $role';
+  }
+
+  @override
+  String unsentFirstBy(String who, String when) {
+    return '$who changed this cell before you ($when).';
+  }
+
+  @override
+  String get unsentLocked => 'It was locked meanwhile, so it stayed as it was.';
+
+  @override
+  String get unsentRole => 'Your role does not let you change this any more.';
 }

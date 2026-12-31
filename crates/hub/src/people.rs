@@ -11,6 +11,8 @@ use nucleus_client::{Client, Error, Value};
 use serde::Serialize;
 use serde_json::json;
 use workbook_book::{Fault, Id};
+use workbook_share::guard::{AT_ONCE, LOG};
+use workbook_share::merge::{WHO, make_who};
 
 use crate::Identity;
 
@@ -18,6 +20,10 @@ use crate::Identity;
 pub(crate) const DAYS: u32 = 7;
 /// The longest name of a person or a machine that is taken.
 const LONGEST: usize = 100;
+/// How long the log is kept.
+const KEPT: &str = "365 days";
+/// In the place of a role: the workbook is not shared any more.
+const ENDED: &str = "ended";
 
 const TABLES: [&str; 3] = [
     "CREATE TABLE IF NOT EXISTS wb_user (id uuid PRIMARY KEY, name text NOT NULL, role text NOT NULL, \
@@ -149,6 +155,7 @@ pub fn today(c: &mut Client) -> Result<String, Fault> {
 /// Makes the tables; again it does nothing. `c` is a session inside the hub.
 pub fn prepare(c: &mut Client) -> Result<(), Fault> {
     TABLES.iter().try_for_each(|t| rows(c, t, &[]).map(drop))?;
+    rows(c, &make_who(), &[])?;
     for role in [Role::Owner, Role::Editor, Role::Contributor, Role::Reader] {
         let name = format!("wb_{}", role.name());
         if rows(c, "SELECT name FROM nc_catalog.roles WHERE name = $1", &[&name])?.is_empty() {
@@ -158,15 +165,124 @@ pub fn prepare(c: &mut Client) -> Result<(), Fault> {
     Ok(())
 }
 
+/// Tells the devices who they all are, by what is known here.
+fn tell(c: &mut Client) -> Result<(), Fault> {
+    let is = "SELECT d.id AS device, d.person, u.name, u.role FROM wb_device d \
+              JOIN wb_user u ON u.id = d.person WHERE NOT d.out AND u.state = 'active'";
+    rows(c, &format!("DELETE FROM {WHO} WHERE device NOT IN (SELECT device FROM ({is}) i)"), &[])?;
+    let sql = format!(
+        "INSERT INTO {WHO} (device, person, name, role) SELECT * FROM ({is}) i ON CONFLICT (device) \
+         DO UPDATE SET name = excluded.name, role = excluded.role"
+    );
+    rows(c, &sql, &[]).map(drop)
+}
+
+/// Tells them that it is not shared any more.
+pub fn tell_ended(c: &mut Client) -> Result<(), Fault> {
+    rows(c, &format!("UPDATE {WHO} SET role = '{ENDED}'"), &[]).map(drop)
+}
+
+/// Whether any device has a session now.
+pub fn is_there(c: &mut Client) -> Result<bool, Fault> {
+    let sql =
+        "SELECT id::text FROM nc_catalog.sessions WHERE user_name IN (SELECT id FROM wb_device) LIMIT 1";
+    Ok(!rows(c, sql, &[])?.is_empty())
+}
+
+/// Notes in the log what became of a person: `was` and `is` are roles, or
+/// `invited`, or none. `by` is the device it was done from; none: at the hub.
+fn note(
+    c: &mut Client,
+    by: Option<&str>,
+    person: Id,
+    was: Option<&str>,
+    is: Option<&str>,
+) -> Result<(), Fault> {
+    let name = rows(c, "SELECT name FROM wb_user WHERE id = $1::uuid", &[&person.to_string()])?;
+    let name = name.into_iter().flatten().next().flatten();
+    let cells = json!({"name": [name, name], "role": [was, is]}).to_string();
+    let sql = format!(
+        "INSERT INTO {LOG} (device, what, of, row_id, cells) VALUES (nullif($1, ''), 'person', 'wb_user', $2::uuid, $3::json)"
+    );
+    rows(c, &sql, &[by.unwrap_or_default(), &person.to_string(), &cells]).map(drop)
+}
+
 /// Adds somebody, not here yet.
-pub fn add(c: &mut Client, name: &str, role: Role) -> Result<Id, Fault> {
+pub fn add(c: &mut Client, by: Option<&str>, name: &str, role: Role) -> Result<Id, Fault> {
     let id = Id::new();
     rows(
         c,
         "INSERT INTO wb_user (id, name, role, state) VALUES ($1::uuid, $2, $3, 'invited')",
         &[&id.to_string(), &tidy(name), role.name()],
     )?;
+    note(c, by, id, None, Some(role.name()))?;
     Ok(id)
+}
+
+/// Makes somebody another role; their devices go on, by the new one at once.
+/// There is always an owner.
+pub fn set_role(c: &mut Client, by: Option<&str>, person: Id, role: Role) -> Result<(), Fault> {
+    let people = all(c)?;
+    let p = there(&people, person)?;
+    if p.role == role {
+        return Ok(());
+    }
+    if role != Role::Owner {
+        another_owner(&people, p)?;
+    }
+    together(c, |c| {
+        rows(c, "UPDATE wb_user SET role = $2 WHERE id = $1::uuid", &[&person.to_string(), role.name()])?;
+        for d in p.devices.iter().filter(|d| !d.out) {
+            rows(c, &format!("GRANT wb_{} TO {}", role.name(), d.id), &[])?;
+            rows(c, &format!("REVOKE wb_{} FROM {}", p.role.name(), d.id), &[])?;
+        }
+        tell(c)?;
+        note(c, by, person, Some(p.role.name()), Some(role.name()))
+    })
+}
+
+fn there(people: &[Person], person: Id) -> Result<&Person, Fault> {
+    let p = people.iter().find(|p| p.id == person);
+    p.ok_or_else(|| Fault::new("no_person", "nobody is called so".into()))
+}
+
+/// Refuses if `p` is the last owner there is.
+fn another_owner(people: &[Person], p: &Person) -> Result<(), Fault> {
+    let owners = people.iter().filter(|p| p.role == Role::Owner && !p.invited).count();
+    if p.role == Role::Owner && !p.invited && owners < 2 {
+        return Err(Fault::new("last_owner", "there has to be an owner".into()));
+    }
+    Ok(())
+}
+
+/// What was changed, the latest first: of a sheet's `table`, of a `row`, of a
+/// `field`, all where not given; `before` the entry last seen.
+pub fn log(c: &mut Client, ask: &serde_json::Value) -> Result<serde_json::Value, Fault> {
+    let text = |n: &str| ask[n].as_str().unwrap_or_default().to_owned();
+    for id in [text("row"), text("before")] {
+        if !id.is_empty() {
+            id.parse::<Id>()?;
+        }
+    }
+    let sql = format!(
+        "SELECT l.id::text, extract(epoch FROM l.at)::bigint::text, u.name, l.what, l.of, l.row_id::text, l.cells::text \
+         FROM {LOG} l LEFT JOIN wb_device d ON d.id = l.device LEFT JOIN wb_user u ON u.id = d.person \
+         WHERE ($1 = '' OR l.of = $1) AND ($2 = '' OR l.row_id = nullif($2, '')::uuid) \
+         AND ($3 = '' OR (l.cells -> $3) IS NOT NULL) AND ($4 = '' OR l.id < nullif($4, '')::uuid) \
+         ORDER BY l.id DESC LIMIT {AT_ONCE}"
+    );
+    let all = rows(c, &sql, &[&text("table"), &text("row"), &text("field"), &text("before")])?;
+    let one = |r: Vec<Option<String>>| {
+        let cells: serde_json::Value = serde_json::from_str(r[6].as_deref()?).ok()?;
+        Some(json!({"id": r[0], "at": r[1].as_ref()?.parse::<i64>().ok()?, "who": r[2], "what": r[3],
+                    "of": r[4], "row": r[5], "cells": cells}))
+    };
+    Ok(all.into_iter().filter_map(one).collect())
+}
+
+/// Lets go of what is too old in the log.
+pub fn shorten(c: &mut Client) -> Result<(), Fault> {
+    rows(c, &format!("DELETE FROM {LOG} WHERE at < now() - interval '{KEPT}'"), &[]).map(drop)
 }
 
 /// A code that lets one more device of theirs in. Those given before and not used stop working.
@@ -252,6 +368,8 @@ pub fn join(
             &[&device, who, &tidy(machine)],
         )?;
         rows(c, "UPDATE wb_invite SET key = $2, device = $3 WHERE code = $1", &[&code, &public, &device])?;
+        tell(c)?;
+        note(c, Some(&device), who.parse()?, Some("invited"), Some(role.name()))?;
         Ok(Ok((device, certificate)))
     })
 }
@@ -288,23 +406,20 @@ pub fn drop_device(c: &mut Client, device: &str) -> Result<(), Fault> {
     if rows(c, "UPDATE wb_device SET out = true WHERE id = $1 RETURNING id", &[device])?.is_empty() {
         return Err(Fault::new("no_device", "no device is called so".into()));
     }
+    tell(c)?;
     crate::shut_out(c, device).map_err(fault)
 }
 
 /// Shuts out somebody with all their devices, and what they were invited by.
 /// The last owner stays.
-pub fn drop_person(c: &mut Client, person: Id) -> Result<(), Fault> {
+pub fn drop_person(c: &mut Client, by: Option<&str>, person: Id) -> Result<(), Fault> {
     let people = all(c)?;
-    let Some(p) = people.iter().find(|p| p.id == person) else {
-        return Err(Fault::new("no_person", "nobody is called so".into()));
-    };
-    let owners = people.iter().filter(|p| p.role == Role::Owner && !p.invited).count();
-    if p.role == Role::Owner && !p.invited && owners < 2 {
-        return Err(Fault::new("last_owner", "there has to be an owner".into()));
-    }
+    let p = there(&people, person)?;
+    another_owner(&people, p)?;
     let id = person.to_string();
     rows(c, "DELETE FROM wb_invite WHERE person = $1::uuid", &[&id])?;
     rows(c, "UPDATE wb_user SET state = 'out' WHERE id = $1::uuid", &[&id])?;
+    note(c, by, person, Some(p.role.name()), None)?;
     p.devices.iter().filter(|d| !d.out).try_for_each(|d| drop_device(c, &d.id))
 }
 

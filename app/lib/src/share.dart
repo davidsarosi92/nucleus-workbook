@@ -12,6 +12,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../l10n/words.dart';
 import 'book.dart';
+import 'changes.dart';
 import 'core.dart';
 import 'dialogs.dart';
 
@@ -269,6 +270,7 @@ class _PeopleState extends State<_People> {
   (String person, String link)? made;
   bool copied = false;
   final name = TextEditingController();
+  String role = 'editor';
 
   @override
   void initState() {
@@ -320,7 +322,7 @@ class _PeopleState extends State<_People> {
     if (called.isEmpty || busy) return;
     unawaited(
       _do(() async {
-        final person = await ask({'do': 'add', 'name': called, 'role': 'editor'}) as String;
+        final person = await ask({'do': 'add', 'name': called, 'role': role}) as String;
         name.clear();
         final link = await ask({'do': 'invite', 'person': person}) as String;
         if (mounted) _show(called, link);
@@ -338,7 +340,7 @@ class _PeopleState extends State<_People> {
     if (await choose(context, words.endTitle, words.endText, [(words.end, true)]) != true) return;
     setState(() => busy = true);
     try {
-      await Sharing.hub({'do': 'end', 'book': id});
+      await (hub == null ? ask({'do': 'end'}) : Sharing.hub({'do': 'end', 'book': id}));
       if (mounted) Navigator.pop(context, true);
     } on CoreError catch (e) {
       if (mounted) {
@@ -379,6 +381,7 @@ class _PeopleState extends State<_People> {
                       decoration: InputDecoration(labelText: words.inviteWhom),
                     ),
                   ),
+                  _RoleButton(role: role, set: busy ? null : (r) => setState(() => role = r)),
                   FilledButton.tonal(
                     onPressed: busy || name.text.trim().isEmpty ? null : _add,
                     child: Text(words.invite),
@@ -409,10 +412,10 @@ class _PeopleState extends State<_People> {
                   ),
                 ),
               ),
-            if (hub case final h?) ...[
+            if (people != null) ...[
               const Divider(),
-              Text(words.hubHere(h['port'] as int)),
-              if (h['trouble'] != null) Text(words.errPort, style: TextStyle(color: ColorScheme.of(context).error)),
+              if (hub case final h?) Text(words.hubHere(h['port'] as int)),
+              if (hub?['trouble'] != null) Text(words.errPort, style: TextStyle(color: ColorScheme.of(context).error)),
               Align(
                 alignment: .centerLeft,
                 child: TextButton(onPressed: busy ? null : _end, child: Text(words.end)),
@@ -436,16 +439,18 @@ class _PeopleState extends State<_People> {
         contentPadding: EdgeInsets.zero,
         leading: const Icon(Icons.person_outline),
         title: Text(called),
-        subtitle: Text(
-          p['invited'] == true
-              ? words.personInvited
-              : p['role'] == 'owner'
-              ? words.roleOwner
-              : words.roleEditor,
-        ),
+        subtitle: p['invited'] == true ? Text(words.personInvited) : null,
         trailing: Row(
           mainAxisSize: .min,
           children: [
+            _RoleButton(
+              role: p['role'] as String,
+              set: busy
+                  ? null
+                  : (r) => _do(() async {
+                      await ask({'do': 'role', 'person': id, 'role': r});
+                    }),
+            ),
             IconButton(
               onPressed: busy ? null : () => _invite(id, called),
               icon: const Icon(Icons.add_link),
@@ -477,5 +482,42 @@ class _PeopleState extends State<_People> {
           ),
         ),
     ];
+  }
+}
+
+/// Shows a role, and offers the others with what each may do.
+class _RoleButton extends StatelessWidget {
+  const _RoleButton({required this.role, required this.set});
+  final String role;
+  final void Function(String)? set;
+
+  @override
+  Widget build(BuildContext context) {
+    final words = Words.of(context);
+    return PopupMenuButton<String>(
+      tooltip: words.roleSet,
+      enabled: set != null,
+      initialValue: role,
+      onSelected: (r) => r == role ? null : set!(r),
+      itemBuilder: (_) => [
+        for (final (r, what) in [
+          ('owner', words.roleOwnerText),
+          ('editor', words.roleEditorText),
+          ('contributor', words.roleContributorText),
+          ('reader', words.roleReaderText),
+        ])
+          PopupMenuItem(
+            value: r,
+            child: ListTile(contentPadding: EdgeInsets.zero, title: Text(roleOf(words, r)), subtitle: Text(what)),
+          ),
+      ],
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+        child: Row(
+          mainAxisSize: .min,
+          children: [Text(roleOf(words, role)), const Icon(Icons.arrow_drop_down, size: 18)],
+        ),
+      ),
+    );
   }
 }

@@ -34,7 +34,7 @@ use crate::engine::{self, Key};
 use crate::fault::Fault;
 use crate::file::{self, Lock, Mark, Whole};
 use crate::only_data;
-use crate::shared::Shared;
+use crate::shared::{Shared, Standing};
 use crate::workbook::Workbook;
 
 /// Files remembered as opened lately.
@@ -281,6 +281,7 @@ impl Desk {
             id,
             folder: self.folder(id),
             shared: None,
+            standing: Mutex::default(),
             recovered,
             saving: Mutex::new(()),
             first: AtomicBool::new(true),
@@ -576,6 +577,7 @@ pub struct Paper {
     pub(crate) folder: PathBuf,
     /// It is shared: it has no file, and its working copy is all there is here.
     pub(crate) shared: Option<Shared>,
+    pub(crate) standing: Mutex<Standing>,
     pub(crate) recovered: bool,
     /// Held over a whole save; the workbook can be changed meanwhile.
     pub(crate) saving: Mutex<()>,
@@ -611,7 +613,7 @@ impl Paper {
     pub fn writable(&self) -> Result<(), Fault> {
         match lock(&self.state).about.read_only {
             true => Err(Fault::new("read_only", "it is open elsewhere".into())),
-            false => Ok(()),
+            false => self.may_change(),
         }
     }
 
@@ -632,14 +634,15 @@ impl Paper {
     /// For the window.
     pub fn describe(&self) -> Result<Value, Fault> {
         let unsaved = self.unsaved()?;
+        let read_only = self.writable().is_err();
         let s = lock(&self.state);
         Ok(json!({
             "path": s.about.path,
-            "read_only": s.about.read_only,
+            "read_only": read_only,
             "password": s.about.check.is_some(),
             "unsaved": unsaved,
             "recovered": self.recovered,
-            "shared": self.shared.as_ref().map(|s| json!({"id": self.id, "name": s.name})),
+            "shared": self.shared.as_ref().map(|s| json!({"id": self.id, "name": s.name, "role": self.role(), "over": self.over(), "paused": self.paused()})),
             "earlier": s.about.earlier.as_ref().map(|(path, at)| json!({"path": path, "at": at})),
         }))
     }

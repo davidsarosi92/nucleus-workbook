@@ -2880,7 +2880,7 @@ class WordsHu extends Words {
 
   @override
   String get inviteText =>
-      'A meghívott az egész munkafüzetet látja és módosíthatja. Amit egyszer látott, azt később nem lehet visszavenni.';
+      'A meghívott az egész munkafüzetet látja, bármi a szerepköre. Amit egyszer látott, azt később nem lehet visszavenni.';
 
   @override
   String get inviteDevice => 'Hivatkozás még egy eszközhöz';
@@ -2918,7 +2918,7 @@ class WordsHu extends Words {
 
   @override
   String get endText =>
-      'Senki sem kap többé módosítást. Az eddigi másolatok mindenkinél megmaradnak, az Öné is.';
+      'Senki sem kap többé módosítást. Az eddigi másolatok mindenkinél megmaradnak, az Öné is, de csak nézni lehet őket. Saját munkafüzetként bárki elmentheti.';
 
   @override
   String get errNotALink => 'Ez nem idevaló hivatkozás.';
@@ -3013,4 +3013,177 @@ class WordsHu extends Words {
 
   @override
   String get unsentOverAll => 'Mind az enyém legyen';
+
+  @override
+  String get roleContributor => 'Beküldő';
+
+  @override
+  String get roleReader => 'Olvasó';
+
+  @override
+  String get roleOwnerText =>
+      'Mindent módosíthat, és ő dönt arról, ki férhet hozzá.';
+
+  @override
+  String get roleEditorText => 'Mindent módosíthat.';
+
+  @override
+  String get roleContributorText =>
+      'Mindent lát, és az űrlappal új sorokat vihet fel.';
+
+  @override
+  String get roleReaderText => 'Mindent lát, de semmit sem módosíthat.';
+
+  @override
+  String get roleSet => 'Szerepkör';
+
+  @override
+  String get mayRead => 'Ezt a munkafüzetet Ön csak olvashatja.';
+
+  @override
+  String get mayAdd =>
+      'Ehhez a munkafüzethez Ön új sorokat adhat, az űrlappal.';
+
+  @override
+  String overEnded(String when) {
+    return 'Ezt a munkafüzetet már nem osztják meg ($when óta). Ez az Ön másolata, csak nézni lehet. Ha folytatná, mentse saját munkafüzetként.';
+  }
+
+  @override
+  String overOut(String when) {
+    return 'A megosztó számítógép már nem engedi be ezt az eszközt ($when óta). Ez az Ön másolata, csak nézni lehet.';
+  }
+
+  @override
+  String get overState => 'Már nem megosztott';
+
+  @override
+  String get pauseMenu => 'Élő frissítés szüneteltetése';
+
+  @override
+  String get syncPaused => 'Szünetel';
+
+  @override
+  String syncPausedWaits(int n) {
+    return 'Szünetel, $n módosítás vár';
+  }
+
+  @override
+  String get errRole => 'Az Ön szerepkörével ezt nem lehet.';
+
+  @override
+  String get errNotShared => 'Ezt a munkafüzetet már nem osztják meg.';
+
+  @override
+  String get changesMenu => 'Ki mit módosított…';
+
+  @override
+  String get changesCell => 'Ki módosította…';
+
+  @override
+  String get changesTitle => 'Ki mit módosított';
+
+  @override
+  String changesOf(String name) {
+    return 'Ki módosította: $name';
+  }
+
+  @override
+  String get changesNone => 'A megosztás óta nem módosult.';
+
+  @override
+  String get changesMore => 'Korábbiak';
+
+  @override
+  String get didSomebody => 'A megosztó számítógép';
+
+  @override
+  String get didRowNew => 'új sor';
+
+  @override
+  String get didRowGone => 'törölte a sort';
+
+  @override
+  String get didCells => 'módosította';
+
+  @override
+  String didOwnFormula(String value) {
+    return '$value (képlettel)';
+  }
+
+  @override
+  String didSheetNew(String name) {
+    return 'új munkalap: $name';
+  }
+
+  @override
+  String didSheetGone(String name) {
+    return 'törölte a munkalapot: $name';
+  }
+
+  @override
+  String didSheetBack(String name) {
+    return 'visszahozta a munkalapot: $name';
+  }
+
+  @override
+  String didSheetNamed(String was, String name) {
+    return 'átnevezte a munkalapot: $was → $name';
+  }
+
+  @override
+  String didColumnNew(String name) {
+    return 'új oszlop: $name';
+  }
+
+  @override
+  String didColumnGone(String name) {
+    return 'törölte az oszlopot: $name';
+  }
+
+  @override
+  String didColumnBack(String name) {
+    return 'visszahozta az oszlopot: $name';
+  }
+
+  @override
+  String didColumnNamed(String was, String name) {
+    return 'átnevezte az oszlopot: $was → $name';
+  }
+
+  @override
+  String didFormula(String name) {
+    return 'módosította az oszlop képletét: $name';
+  }
+
+  @override
+  String didJoined(String name, String role) {
+    return '$name csatlakozott ($role)';
+  }
+
+  @override
+  String didInvited(String name, String role) {
+    return 'meghívta: $name ($role)';
+  }
+
+  @override
+  String didShutOut(String name) {
+    return 'kizárta: $name';
+  }
+
+  @override
+  String didRole(String name, String was, String role) {
+    return '$name szerepköre: $was → $role';
+  }
+
+  @override
+  String unsentFirstBy(String who, String when) {
+    return '$who előbb írta át ezt a cellát ($when).';
+  }
+
+  @override
+  String get unsentLocked => 'Időközben zárolták, ezért nem módosult.';
+
+  @override
+  String get unsentRole => 'Ezt az Ön szerepkörével már nem lehet módosítani.';
 }

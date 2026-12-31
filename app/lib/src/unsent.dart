@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../l10n/words.dart';
 import 'book.dart';
+import 'changes.dart';
 import 'columns.dart';
 import 'core.dart';
 import 'dialogs.dart';
@@ -16,7 +17,8 @@ typedef _Json = Map<String, dynamic>;
 
 /// How a shared workbook stands, in a few words.
 String standing(Words words, Together is_) => switch (is_) {
-  Together(trouble: 'shut_out') => words.syncShutOut,
+  Together(trouble: 'ended' || 'out') => words.overState,
+  Together(trouble: 'paused', :final waiting) => waiting == 0 ? words.syncPaused : words.syncPausedWaits(waiting),
   Together(online: false, known: true, :final waiting) =>
     waiting == 0 ? words.syncOffline : words.syncOfflineWaits(waiting),
   _ => words.sharedState,
@@ -110,7 +112,12 @@ class _UnsentState extends State<_Unsent> {
             style: theme.titleSmall,
           ),
           Text(switch (what) {
-            'cell' => words.srcFirst,
+            'cell' => switch (u['by']) {
+              [final String who, final int at] => words.unsentFirstBy(who, whenOf(context, at)),
+              _ => words.srcFirst,
+            },
+            'locked' => words.unsentLocked,
+            'role' => words.unsentRole,
             'gone' => words.unsentGone,
             'kept' => words.unsentKept,
             'later' => words.unsentLater,

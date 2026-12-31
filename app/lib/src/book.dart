@@ -16,7 +16,14 @@ Duration pause = const Duration(seconds: 2);
 
 /// How a shared workbook stands with its hub.
 class Together {
-  const Together({this.known = false, this.online = false, this.waiting = 0, this.asks = 0, this.trouble});
+  const Together({
+    this.known = false,
+    this.online = false,
+    this.waiting = 0,
+    this.asks = 0,
+    this.trouble,
+    this.role = '',
+  });
   Together.of(Map<String, dynamic> s)
     : this(
         known: true,
@@ -24,6 +31,7 @@ class Together {
         waiting: s['waiting'] as int,
         asks: s['asks'] as int,
         trouble: s['trouble'] as String?,
+        role: s['role'] as String,
       );
 
   /// It was heard of at all.
@@ -33,6 +41,9 @@ class Together {
   /// Changes made here that are not there yet, and those not taken there.
   final int waiting, asks;
   final String? trouble;
+
+  /// Who the user is in it.
+  final String role;
 }
 
 class Book extends ChangeNotifier {
@@ -120,6 +131,22 @@ class Book extends ChangeNotifier {
   /// What it is called, if it is shared: then it has no file.
   String? get sharedAs => (_file['shared'] as Map?)?['name'] as String?;
   bool get readOnly => _file['read_only'] as bool;
+
+  /// Who the user is in it, if it is shared.
+  String? get role => (_file['shared'] as Map?)?['role'] as String?;
+
+  /// Why, and since when, it is not shared any more: a copy, to be looked at.
+  (String, int)? get over => switch ((_file['shared'] as Map?)?['over']) {
+    {'what': final String what, 'at': final int at} => (what, at),
+    _ => null,
+  };
+
+  /// Whether the user may add rows by the form.
+  bool get adds => !readOnly || over == null && role == 'contributor';
+
+  /// Whether nothing goes to the others and comes from them for now.
+  bool get paused => (_file['shared'] as Map?)?['paused'] == true;
+  set paused(bool on) => act('share.pause', {'on': on});
   bool get unsaved => _file['unsaved'] as bool;
   bool get hasPassword => _file['password'] as bool;
   bool get recovered => _file['recovered'] as bool;
@@ -220,7 +247,11 @@ class Book extends ChangeNotifier {
         if (_closed) return;
         final state = is_['state'] as Map<String, dynamic>;
         seen = is_['version'] as int;
+        final was = together.value;
         together.value = Together.of(state);
+        final now = together.value;
+        // What the user may do is another.
+        if (was.role != now.role || was.trouble != now.trouble) changed();
         wait = state['arrived'] as int;
         if (wait > 0) {
           while (_working || !mayMove()) {

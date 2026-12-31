@@ -15,16 +15,17 @@ import 'sheets.dart';
 
 typedef Json = Map<String, dynamic>;
 
-/// Opens at the selected row, or at a new one below the last.
-Future<void> showForm(BuildContext context, SheetViewState sheet) => showDialog<void>(
+/// Opens at the selected row, or at a new one: below the last, or if [fresh].
+Future<void> showForm(BuildContext context, SheetViewState sheet, {bool fresh = false}) => showDialog<void>(
   context: context,
   barrierDismissible: false,
-  builder: (_) => RowForm(sheet: sheet),
+  builder: (_) => RowForm(sheet: sheet, fresh: fresh),
 );
 
 class RowForm extends StatefulWidget {
-  const RowForm({super.key, required this.sheet});
+  const RowForm({super.key, required this.sheet, this.fresh = false});
   final SheetViewState sheet;
+  final bool fresh;
 
   @override
   State<RowForm> createState() => _RowFormState();
@@ -34,7 +35,7 @@ class _RowFormState extends State<RowForm> {
   SheetViewState get s => widget.sheet;
 
   /// Null: a new one.
-  late int? _row = s.grid.range.top < s.rows ? s.grid.range.top : null;
+  late int? _row = !widget.fresh && s.grid.range.top < s.rows ? s.grid.range.top : null;
   final _fields = <String, TextEditingController>{};
   final _first = FocusNode();
 
@@ -83,6 +84,9 @@ class _RowFormState extends State<RowForm> {
       if (mounted) _first.requestFocus();
     });
   }
+
+  /// Whether what is shown may be changed: with some, only a new row.
+  bool get _can => _row == null ? s.book.adds : !s.book.readOnly;
 
   bool get _changed => _had.entries.any((e) => _fields[e.key]!.text != e.value);
 
@@ -140,7 +144,7 @@ class _RowFormState extends State<RowForm> {
       helperText: rules['required'] == true ? words.formRequired : null,
       errorText: _wrong[id],
       errorMaxLines: 3,
-      suffixIcon: from(c) == null || s.book.readOnly
+      suffixIcon: from(c) == null || !_can
           ? null
           : PopupMenuButton<String>(
               tooltip: words.choicesShow,
@@ -171,13 +175,13 @@ class _RowFormState extends State<RowForm> {
           const DropdownMenuItem(value: '', child: Text('')),
           for (final v in all) DropdownMenuItem(value: v, child: Text(v)),
         ],
-        onChanged: s.book.readOnly ? null : (v) => text.text = v ?? '',
+        onChanged: !_can ? null : (v) => text.text = v ?? '',
       );
     }
     return TextField(
       controller: text,
       focusNode: first ? _first : null,
-      readOnly: s.book.readOnly,
+      readOnly: !_can,
       minLines: 1,
       maxLines: kind == 'text' ? 4 : 1,
       textInputAction: TextInputAction.next,
@@ -231,8 +235,8 @@ class _RowFormState extends State<RowForm> {
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context), child: Text(words.cancel)),
-          if (!s.book.readOnly) TextButton(onPressed: () => _go(null), child: Text(words.formKeepNew)),
-          FilledButton(onPressed: _close, child: Text(s.book.readOnly ? words.close : words.formKeep)),
+          if (s.book.adds) TextButton(onPressed: () => _go(null), child: Text(words.formKeepNew)),
+          FilledButton(onPressed: _close, child: Text(!_can ? words.close : words.formKeep)),
         ],
       ),
     );

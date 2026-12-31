@@ -301,6 +301,9 @@ pub fn register(r: &mut Registry) -> Result<(), Taken> {
             if name.starts_with("book.") || changes.iter().any(|c| name.strip_prefix("view.") == Some(c)) {
                 paper.writable()?;
             }
+            if name == "view.write_row" {
+                if q["row"].is_null() { paper.may_add() } else { paper.writable() }?;
+            }
             paper.with(|b| {
                 if let Some(l) = arg::<Option<Language>>(q, "language")? {
                     b.speak(l);

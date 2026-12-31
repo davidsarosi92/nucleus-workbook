@@ -9,6 +9,7 @@ use std::fs::File;
 use std::io::{self, Read};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, UdpSocket};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -35,6 +36,8 @@ pub const PORT: u16 = 7474;
 const LARGEST: u64 = 16 << 30;
 /// How many daily backups of a workbook are kept.
 const BACKUPS: usize = 14;
+/// How long the devices that are there have to hear that it is over.
+const HEARING: std::time::Duration = std::time::Duration::from_millis(1500);
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
@@ -140,6 +143,8 @@ struct Inside {
     brings: Mutex<Vec<Brings>>,
     books: Books,
     identity: Identity,
+    /// The last workbook was let go, and nothing waits for the port any more.
+    idle: AtomicBool,
 }
 
 impl Inside {
@@ -168,17 +173,28 @@ impl Rooms for Inside {
 
     fn manage(&self, name: &str, who: &str, ask: &Value) -> Value {
         let done = || {
-            let room =
-                self.get(name).ok_or_else(|| Fault::new("not_shared", "it is not shared here".into()))?;
             let id: Id = name.parse().map_err(|_| "no id")?;
+            // One that is only being put back from a backup is still shared.
+            let is_kept = || self.root.join("books").join(id.to_string()).join("name").exists();
+            let room = self.get(name).ok_or_else(|| match is_kept() {
+                true => Fault::from("not now"),
+                false => Fault::new("not_shared", "it is not shared here".into()),
+            })?;
             let is = people::whose(&mut lock(&room.inside), who)?;
             if ask["do"] == "make" && is.is_some_and(|(_, r)| matches!(r, Role::Owner | Role::Editor)) {
                 return copy::make(&mut lock(&room.inside), &ask["made"]).map(|()| Value::Null);
             }
+            if ask["do"] == "log" && is.is_some_and(|(_, r)| matches!(r, Role::Owner | Role::Editor)) {
+                return people::log(&mut lock(&room.inside), ask);
+            }
             if is.is_none_or(|(_, r)| r != Role::Owner) {
                 return Err(Fault::new("not_owner", "only an owner may".into()));
             }
-            self.managed(id, &room, ask)
+            if ask["do"] == "end" {
+                drop(room);
+                return self.let_go(id).map(|()| Value::Null);
+            }
+            self.managed(id, who, &room, ask)
         };
         done().map_or_else(|e| no(&e), |v| json!({"ok": v}))
     }
@@ -249,6 +265,26 @@ impl Inside {
         Ok(done)
     }
 
+    fn let_go(&self, book: Id) -> Result<(), Fault> {
+        let room = self.room(book)?;
+        people::tell_ended(&mut lock(&room.inside))?;
+        if people::is_there(&mut lock(&room.inside))? {
+            std::thread::sleep(HEARING);
+        }
+        lock(&self.books.0).remove(&book.to_string());
+        shut_out_all(&mut lock(&room.inside)).map_err(hub)?;
+        end(room);
+        let at = self.root.join("books").join(book.to_string());
+        // Without its name it is not a workbook any more, whatever happens next.
+        std::fs::remove_file(at.join("name")).map_err(io)?;
+        let _ = std::fs::remove_dir_all(&at);
+        let waits = lock(&self.brings).iter().any(|b| b.until > now());
+        if lock(&self.books.0).is_empty() && !waits {
+            self.idle.store(true, Ordering::SeqCst);
+        }
+        Ok(())
+    }
+
     fn keep(&self, brings: &[Brings]) -> Result<(), Fault> {
         secret(&self.root.join("codes.json"), &json!(brings).to_string()).map_err(io)
     }
@@ -276,19 +312,19 @@ impl Inside {
         }
     }
 
-    /// What an owner may ask: `people`; `add` with a `name` and a `role`;
-    /// `invite` a `person`, whose answer is a code; `drop_person`, `drop_device`.
-    fn managed(&self, book: Id, room: &Room, ask: &Value) -> Result<Value, Fault> {
+    /// What an owner may ask, besides `end` and what editors may: `people`; `add`
+    /// with a `name` and a `role`; `role` of a `person`; `invite` one, whose
+    /// answer is a code; `drop_person`, `drop_device`.
+    fn managed(&self, book: Id, who: &str, room: &Room, ask: &Value) -> Result<Value, Fault> {
         let c = &mut lock(&room.inside);
         let person = || ask["person"].as_str().and_then(|p| p.parse::<Id>().ok()).ok_or("which person?");
+        let role = || ask["role"].as_str().and_then(Role::named).ok_or("which role?");
         match ask["do"].as_str().unwrap_or_default() {
             "people" => Ok(json!({"book": book, "name": room.name, "people": people::all(c)?})),
-            "add" => {
-                let role = ask["role"].as_str().and_then(Role::named).ok_or("which role?")?;
-                Ok(json!(people::add(c, ask["name"].as_str().unwrap_or_default(), role)?))
-            }
+            "add" => Ok(json!(people::add(c, Some(who), ask["name"].as_str().unwrap_or_default(), role()?)?)),
+            "role" => people::set_role(c, Some(who), person()?, role()?).map(|()| Value::Null),
             "invite" => Ok(json!(hex(&people::invite(c, person()?)?))),
-            "drop_person" => people::drop_person(c, person()?).map(|()| Value::Null),
+            "drop_person" => people::drop_person(c, Some(who), person()?).map(|()| Value::Null),
             "drop_device" => {
                 people::drop_device(c, ask["device"].as_str().unwrap_or_default()).map(|()| Value::Null)
             }
@@ -307,7 +343,7 @@ fn fill(at: &Path, from: &Path, name: &str, owner: &str) -> Result<(Room, Id), F
         let mut c = session(&db)?;
         people::prepare(&mut c)?;
         copy::make_ready(&mut c)?;
-        people::add(&mut c, owner, Role::Owner)?
+        people::add(&mut c, None, owner, Role::Owner)?
     };
     secret(&at.join("name"), &people::tidy(name)).map_err(io)?;
     Ok((Room::open(at)?, person))
@@ -360,8 +396,13 @@ impl Host {
         }
         let brings = std::fs::read(root.join("codes.json")).ok();
         let brings = brings.and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
-        let inside =
-            Arc::new(Inside { root, brings: Mutex::new(brings), books: Books(Mutex::new(books)), identity });
+        let inside = Arc::new(Inside {
+            root,
+            brings: Mutex::new(brings),
+            books: Books(Mutex::new(books)),
+            identity,
+            idle: AtomicBool::new(false),
+        });
         Ok(Self { inside, door: Mutex::default(), _held: held })
     }
 
@@ -409,15 +450,13 @@ impl Host {
     /// Stops sharing a workbook: every session of it ends, and it is deleted
     /// here. The devices keep their copies.
     pub fn let_go(&self, book: Id) -> Result<(), Fault> {
-        let room = self.room(book)?;
-        lock(&self.inside.books.0).remove(&book.to_string());
-        shut_out_all(&mut lock(&room.inside)).map_err(hub)?;
-        end(room);
-        let at = self.inside.root.join("books").join(book.to_string());
-        // Without its name it is not a workbook any more, whatever happens next.
-        std::fs::remove_file(at.join("name")).map_err(io)?;
-        let _ = std::fs::remove_dir_all(&at);
-        Ok(())
+        self.inside.let_go(book)
+    }
+
+    /// Whether the last workbook was let go since this was last asked, and
+    /// nobody is to bring another: then the port has nothing to be open for.
+    pub fn is_idle(&self) -> bool {
+        self.inside.idle.swap(false, Ordering::SeqCst)
     }
 
     /// Opens the port, for every workbook here; where it is open. Again it does nothing.
@@ -451,7 +490,12 @@ impl Host {
 
     /// Adds somebody to be invited.
     pub fn add(&self, book: Id, name: &str, role: Role) -> Result<Id, Fault> {
-        people::add(&mut lock(&self.room(book)?.inside), name, role)
+        people::add(&mut lock(&self.room(book)?.inside), None, name, role)
+    }
+
+    /// Makes a person another role.
+    pub fn set_role(&self, book: Id, person: Id, role: Role) -> Result<(), Fault> {
+        people::set_role(&mut lock(&self.room(book)?.inside), None, person, role)
     }
 
     /// A link by which one more device of a person's joins, once. `also` are
@@ -469,7 +513,7 @@ impl Host {
 
     /// Shuts out a person.
     pub fn drop_person(&self, book: Id, person: Id) -> Result<(), Fault> {
-        people::drop_person(&mut lock(&self.room(book)?.inside), person)
+        people::drop_person(&mut lock(&self.room(book)?.inside), None, person)
     }
 
     /// Backs a workbook up, its users too, as `day` (`2026-12-31`); of a day
@@ -500,6 +544,9 @@ impl Host {
             let Ok(day) = people::today(&mut lock(&room.inside)) else { continue };
             drop(room);
             if self.backups(book).is_ok_and(|all| all.first() != Some(&day)) {
+                if let Ok(room) = self.room(book) {
+                    let _ = people::shorten(&mut lock(&room.inside));
+                }
                 let _ = self.back_up(book, &day);
             }
         }

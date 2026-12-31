@@ -40,8 +40,10 @@ pub struct State {
     /// How many of them were not taken, and wait for the user.
     pub asks: usize,
     /// Why it is not online, if that is more than that the hub is not reached:
-    /// `shut_out`, or a text.
+    /// `paused`; `ended` or `out`, for good; or a text.
     pub trouble: Option<String>,
+    /// Who the user is in it, as the hub last said.
+    pub role: String,
     /// Rises whenever something came from others.
     pub came: u64,
     /// How long the answers are that wait to be taken: see [`Live::take`].
@@ -56,6 +58,9 @@ struct Inside {
     /// Something was changed here.
     rung: bool,
     stop: bool,
+    /// It is not shared any more: nothing goes on, but it can be asked how it stands.
+    over: bool,
+    paused: bool,
     /// The hub's answers that wait to be taken, each with its number and when it was asked.
     arrived: VecDeque<(u64, String, u64)>,
     /// What became of those taken.
@@ -131,13 +136,51 @@ impl Live {
             }
         });
         paper.with(|b| b.sync_as(&live.way.device, bell))?;
+        live.who(paper)?;
         live.count(paper)?;
+        let over = paper.over();
+        live.lock().paused = paper.paused();
+        if let Some(o) = over {
+            live.lock().over = true;
+            live.say(|s| s.trouble = Some(o.what));
+            return Ok(live);
+        }
         for (name, waits) in [("workbook sync", true), ("workbook send", false)] {
             let of = Arc::clone(&live);
             let go = move || of.go(waits);
             std::thread::Builder::new().name(name.into()).spawn(go).map_err(|e| e.to_string())?;
         }
         Ok(live)
+    }
+
+    /// Has nothing go to and fro, or again.
+    pub fn pause(&self, paper: &Paper, on: bool) -> Result<(), Fault> {
+        paper.pause(on)?;
+        let mut i = self.lock();
+        (i.paused, i.rung) = (on, true);
+        drop(i);
+        self.bell.notify_all();
+        Ok(())
+    }
+
+    /// Looks who the user is in it by now, and whether it is shared at all.
+    fn who(&self, paper: &Paper) -> Result<(), Fault> {
+        let Some(role) = paper.with(|b| b.sync_role())? else { return Ok(()) };
+        if role == "ended" {
+            return self.over(paper, "ended");
+        }
+        paper.set_role(&role);
+        self.say(|s| s.role = role);
+        Ok(())
+    }
+
+    /// It is a copy only, from now on: nothing goes to the hub any more.
+    fn over(&self, paper: &Paper, why: &str) -> Result<(), Fault> {
+        paper.end(why)?;
+        self.lock().over = true;
+        self.say(|s| (s.online, s.trouble) = (false, Some(why.into())));
+        self.bell.notify_all();
+        Ok(())
     }
 
     /// Ends it. A session that waits at the hub ends within [`WAIT`]; the
@@ -184,6 +227,9 @@ impl Live {
             let Some((n, answer, when)) = self.lock().arrived.pop_front() else { return Ok(changed) };
             self.say(|s| s.arrived -= answer.len());
             let got = paper.with(|b| b.sync_take(&answer, when));
+            if got.as_ref().is_ok_and(|g| g.changed) {
+                self.who(paper)?;
+            }
             changed |= got.as_ref().is_ok_and(|g| g.changed);
             self.lock().taken.insert(n, got.map_err(own));
             self.bell.notify_all();
@@ -191,9 +237,17 @@ impl Live {
     }
 
     /// Takes one answer, or has it taken; what became of it.
-    fn hand(&self, answer: String, when: u64) -> Result<Got, Off> {
+    ///
+    /// That may be long, as with a menu open. If sharing ends meanwhile, nobody
+    /// is there to ask later, so it is looked at from here.
+    fn hand(&self, hub: &mut Client, answer: String, when: u64) -> Result<Got, Off> {
         if !self.held {
-            return self.paper()?.with(|b| b.sync_take(&answer, when)).map_err(own);
+            let paper = self.paper()?;
+            let got = paper.with(|b| b.sync_take(&answer, when)).map_err(own)?;
+            if got.changed {
+                self.who(&paper).map_err(own)?;
+            }
+            return Ok(got);
         }
         let (n, long) = {
             let mut i = self.lock();
@@ -209,10 +263,21 @@ impl Live {
             if let Some(got) = i.taken.remove(&n) {
                 return got;
             }
-            if i.stop || self.paper.strong_count() == 0 {
+            if i.stop || i.over || self.paper.strong_count() == 0 {
                 return Err(Off::Over);
             }
-            i = self.bell.wait_timeout(i, Duration::from_secs(1)).unwrap_or_else(PoisonError::into_inner).0;
+            let (now, late) =
+                self.bell.wait_timeout(i, Duration::from_millis(500)).unwrap_or_else(PoisonError::into_inner);
+            i = now;
+            if late.timed_out() {
+                drop(i);
+                let role = hub.rows("SELECT role FROM wb_who WHERE device = session_user", &[])?;
+                if matches!(role.first().and_then(|r| r.first()), Some(Value::Text(r)) if r == "ended") {
+                    self.over(&*self.paper()?, "ended").map_err(own)?;
+                    return Err(Off::Over);
+                }
+                i = self.lock();
+            }
         }
     }
 
@@ -224,10 +289,10 @@ impl Live {
     }
 
     /// Waits for the bell, or `most`; whether it goes on.
-    fn pause(&self, most: Duration, heeds_bell: bool) -> bool {
+    fn rest(&self, most: Duration, heeds_bell: bool) -> bool {
         let until = Instant::now() + most;
         let mut i = self.lock();
-        while !i.stop && !(heeds_bell && i.rung) {
+        while !i.stop && !i.over && !(heeds_bell && i.rung) {
             let left = until.saturating_duration_since(Instant::now());
             if left.is_zero() {
                 break;
@@ -237,11 +302,12 @@ impl Live {
         if heeds_bell {
             i.rung = false;
         }
-        !i.stop && self.paper.strong_count() > 0
+        !i.stop && !i.over && self.paper.strong_count() > 0
     }
 
     fn paper(&self) -> Result<Arc<Paper>, Off> {
-        if self.lock().stop { Err(Off::Over) } else { self.paper.upgrade().ok_or(Off::Over) }
+        let i = self.lock();
+        if i.stop || i.over { Err(Off::Over) } else { self.paper.upgrade().ok_or(Off::Over) }
     }
 
     fn go(&self, waits: bool) {
@@ -251,13 +317,13 @@ impl Live {
                 Ok(true) => failed = 0,
                 Ok(false) => {
                     failed = 0;
-                    if !self.pause(LOOK, true) {
+                    if !self.rest(LOOK, true) {
                         return;
                     }
                 }
                 Err(Off::Over) => return,
                 Err(Off::Again) => {
-                    if !self.pause(Duration::from_millis(LATER[0] / 10), false) {
+                    if !self.rest(Duration::from_millis(LATER[0] / 10), false) {
                         return;
                     }
                 }
@@ -266,7 +332,7 @@ impl Live {
                     self.say(|s| (s.online, s.trouble) = (false, why));
                     let later = Duration::from_millis(LATER[failed.min(LATER.len() - 1)]);
                     failed += 1;
-                    if !self.pause(later, false) {
+                    if !self.rest(later, false) {
                         return;
                     }
                 }
@@ -281,11 +347,20 @@ impl Live {
             self.say(|s| s.waiting = ask.waiting);
             Ok::<_, Off>(ask)
         };
-        if !waits && ask(0)?.waiting == 0 {
+        if self.lock().paused {
+            *there = None;
+            ask(0)?;
+            self.say(|s| (s.online, s.trouble) = (false, Some("paused".into())));
+            return Ok(false);
+        }
+        // After a pause it asks at once: the other thread may still wait at the
+        // hub with a question from before it.
+        let rested = self.lock().state.trouble.as_deref() == Some("paused");
+        if !waits && ask(0)?.waiting == 0 && !rested {
             return Ok(false);
         }
         if there.is_none() {
-            *there = Some(self.connect(if waits { SILENCE } else { ANSWER })?);
+            *there = Some(self.connect(if waits { SILENCE } else { ANSWER }, waits)?);
         }
         let t = there.as_mut().expect("it is there now");
         let q = ask(if waits { WAIT } else { 0 })?;
@@ -295,7 +370,10 @@ impl Live {
             Some(Value::Json(s) | Value::Text(s)) => s,
             _ => return Err(Off::Lost(Some("the hub's answer is none".into()))),
         };
-        let got = self.hand(answer, q.when)?;
+        if self.lock().paused {
+            return Err(Off::Again);
+        }
+        let got = self.hand(&mut t.hub, answer, q.when)?;
         let paper = self.paper()?;
         let waiting = paper.with(|b| b.sync_waiting()).map_err(own)?;
         // What was not taken came with an answer, or is answered elsewhere.
@@ -309,12 +387,21 @@ impl Live {
         Ok(waits || got.more || waiting > 0)
     }
 
-    fn connect(&self, silence: Duration) -> Result<There, Off> {
-        // What the hub itself says no to is no matter of the network.
-        let mut hub = self.way.connect(silence).map_err(|e| match e {
-            Error::Server(_) => Off::Lost(Some("shut_out".into())),
-            e => e.into(),
-        })?;
+    fn connect(&self, silence: Duration, asks: bool) -> Result<There, Off> {
+        let end = |why| self.over(&*self.paper()?, why).map_err(own).and(Err(Off::Over));
+        let mut hub = match self.way.connect(silence) {
+            Ok(hub) => hub,
+            // It knows the certificate, and does not let it in.
+            Err(Error::Server(e)) if e.code.starts_with("28") => return end("out"),
+            Err(e) => {
+                // One that does not have the workbook only hangs up.
+                let gone = |f: Fault| f.code == "not_shared";
+                if asks && self.way.manage(&json!({"do": "none"})).is_err_and(gone) {
+                    return end("ended");
+                }
+                return Err(e.into());
+            }
+        };
         let state = copy::state(&mut hub)?;
         self.paper()?
             .with(|b| if b.sync_with()?.as_ref() == Some(&state) { Ok(()) } else { b.sync_anew(&state) })

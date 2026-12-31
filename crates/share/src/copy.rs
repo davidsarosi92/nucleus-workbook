@@ -7,18 +7,19 @@
 use nucleus_client::{Client, Value, sync};
 use workbook_book::{Fault, Kind};
 
-use crate::merge::{LOST, by_cell, make_lost};
+use crate::guard::{self, LOG};
+use crate::merge::{LOST, WHO, by_cell, make_lost, make_who};
 
 /// What each device has for itself: how many changes it made, which of them
 /// wait to be sent to a data source, and what an assistant wrote.
 const OWN: [&str; 3] = ["wb_meta", "wb_waits", "wb_made"];
 /// Who the workbook is shared with: the hub's business alone.
-const HUBS: [&str; 5] = ["wb_user", "wb_device", "wb_invite", STATE, "wb_ready"];
+const HUBS: [&str; 6] = ["wb_user", "wb_device", "wb_invite", STATE, "wb_ready", LOG];
 /// The hub's: which state of it this is. A backup put in its place is another.
 const STATE: &str = "wb_state";
 /// The roles that may change a workbook, and those that may only read it.
 pub const WRITERS: [&str; 2] = ["wb_owner", "wb_editor"];
-/// See [`WRITERS`].
+/// See [`WRITERS`]. The first of them adds rows.
 pub const READERS: [&str; 2] = ["wb_contributor", "wb_reader"];
 
 fn fault(e: nucleus_client::Error) -> Fault {
@@ -50,6 +51,8 @@ pub fn tables(c: &mut Client) -> Result<Vec<String>, Fault> {
 /// come the rights. Stopped midway, it is run again; no device is let in before it is done.
 pub fn make_ready(admin: &mut Client) -> Result<(), Fault> {
     run(admin, &make_lost())?;
+    run(admin, &make_who())?;
+    guard::make().iter().try_for_each(|sql| run(admin, sql))?;
     run(admin, "CREATE TABLE IF NOT EXISTS wb_ready (name text PRIMARY KEY)")?;
     for t in tables(admin)? {
         ready(admin, &t)?;
@@ -60,11 +63,19 @@ pub fn make_ready(admin: &mut Client) -> Result<(), Fault> {
 fn ready(admin: &mut Client, t: &str) -> Result<(), Fault> {
     if is_sheet(t) {
         by_cell(t).iter().try_for_each(|sql| run(admin, sql))?;
-    } else if t != LOST {
+    } else if t != LOST && t != WHO {
         run(admin, &format!("ALTER TABLE {t} SET (sync_conflict = 'last_writer_wins')"))?;
     }
-    let all = WRITERS.map(|r| (r, "SELECT, INSERT, UPDATE, DELETE"));
-    for (role, may) in all.into_iter().chain(READERS.map(|r| (r, "SELECT"))) {
+    guard::over(t, is_sheet(t)).iter().try_for_each(|sql| run(admin, sql))?;
+    let writers = match t {
+        WHO => "SELECT",
+        // The hub writes there; its author takes it away once it is answered.
+        LOST => "SELECT, DELETE",
+        _ => "SELECT, INSERT, UPDATE, DELETE",
+    };
+    let adds = if is_sheet(t) { "SELECT, INSERT" } else { "SELECT" };
+    let all = WRITERS.map(|r| (r, writers));
+    for (role, may) in all.into_iter().chain([(READERS[0], adds), (READERS[1], "SELECT")]) {
         run(admin, &format!("GRANT {may} ON {t} TO {role}"))?;
     }
     run(admin, &format!("INSERT INTO wb_ready VALUES ('{t}') ON CONFLICT (name) DO NOTHING"))

@@ -2006,7 +2006,7 @@
   "personInvited": "Invited, not here yet",
   "invite": "Invite",
   "inviteWhom": "Whom do you invite?",
-  "inviteText": "Whoever is invited sees all of the workbook and can change it. What they have seen cannot be taken back later.",
+  "inviteText": "Whoever is invited sees all of the workbook, whatever their role. What they have seen cannot be taken back later.",
   "inviteDevice": "A link for one more device",
   "inviteMade": "Send this link to {name}. It works once, for 7 days, and lets in whoever has it.",
   "@inviteMade": {
@@ -2037,7 +2037,7 @@
   },
   "end": "Stop sharing",
   "endTitle": "Stop sharing?",
-  "endText": "Nobody gets changes any more. The copies there are stay with everyone, and with you.",
+  "endText": "Nobody gets changes any more. The copies there are stay with everyone, and with you, only to be looked at. Anyone can save theirs as a workbook of their own.",
   "errNotALink": "That is not a link for this.",
   "errInvitationUsed": "This invitation was already used. Ask for another.",
   "errInvitationLate": "This invitation is too old. Ask for another.",
@@ -2090,5 +2090,203 @@
   "unsentShow": "Show it",
   "unsentPutBack": "Put the row back",
   "unsentDelete": "Delete it anyway",
-  "unsentOverAll": "Mine for all"
+  "unsentOverAll": "Mine for all",
+  "roleContributor": "Contributor",
+  "roleReader": "Reader",
+  "roleOwnerText": "Changes anything, and decides who has access.",
+  "roleEditorText": "Changes anything.",
+  "roleContributorText": "Sees everything, and adds rows by the form.",
+  "roleReaderText": "Sees everything, and changes nothing.",
+  "roleSet": "Role",
+  "mayRead": "You may look at this workbook, not change it.",
+  "mayAdd": "You may add rows to this workbook, by the form.",
+  "overEnded": "This workbook is not shared any more (since {when}). This is your copy, and can only be looked at. To go on with it, save it as a workbook of your own.",
+  "@overEnded": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "overOut": "The sharing computer does not let this device in any more (since {when}). This is your copy, and can only be looked at.",
+  "@overOut": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "overState": "Not shared any more",
+  "pauseMenu": "Pause live updates",
+  "syncPaused": "Paused",
+  "syncPausedWaits": "{n, plural, =1{Paused, 1 change waiting} other{Paused, {n} changes waiting}}",
+  "@syncPausedWaits": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "errRole": "Your role does not let you do this.",
+  "errNotShared": "This workbook is not shared any more.",
+  "changesMenu": "Who changed what…",
+  "changesCell": "Who changed it…",
+  "changesTitle": "Who changed what",
+  "changesOf": "Who changed it: {name}",
+  "@changesOf": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "changesNone": "Nothing has changed since it is shared.",
+  "changesMore": "Earlier ones",
+  "didSomebody": "The sharing computer",
+  "didRowNew": "new row",
+  "didRowGone": "deleted the row",
+  "didCells": "changed it",
+  "didOwnFormula": "{value} (by a formula)",
+  "@didOwnFormula": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "didSheetNew": "new sheet: {name}",
+  "@didSheetNew": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "didSheetGone": "deleted the sheet {name}",
+  "@didSheetGone": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "didSheetBack": "brought back the sheet {name}",
+  "@didSheetBack": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "didSheetNamed": "renamed the sheet {was} → {name}",
+  "@didSheetNamed": {
+    "placeholders": {
+      "was": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "didColumnNew": "new column: {name}",
+  "@didColumnNew": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "didColumnGone": "deleted the column {name}",
+  "@didColumnGone": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "didColumnBack": "brought back the column {name}",
+  "@didColumnBack": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "didColumnNamed": "renamed the column {was} → {name}",
+  "@didColumnNamed": {
+    "placeholders": {
+      "was": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "didFormula": "changed the formula of the column {name}",
+  "@didFormula": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "didJoined": "{name} joined ({role})",
+  "@didJoined": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "role": {
+        "type": "String"
+      }
+    }
+  },
+  "didInvited": "invited {name} ({role})",
+  "@didInvited": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "role": {
+        "type": "String"
+      }
+    }
+  },
+  "didShutOut": "shut out {name}",
+  "@didShutOut": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "didRole": "{name} from {was} to {role}",
+  "@didRole": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "was": {
+        "type": "String"
+      },
+      "role": {
+        "type": "String"
+      }
+    }
+  },
+  "unsentFirstBy": "{who} changed this cell before you ({when}).",
+  "@unsentFirstBy": {
+    "placeholders": {
+      "who": {
+        "type": "String"
+      },
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "unsentLocked": "It was locked meanwhile, so it stayed as it was.",
+  "unsentRole": "Your role does not let you change this any more."
 }

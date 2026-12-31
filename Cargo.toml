@@ -46,6 +46,10 @@ zip = { version = "9.10", default-features = false, features = ["deflate-flate2-
 [workspace.lints.rust]
 missing_docs = "warn"
 
+[profile.dev]
+# Enough for a backtrace, and takes less of the disk.
+debug = "line-tables-only"
+
 [profile.dev.package."*"]
 # The engine, unoptimised, dominates the tests.
 opt-level = 1

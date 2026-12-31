@@ -28,6 +28,30 @@ pub struct Shared {
     pub name: String,
     /// How its hub is reached. A secret may be in it.
     pub way: Value,
+    /// Set once it is not shared with this device any more.
+    #[serde(default)]
+    pub over: Option<Over>,
+    /// Nothing goes to and fro for now, as the user wishes.
+    #[serde(default)]
+    pub paused: bool,
+}
+
+/// From when on a copy is only that.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Over {
+    /// Why: `ended`, its owner stopped sharing it; `out`, this device was shut out.
+    pub what: String,
+    /// When that was heard, in milliseconds since 1970.
+    pub at: u64,
+}
+
+/// How an open shared workbook stands, which may change while it is open.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Standing {
+    /// What its user is in it: `owner`, `editor`, `contributor`, `reader`.
+    role: String,
+    over: Option<Over>,
+    paused: bool,
 }
 
 impl Desk {
@@ -88,6 +112,11 @@ impl Desk {
             desk: self.clone(),
             id,
             folder,
+            standing: Mutex::new(Standing {
+                role: "editor".into(),
+                over: shared.over.clone(),
+                paused: shared.paused,
+            }),
             shared: Some(shared),
             recovered: false,
             saving: Mutex::new(()),
@@ -132,7 +161,7 @@ fn unshared(folder: &Path, from: &Path) -> Result<Workbook, Fault> {
     for name in shapes.iter().filter_map(|r| r[0].as_ref()) {
         e.rows(&format!("SYNC DROP SHAPE {name}"), &[])?;
     }
-    for t in ["nc_sync_refused", "wb_lost"] {
+    for t in ["nc_sync_refused", "wb_lost", "wb_who"] {
         e.rows(&format!("DROP TABLE IF EXISTS {t}"), &[])?;
     }
     drop(e);
@@ -148,6 +177,72 @@ impl Paper {
     /// What it is shared by, if it is.
     pub fn shared(&self) -> Option<&Shared> {
         self.shared.as_ref()
+    }
+
+    fn standing(&self) -> std::sync::MutexGuard<'_, Standing> {
+        self.standing.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// Why a shared one is not to be changed by this user, if so. The hub
+    /// would refuse it; this spares the way there.
+    pub(crate) fn may_change(&self) -> Result<(), Fault> {
+        let s = self.standing();
+        match &s.role[..] {
+            _ if self.shared.is_none() => Ok(()),
+            _ if s.over.is_some() => Err(Fault::new("not_shared_now", "it is not shared any more".into())),
+            "owner" | "editor" => Ok(()),
+            _ => Err(Fault::new("role", format!("one who is a {} may not", s.role))),
+        }
+    }
+
+    /// Refuses if no row may be added by a form.
+    pub fn may_add(&self) -> Result<(), Fault> {
+        let adds = {
+            let s = self.standing();
+            self.shared.is_some() && s.over.is_none() && s.role == "contributor"
+        };
+        if adds { Ok(()) } else { self.writable() }
+    }
+
+    /// Who its user is in it from now on.
+    pub fn set_role(&self, role: &str) {
+        self.standing().role = role.into();
+    }
+
+    /// Who its user is in it.
+    pub fn role(&self) -> String {
+        self.standing().role.clone()
+    }
+
+    /// Since when it is no longer shared, if so.
+    pub fn over(&self) -> Option<Over> {
+        self.standing().over.clone()
+    }
+
+    /// Whether nothing goes to and fro for now.
+    pub fn paused(&self) -> bool {
+        self.standing().paused
+    }
+
+    /// It is not shared any more: a copy, only to be looked at.
+    pub fn end(&self, what: &str) -> Result<(), Fault> {
+        let at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+        let at = at.map_or(0, |d| d.as_millis() as u64);
+        self.standing().over.get_or_insert(Over { what: what.into(), at });
+        self.keep_standing()
+    }
+
+    /// Has nothing go to and fro, or again.
+    pub fn pause(&self, on: bool) -> Result<(), Fault> {
+        self.standing().paused = on;
+        self.keep_standing()
+    }
+
+    fn keep_standing(&self) -> Result<(), Fault> {
+        let Some(is) = &self.shared else { return Ok(()) };
+        let s = self.standing().clone();
+        let is = Shared { over: s.over, paused: s.paused, ..is.clone() };
+        put(&self.folder.join("shared.json"), &serde_json::to_vec(&is).expect("it is JSON")).map_err(io)
     }
 
     /// Writes a shared workbook as a file, which has nothing to do with it any

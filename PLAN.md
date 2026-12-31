@@ -1102,9 +1102,17 @@ The trial's code is in `trial/` and is thrown away. What 0.2 made stays, in `cra
 - **Tables and columns are only added at the hub.** Undoing or deleting a column hides it. A deleted column's values stay in the database.
 - **A new column brings the whole sheet anew to every device**, as nucleus makes the table again when its columns change. Slow only for large sheets.
 - **A hub that went back to a backup** tells its devices by a state of its own; without that they would count on from what they had last heard.
-- **The question does not say who and when yet:** that is known from the change log (4.3).
 
 **4.3 Roles, change log, switching off** — the four roles, who changed what and when, locks kept by the hub, the read-only copy (D9). *Done when* with sharing off there is no open port and no connection out.
+
+- **Done** (2026-12-31): each role tries everything, through the program and past it. After the last workbook is let go the port is closed, and the devices ask no more. A change is still seen
+  on 5 devices within 16 ms at 10,000 rows; 5,000 cells changed at once take 4.6 s, as each is looked at and noted by itself.
+- **The log stays at the hub**, for a year, and is asked for, not synced: it holds deleted values too. So only owners and editors see it.
+- **Computed values are not in it**, and no lock holds them: each device computes them.
+- **The hub keeps locks of cells and rows**, a column's and a sheet's over their cells. That a locked column is not renamed or deleted only the program sees to.
+- **When sharing ends** those who are connected hear of it at once. One who is away learns it only while the hub is still open for another workbook; with the port closed
+  their window goes on saying "Offline". What they changed meanwhile stays in their copy.
+- **Pausing** is each device's own: nothing goes and comes until it is on again.
 
 ### Steps 5 and 6
 

@@ -109,8 +109,44 @@ fn a_window_shares_by_the_service_and_goes_on_without_it() {
     let day = backups()[0].clone();
     hub_ask(json!({"do": "go_back", "book": id, "day": day})).unwrap();
     assert_eq!(manage(json!({"do": "people"})).unwrap()["people"][0]["name"], "Anna");
+    // Both are there again. What has come waits to be taken, as with a menu open.
+    let state = |b: &Value| ask("share.state", json!({"book": b})).unwrap()["state"].clone();
+    for b in [&shared, &his] {
+        for _ in 0..400 {
+            if state(b)["online"] == true {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        assert_eq!(state(b)["online"], true);
+    }
     hub_ask(json!({"do": "end", "book": id})).unwrap();
     assert!(manage(json!({"do": "people"})).is_err());
-    hub_ask(json!({"do": "set", "open": false})).unwrap();
-    assert!(!run::wanted(&hub));
+    // It was the last one: the port closes by itself, and nobody asks there any more.
+    let open = || std::net::TcpStream::connect(("127.0.0.1", port)).is_ok();
+    for _ in 0..200 {
+        if !open() {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    assert!(!open() && !run::wanted(&hub));
+    assert_eq!(hub_ask(json!({"do": "state"})).unwrap()["open"], false);
+    for b in [&shared, &his] {
+        for _ in 0..200 {
+            if state(b)["trouble"] == "ended" {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        assert_eq!((&state(b)["trouble"], &state(b)["online"]), (&json!("ended"), &json!(false)));
+        let is = ask("book.describe", json!({"book": b})).unwrap();
+        assert_eq!(is["file"]["read_only"], true);
+        assert_eq!(
+            ask("book.change", json!({"book": b, "change": {"what": "add_sheet", "name": "More"}}))
+                .unwrap_err()
+                .code,
+            "not_shared_now"
+        );
+    }
 }

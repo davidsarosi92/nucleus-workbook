@@ -16,6 +16,7 @@ import '../l10n/words.dart';
 import 'agents.dart';
 import 'app.dart';
 import 'book.dart';
+import 'changes.dart';
 import 'compare.dart';
 import 'core.dart';
 import 'dialogs.dart';
@@ -172,6 +173,26 @@ class _DeskPageState extends State<DeskPage> {
   Future<void> people() async {
     await showPeople(context, book!);
   }
+
+  Future<void> changes() => showChanges(context, book!, go: (s, r, c) => sheets.currentState?.toCell(s, r, c));
+
+  /// What somebody may do who does not do everything, or that it is over.
+  Widget _limits(Book b) => switch (b.over) {
+    (final what, final at) => _Notice(
+      text: what == 'ended' ? words.overEnded(momentOf(context, at)) : words.overOut(momentOf(context, at)),
+      action: words.saveAs,
+      onAction: () => save(under: true),
+    ),
+    _ => _Notice(
+      text: b.sharedAs == null
+          ? words.errReadOnly
+          : b.adds
+          ? words.mayAdd
+          : words.mayRead,
+      action: b.adds ? words.formNew : words.saveAs,
+      onAction: b.adds ? () => sheets.currentState?.newRow() : () => save(under: true),
+    ),
+  };
 
   Future<void> forgetShared(Map<String, dynamic> one) async {
     final sure = await choose(context, words.sharedForgetTitle(one['name'] as String), words.sharedForgetText, [
@@ -499,7 +520,7 @@ class _DeskPageState extends State<DeskPage> {
                     : (b.undoes == null ? null : b.undo, b.redoes == null ? null : b.redo),
                 state: b == null
                     ? null
-                    : b.readOnly
+                    : b.readOnly && b.sharedAs == null
                     ? words.readOnly
                     : b.saving
                     ? words.saving
@@ -531,9 +552,18 @@ class _DeskPageState extends State<DeskPage> {
                       onPressed: can && b.path != null && !b.readOnly ? earlier : null,
                       child: Text(words.statesMenu),
                     ),
-                    if (Sharing.there && b.sharedAs != null)
-                      MenuItemButton(onPressed: can ? people : null, child: Text(words.peopleMenu))
-                    else if (Sharing.there)
+                    if (Sharing.there && b.sharedAs != null) ...[
+                      if (b.over == null && b.role == 'owner')
+                        MenuItemButton(onPressed: can ? people : null, child: Text(words.peopleMenu)),
+                      if (b.over == null && !b.readOnly)
+                        MenuItemButton(onPressed: can ? changes : null, child: Text(words.changesMenu)),
+                      if (b.over == null)
+                        CheckboxMenuButton(
+                          value: b.paused,
+                          onChanged: can ? (on) => b.paused = on! : null,
+                          child: Text(words.pauseMenu),
+                        ),
+                    ] else if (Sharing.there)
                       MenuItemButton(onPressed: can && !b.readOnly ? share : null, child: Text(words.shareMenu)),
                     MenuItemButton(onPressed: can ? compare : null, child: Text(words.diffMenu)),
                     CheckboxMenuButton(
@@ -578,7 +608,7 @@ class _DeskPageState extends State<DeskPage> {
                   more: (words.statesNow, busy ? null : () => run(toPresent)),
                 )
               else if (b != null && b.readOnly)
-                _Notice(text: words.errReadOnly, action: words.saveAs, onAction: () => save(under: true)),
+                _limits(b),
               Expanded(
                 child: b == null ? _first() : SheetsPage(key: sheets, book: b),
               ),

@@ -135,6 +135,7 @@ fn known(code: &str) -> &'static str {
         "late" => "invitation_late",
         "unknown" => "invitation_unknown",
         "not_owner" => "not_owner",
+        "not_shared" => "not_shared",
         "last_owner" => "last_owner",
         "no_person" => "no_person",
         "no_device" => "no_device",

@@ -2179,10 +2179,8 @@ void main() {
     await tap(t, 'Join');
     await see(t, 'Shared');
     await tap(t, 'File');
-    await tap(t, 'People and devices…');
-    await see(t, 'Only an owner of the workbook can do this.');
-    await tap(t, 'Close');
-    await tap(t, 'File');
+    await see(t, 'Who changed what…');
+    expect(find.text('People and devices…'), findsNothing);
     await tap(t, 'Close');
     await see(t, 'Shared workbooks');
     expect(find.text('Stock'), findsWidgets);
@@ -2285,6 +2283,116 @@ void main() {
     expect(find.text('Review'), findsNothing);
     await other.close(lose: true);
     other.dispose();
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('each does what their role lets them, and the owner sees who changed what', (t) async {
+    final free = await ServerSocket.bind('127.0.0.1', 0);
+    final port = free.port;
+    await free.close();
+    await Sharing.hub({'do': 'set', 'port': port});
+    Sharing.machine = 'office-pc';
+    addTearDown(() => Sharing.hub({'do': 'set', 'open': false}));
+    final mine = await goods(t);
+    await tap(t, 'File');
+    await tap(t, 'Share…');
+    await t.enterText(find.widgetWithText(TextField, 'Name of the workbook'), 'Stock');
+    await t.enterText(find.widgetWithText(TextField, 'Your name, as others see it'), 'Anna');
+    await settle(t);
+    await tap(t, 'Share');
+    await see(t, 'People and devices');
+    final book = mine.mounted ? mine.book : t.state<SheetViewState>(find.byType(SheetView).first).book;
+    Future<dynamic> hub(Map<String, Object?> ask) => book.askBeside('share.manage', {'ask': ask});
+    // Who is invited gets a role at once.
+    await t.enterText(find.widgetWithText(TextField, 'Whom do you invite?'), 'Béla');
+    await settle(t);
+    await tap(t, 'Editor');
+    await see(t, 'Sees everything, and adds rows by the form.');
+    await settle(t);
+    await picture(t, 'roles');
+    await tap(t, 'Contributor');
+    await settle(t);
+    await tap(t, 'Invite');
+    await tap(t, 'Copy the link');
+    await see(t, 'Copied');
+    final link = (await Clipboard.getData('text/plain'))!.text!;
+    await tap(t, 'Close');
+    await see(t, 'Shared');
+    final other = await Book.join(link, person: 'Béla', machine: 'laptop');
+    addTearDown(other.dispose);
+    expect((other.role, other.readOnly, other.adds), ('contributor', true, true));
+    final sheet = other.sheets.first['id'] as String;
+    final view = (other.ask('view.open', {'sheet': sheet}) as Map)['view'];
+    final how = {'language': 'en', 'column': 'Column {n}'};
+    void enter(int row, int column, String value) => other.act('view.enter', {
+      'view': view,
+      'top': row,
+      'left': column,
+      'cells': [
+        [value],
+      ],
+      'how': how,
+    });
+    expect(() => enter(0, 1, '1'), throwsA(isA<CoreError>().having((e) => e.code, 'code', 'role')));
+    // As an editor they may, without opening it again.
+    final people = (await hub({'do': 'people'}) as Map)['people'] as List;
+    final bela = people.cast<Map<String, dynamic>>().firstWhere((p) => p['name'] == 'Béla')['id'];
+    await hub({'do': 'role', 'person': bela, 'role': 'editor'});
+    await until(t, () => !other.readOnly, 'the other role');
+    enter(0, 1, '26');
+    final s = t.state<SheetViewState>(find.byType(SheetView).first);
+    await until(t, () => all(s).startsWith('Bolt M8\t26'), 'the change of the other');
+    s.grid.go(1, 2);
+    await type(t, '300');
+    await until(t, () => book.together.value.waiting == 0, 'the change made here');
+    s.grid.go(0, 1);
+    await settle(t);
+    await tap(t, 'File');
+    await tap(t, 'Who changed what…');
+    await see(t, 'Price: 25 → 26');
+    await see(t, 'Quantity: 250 → 300');
+    await see(t, 'Béla joined (Contributor)');
+    await see(t, 'Béla from Contributor to Editor');
+    await settle(t);
+    await picture(t, 'changes');
+    await tap(t, 'Close');
+    // Of one cell, by its menu.
+    await t.tapAt(t.getRect(find.byType(DataGrid)).topLeft + const Offset(200, 48), buttons: kSecondaryButton);
+    await tap(t, 'Who changed it…');
+    await see(t, 'Price: 25 → 26');
+    expect(find.text('Quantity: 250 → 300'), findsNothing);
+    expect(find.text('Earlier ones'), findsNothing);
+    await settle(t);
+    await picture(t, 'changes-cell');
+    await tap(t, 'Close');
+    // Live updates wait as long as the user wants.
+    await tap(t, 'File');
+    await tap(t, 'Pause live updates');
+    await see(t, 'Paused');
+    await tap(t, 'File');
+    await tap(t, 'Pause live updates');
+    await see(t, 'Shared');
+
+    // The window of one who adds rows, then of one who looks only, then it ends.
+    final anna = people.cast<Map<String, dynamic>>().firstWhere((p) => p['name'] == 'Anna')['id'];
+    await hub({'do': 'role', 'person': bela, 'role': 'owner'});
+    Future<dynamic> theirs(Map<String, Object?> ask) => other.askBeside('share.manage', {'ask': ask});
+    await theirs({'do': 'role', 'person': anna, 'role': 'contributor'});
+    await see(t, 'You may add rows to this workbook, by the form.');
+    expect(find.text('People and devices…'), findsNothing);
+    await picture(t, 'contributor');
+    await tap(t, 'New row');
+    await t.enterText(find.widgetWithText(TextField, 'Product'), 'Screw M4');
+    await tap(t, 'Save');
+    await until(t, () => all(s).contains('Screw M4'), 'the row');
+    await theirs({'do': 'role', 'person': anna, 'role': 'reader'});
+    await see(t, 'You may look at this workbook, not change it.');
+    await picture(t, 'reader');
+    await theirs({'do': 'end'});
+    await see(t, 'Not shared any more');
+    expect(find.textContaining('This workbook is not shared any more (since'), findsOneWidget);
+    await picture(t, 'ended');
+    await other.close(lose: true);
     expect(t.takeException(), isNull);
   });
 

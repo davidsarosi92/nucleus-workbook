@@ -16,7 +16,7 @@ use std::time::{Duration, Instant};
 
 use nucleus_client::{Client, Config, Value};
 use nucleus_embedded::Database;
-use workbook_book::{Change, Desk, Id, Kind, Paper, Rules, Set, Workbook};
+use workbook_book::{Area, Change, Desk, Entry, Id, Kind, Language, Level, Paper, Rules, Set, Workbook};
 use workbook_hub::{Host, Role};
 use workbook_share::copied;
 use workbook_share::live::Live;
@@ -385,6 +385,12 @@ fn a_change_is_soon_seen_and_a_meeting_is_asked_about() {
         slowest = slowest.max(start.elapsed());
     }
     println!("10,000 rows, 5 devices: seen by all within {slowest:?}");
+    let many = (1000..6000).map(|n| Set { row: rows[n], column: c[1], value: Some(format!("m{n}")) });
+    let start = Instant::now();
+    people[0].with(|b| b.change(&Change::SetCells { sheet, cells: many.collect() }));
+    let last = |i: usize| people[i].with(|b| Ok(b.rows(views[i], 5999, 1)?[0].1[1].clone()));
+    until("all of them", || (0..5).all(|i| last(i) == Some("m5999".into())));
+    println!("5,000 cells at once: seen by all within {:?}", start.elapsed());
 
     // Without the hub two write into one cell, and one of them deletes what the other changes.
     host.close();
@@ -444,7 +450,11 @@ fn a_change_is_soon_seen_and_a_meeting_is_asked_about() {
     // One who is shut out is told so, and goes on alone.
     let out = &people[2];
     host.drop_device(book, &out.way.device).unwrap();
-    until("being shut out", || out.live().state(0, Duration::ZERO).1.trouble.as_deref() == Some("shut_out"));
+    until("being shut out", || out.live().state(0, Duration::ZERO).1.trouble.as_deref() == Some("out"));
+    // A copy only, also after it was opened again: nothing goes there any more.
+    let (paper, _) = out.open.as_ref().unwrap();
+    assert_eq!(paper.writable().unwrap_err().code, "not_shared_now");
+    assert_eq!(out.desk.shared().unwrap()[0].1.over.as_ref().unwrap().what, "out");
     out.with(|b| b.change(&set(sheet, rows[90], c[0], "alone")));
 }
 
@@ -478,4 +488,131 @@ fn what_others_do_waits_until_the_window_asks_for_it() {
         live.take(&paper).unwrap();
         people[0].all() == people[1].all() && paper.with(|b| b.sync_waiting()).unwrap() == 0
     });
+}
+
+/// All of it as in the program: a form's row, a lock, another role, who was
+/// first, a pause, and the end.
+#[test]
+fn everybody_does_what_their_role_lets_them_until_it_is_not_shared_any_more() {
+    let f = folder();
+    let (mine, sheet, c, rows) = goods(3);
+    let host = Host::at(f.0.join("hub")).unwrap();
+    let (book, owner) = host.take_in(mine.engine().database(), "Stock", "Anna").unwrap();
+    let at = host.open("127.0.0.1:0".parse().unwrap()).unwrap();
+    let mut ids = vec![owner];
+    ids.extend(
+        [("Bea", Role::Editor), ("Cili", Role::Contributor), ("Dani", Role::Reader)]
+            .map(|(n, r)| host.add(book, n, r).unwrap()),
+    );
+    let people: Vec<Person> = ids
+        .iter()
+        .enumerate()
+        .map(|(i, p)| Person::come(&host, book, *p, &f.0.join(format!("p{i}"))))
+        .collect();
+    let state = |i: usize| people[i].live().state(0, Duration::ZERO).1;
+    let paper = |i: usize| Arc::clone(&people[i].open.as_ref().unwrap().0);
+    let trouble = |i: usize| state(i).trouble.unwrap_or_default();
+    until("the hub", || (0..4).all(|i| state(i).online));
+    assert_eq!([0, 1, 2, 3].map(|i| state(i).role), ["owner", "editor", "contributor", "reader"]);
+    assert_eq!([0, 1, 2, 3].map(|i| paper(i).writable().is_ok()), [true, true, false, false]);
+    assert_eq!([0, 1, 2, 3].map(|i| paper(i).may_add().is_ok()), [true, true, true, false]);
+
+    // One who adds rows adds one, by the form.
+    let how = Entry { language: Language::En, column: "Column".into(), lenient: false };
+    people[2].with(|b| {
+        let view = b.view(sheet)?.0;
+        b.write_row(view, None, &[(c[0], Some("from Cili".into()))].into(), &how)
+    });
+    let texts_of = |i: usize| {
+        people[i].with(|b| {
+            let view = b.view(sheet)?.0;
+            Ok(b.rows(view, 0, 9)?.into_iter().map(|r| r.1[0].clone()).collect::<Vec<_>>())
+        })
+    };
+    until("the row", || (0..4).all(|i| texts_of(i).last() == Some(&Some("from Cili".into()))));
+    even(&people);
+    assert!(people[2].with(|b| b.unsent()).is_empty());
+
+    // A program that does not ask itself is refused by the hub, and what was there is back.
+    people[3].with(|b| b.change(&set(sheet, rows[0], c[0], "Dani's")));
+    even(&people);
+    let asks = people[3].with(|b| b.unsent());
+    assert_eq!(
+        (asks.len(), asks[0].what, asks[0].mine[0].1.as_deref()),
+        (1, "role", Some("Dani's")),
+        "{asks:?}"
+    );
+    people[3].with(|b| b.answer_unsent(&[(asks[0].id.clone(), None)], false));
+    // Another role holds while it is open.
+    host.set_role(book, ids[3], Role::Editor).unwrap();
+    until("the role", || paper(3).writable().is_ok() && state(3).role == "editor");
+    people[3].with(|b| b.change(&set(sheet, rows[0], c[0], "Dani's")));
+    until("the value", || texts_of(1)[0].as_deref() == Some("Dani's"));
+
+    // Two meet in a cell: who comes second is told who was first, and when.
+    host.close();
+    until("being alone", || (0..4).all(|i| !state(i).online));
+    people[0].with(|b| b.change(&set(sheet, rows[1], c[0], "Anna's")));
+    host.open(at).unwrap();
+    until("the first", || texts_of(1)[1].as_deref() == Some("Anna's"));
+    // Written upon what was there before, as one that was away does.
+    people[1].live().pause(&paper(1), true).unwrap();
+    until("the pause", || trouble(1) == "paused");
+    people[1].with(|b| b.change(&set(sheet, rows[2], c[0], "Bea's")));
+    until("waiting", || state(1).waiting == 1);
+    people[0].with(|b| b.change(&set(sheet, rows[2], c[0], "first")));
+    until("the others", || texts_of(3)[2].as_deref() == Some("first"));
+    assert_eq!(texts_of(1)[2].as_deref(), Some("Bea's"));
+    // With nothing to send either, it is on again at once.
+    people[3].live().pause(&paper(3), true).unwrap();
+    until("the pause", || trouble(3) == "paused");
+    people[0].with(|b| b.change(&set(sheet, rows[0], c[1], "77")));
+    until("the change there", || state(0).waiting == 0);
+    let start = Instant::now();
+    people[3].live().pause(&paper(3), false).unwrap();
+    until("going on", || state(3).online);
+    assert!(start.elapsed() < Duration::from_secs(5));
+    people[1].live().pause(&paper(1), false).unwrap();
+    even(&people);
+    let asks = people[1].with(|b| b.unsent());
+    let by = asks[0].by.as_ref().unwrap();
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as i64;
+    assert_eq!((asks.len(), by.0.as_deref()), (1, Some("Anna")));
+    assert!((now - by.1).abs() < 60_000, "{by:?}");
+    people[1].with(|b| b.answer_unsent(&[(asks[0].id.clone(), None)], false));
+
+    // What was locked meanwhile stays, and that is told.
+    people[1].live().pause(&paper(1), true).unwrap();
+    until("the pause", || trouble(1) == "paused");
+    people[1].with(|b| b.change(&set(sheet, rows[1], c[0], "too late")));
+    people[0].with(|b| {
+        let view = b.view(sheet)?.0;
+        let one = Area { top: 1, left: 0, bottom: 2, right: 1 };
+        b.set_style(view, one, Level::Cells, &[("locked".to_string(), Some("true".to_string()))].into())
+    });
+    until("the lock there", || state(0).waiting == 0 && people[0].with(|b| b.sync_waiting()) == 0);
+    people[1].live().pause(&paper(1), false).unwrap();
+    even(&people);
+    let asks = people[1].with(|b| b.unsent());
+    assert_eq!((asks.len(), asks[0].what), (1, "locked"), "{asks:?}");
+    people[1].with(|b| b.answer_unsent(&[(asks[0].id.clone(), None)], false));
+
+    // Who changed what.
+    let mut ask = people[1].with(|b| b.log_of(Some(sheet), Some(rows[0]), Some(c[0])));
+    ask["do"] = "log".into();
+    let is = people[1].way.manage(&ask).unwrap();
+    let told = people[1].with(|b| b.logged(is.as_array().unwrap()));
+    assert_eq!(told.len(), 1, "{told:?}");
+    assert_eq!((&told[0]["who"], &told[0]["did"]), (&"Dani".into(), &"cells".into()));
+    assert_eq!(told[0]["cells"][0]["is"], "Dani's");
+
+    // The end: those who are there hear of it, one who is not finds out.
+    people[3].live().stop();
+    host.let_go(book).unwrap();
+    until("the end", || (0..3).all(|i| trouble(i) == "ended"));
+    assert!((0..3).all(|i| paper(i).may_add().is_err() && !state(i).online));
+    assert!(host.is_idle());
+    let mut people = people;
+    people[3].again();
+    until("the end", || people[3].live().state(0, Duration::ZERO).1.trouble.as_deref() == Some("ended"));
 }

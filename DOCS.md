@@ -271,11 +271,19 @@ with 30 days of history), and backups (`backups/<id>/<day>.ncwb`, the last 14). 
 
 - **`to_share`** gives a link by which somebody brings one workbook here and becomes its owner (`share::reach::bring`): its file is sent over the same port, and refused if it
   is more than a workbook's data. What was not finished is thrown away at the next start.
-- **An owner manages it from their own device** (`Way::manage`), wherever the hub is: `people`, `add`, `invite`, `drop_person`, `drop_device`. The last owner's last device stays.
+- **An owner manages it from their own device** (`Way::manage`), wherever the hub is: `people`, `add`, `invite`, `role`, `drop_person`, `drop_device`, `end`.
+  The last owner's last device stays, and there is always an owner. `log` is for editors too.
 - **`add`, `invite`, `people`, `drop_device`, `drop_person`** are who it is shared with. `invite` gives a link for one more device of a person's; it works once, for 7 days,
   and an earlier one not used yet stops working. The hub keeps only the SHA-256 of its code.
 - **`share::reach::join`** uses a link. The device makes its private key itself and sends only the public half; the hub's answer is a certificate for it. If the answer is
   lost, the same device gets it again; another device does not.
+- **Roles** are rights in the database, so they hold whatever program a device runs: owners and editors write everywhere, a contributor only adds to the sheets, a reader reads.
+  `role` holds at once, in a session that is open too.
+- **The hub sees to two things by triggers** (`share::guard`), which run with its own rights. `wb_log` holds who changed what and when: what was typed, not what was computed, texts
+  cut at 1000 letters, for a year (`shorten`). It is not synced; a device asks for a part of it (`share.log`). And a cell or row that is locked is not changed or deleted (`WB001`).
+  Locks of whole columns and sheets guard their cells; that a column itself is not renamed or deleted, the program sees to.
+- **`let_go`** ends sharing a workbook: devices that are connected are told, and get a second and a half to hear it; those that are not find out when they next ask,
+  as long as the hub is open for another workbook: after the last one the port is closed, and to them it is only out of reach.
 - **`back_up`, `go_back`**: a backup is a workbook's file with its users in it, so their devices come in after it is put back.
 
 ### Its door
@@ -306,7 +314,8 @@ answers go through the workbook's own session (`Workbook::sync_request`, `sync_t
 - **What is only computed** is computed by each device; only where what a formula reads has changed, not where its result has, or two devices would answer each other for ever.
 - **A hub that went back to a backup** is another state (`wb_state`): devices ask for everything anew, and what they have not sent yet goes there.
 - **What was not taken** (`Workbook::unsent`) is read from `wb_lost`, the values that came second, and from nucleus's `nc_sync_refused`. What nobody has to be asked about is let
-  go: the order of rows, looks, and computed values.
+  go: the order of rows, looks, and computed values. `by` says who was first and when (`wb_who`); what was refused is `locked` or `role`.
+- **`Paper`** knows the role as the hub last told it, and refuses at once what the hub would. Shut out (`out`) or not shared any more (`ended`), it is a copy to be looked at.
 
 | Command | |
 |---|---|
@@ -314,9 +323,11 @@ answers go through the workbook's own session (`Workbook::sync_request`, `sync_t
 | `share.join` | by a `link`, as `person` on `machine`: the number of the workbook opened |
 | `share.bring` | shares a copy of `book` at the hub of `link`, called `name`; the number of the shared one |
 | `share.list`, `share.open`, `share.forget` | those on this computer, by `id` |
-| `share.state` | how it stands with the hub, once that is not version `seen`: `online`, `waiting`, `asks`, `arrived`, `trouble` (`shut_out`) |
+| `share.state` | how it stands with the hub, once that is not version `seen`: `online`, `waiting`, `asks`, `arrived`, `role`, `trouble` (`paused`, `out`, `ended`, or why it failed) |
 | `share.take` | takes in what has `arrived`; whether anything changed |
 | `share.unsent`, `share.answer` | what of one's own is not in it; answers `which` of them, each with the value shown, `over` or not |
+| `share.pause` | `on`: nothing goes and comes until it is off again |
+| `share.log` | who changed what, 100 at once, the newest first: of all, or of a `sheet`, `row`, `column`; `next` is the `before` of the ones before |
 | `share.manage` | an owner's question, `ask`, as above; an invitation comes back as a link |
 | `hub.ask` | this computer's hub: `state`, `set` (`open`, `port`, `also`), `link`, `end`, `backups`, `go_back` |
 | `hub.wake` | runs it here if it is to be open and nobody does |
@@ -330,8 +341,9 @@ answers go through the workbook's own session (`Workbook::sync_request`, `sync_t
 | Test in `crates/hub/tests` | What it does |
 |---|---|
 | `join` | joining by a link alone, once; a lost answer; another workbook, another hub; shutting out a device and a person; the hub opened again, its backups |
-| `live` | three people at random, sheets, columns, rows and values, the hub away now and then, the workbook closed and opened: all have the same, and each value is in it, or was, or is asked about; a hub that goes back; a change seen by five devices with 10,000 rows |
-| `run` | the service and a window on one computer: sharing, joining, one taking over from the other, a day's backup |
+| `live` | three people at random, sheets, columns, rows and values, the hub away now and then, the workbook closed and opened: all have the same, and each value is in it, or was, or is asked about; a hub that goes back; four roles through the program, a pause, and the end; a change seen by five devices with 10,000 rows |
+| `run` | the service and a window on one computer: sharing, joining, one taking over from the other, a day's backup, and no port after the end |
+| `roles` | each role tries everything past the program, by SQL: what it may not do is refused, and nothing changes; locks; the log |
 | `door` | who is let in and who is not; closing; a lost device; silence |
 | `bad_network` | devices sync over TLS through connections that break after some bytes, and a hub closed now and then. `NET_RUNS=300 cargo test --release -p workbook-hub --test bad_network`; a failure names its `NET_SEED` |
 

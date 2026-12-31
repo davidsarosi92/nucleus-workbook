@@ -86,6 +86,8 @@ pub struct Unsent {
     pub now: Option<String>,
     /// For whoever looks into it.
     pub text: Option<String>,
+    /// Who was first, and when, in milliseconds since 1970, if that is known.
+    pub by: Option<(Option<String>, i64)>,
 }
 
 #[derive(Deserialize)]
@@ -115,7 +117,7 @@ struct Outcome {
 /// Rows as they are kept, by their ids: the place, and the values by field.
 type Rows = HashMap<Id, (Place, HashMap<String, Option<String>>)>;
 
-fn sheet_of(table: &str) -> Option<Id> {
+pub(crate) fn sheet_of(table: &str) -> Option<Id> {
     let id = table.strip_prefix("s_")?.parse::<Id>().ok()?;
     (step::table(id) == table).then_some(id)
 }
@@ -170,7 +172,7 @@ fn keep(e: &mut Engine, sheets: impl Iterator<Item = Id>) -> Result<bool, Fault>
 }
 
 /// A value as a column of `kind` holds it, from its JSON form.
-fn held_as(kind: Kind, v: Option<String>) -> Option<String> {
+pub(crate) fn held_as(kind: Kind, v: Option<String>) -> Option<String> {
     let v = v?;
     let v = if kind == Kind::Moment { v.replacen('T', " ", 1) } else { v };
     Some(kind.check(&v).unwrap_or(v))
@@ -230,13 +232,6 @@ impl Workbook {
         let sql =
             "INSERT INTO wb_meta VALUES ('hub', $1) ON CONFLICT (key) DO UPDATE SET value = excluded.value";
         e.rows(sql, &[hub]).map(drop)
-    }
-
-    /// Notes the hub's state without asking for anything anew: the copy is just made.
-    pub fn sync_from(&mut self, hub: &str) -> Result<(), Fault> {
-        let sql =
-            "INSERT INTO wb_meta VALUES ('hub', $1) ON CONFLICT (key) DO UPDATE SET value = excluded.value";
-        self.engine_mut().rows(sql, &[hub]).map(drop)
     }
 
     /// How many changes the hub has not answered yet.
@@ -415,11 +410,12 @@ impl Workbook {
 
     /// The values that came second.
     fn second(&mut self, me: &str, out: &mut Vec<Unsent>) -> Result<(), Fault> {
-        let sql = "SELECT id::text, sheet, row_id::text, col, mine, whole FROM wb_lost WHERE author = $1 ORDER BY id";
+        let sql = "SELECT id::text, sheet, row_id::text, col, mine, whole, by_name, extract(epoch FROM by_at)::bigint::text \
+                   FROM wb_lost WHERE author = $1 ORDER BY id";
         let mut drop = vec![];
         for r in self.engine_mut().rows(sql, &[me])? {
-            let [Some(id), Some(table), Some(row), Some(field), mine, Some(whole)] =
-                <[_; 6]>::try_from(r).map_err(|_| "six are asked for")?
+            let [Some(id), Some(table), Some(row), Some(field), mine, Some(whole), by, at] =
+                <[_; 8]>::try_from(r).map_err(|_| "eight are asked for")?
             else {
                 continue;
             };
@@ -480,6 +476,7 @@ impl Workbook {
                 formula,
                 now: now.1,
                 text: None,
+                by: at.and_then(|a| Some((by, a.parse::<i64>().ok()? * 1000))),
             });
         }
         for id in drop {
@@ -488,7 +485,7 @@ impl Workbook {
         Ok(())
     }
 
-    fn row_named(&mut self, sheet: Id, row: Id) -> Result<String, Fault> {
+    pub(crate) fn row_named(&mut self, sheet: Id, row: Id) -> Result<String, Fault> {
         let mut texts: Vec<Column> = self.columns(sheet).filter(|c| c.kind == Kind::Text).cloned().collect();
         texts.retain(|c| c.formula.is_none());
         let what: String = texts.iter().map(|c| format!(", t.{}::text", c.field)).collect();
@@ -520,6 +517,7 @@ impl Workbook {
                 formula: None,
                 now: None,
                 text,
+                by: None,
             };
             let Some(sheet) = sheet_of(&table) else {
                 match &table[..] {
@@ -547,9 +545,21 @@ impl Workbook {
                     continue;
                 }
                 (true, _, false) => "gone",
-                _ => "refused",
+                _ => match &code[..] {
+                    "WB001" => "locked",
+                    "42501" => "role",
+                    _ => "refused",
+                },
             };
-            let mine = if op == "delete" { vec![] } else { self.values_of(sheet.0, &seq)? };
+            let mut mine = if op == "delete" { vec![] } else { self.values_of(sheet.0, &seq)? };
+            if there && op != "delete" && what != "gone" {
+                mine = self.other_than_there(sheet.0, row, &seq, mine)?;
+                if mine.is_empty() {
+                    // Only what was computed: nobody wrote that.
+                    drop.push(seq);
+                    continue;
+                }
+            }
             let name = match there {
                 true => self.row_named(sheet.0, row)?,
                 false => {
@@ -565,6 +575,58 @@ impl Workbook {
             self.engine_mut().rows("DELETE FROM nc_sync_refused WHERE seq = $1::bigint", &[&seq])?;
         }
         Ok(())
+    }
+
+    /// Of the values written those that are not there, and those of the cells
+    /// whose own formula is another.
+    fn other_than_there(
+        &mut self,
+        sheet: Id,
+        row: Id,
+        seq: &str,
+        mine: Vec<(Id, Option<String>)>,
+    ) -> Result<Vec<(Id, Option<String>)>, Fault> {
+        let columns: Vec<Column> = self.columns(sheet).cloned().collect();
+        let fields: Vec<&str> =
+            columns.iter().flat_map(|c| [Some(&c.field[..]), c.marks.as_deref()]).flatten().collect();
+        if fields.is_empty() {
+            return Ok(vec![]);
+        }
+        let what: String = fields.iter().map(|f| format!(", t.{f}::text")).collect();
+        let now = step::look(self.engine_mut(), &step::table(sheet), &what, &[row])?;
+        let Some(now) = now.into_values().next() else { return Ok(mine) };
+        let what: Vec<String> = fields.iter().map(|f| format!("after ->> '{f}'")).collect();
+        let sql = format!("SELECT {} FROM nc_sync_refused WHERE seq = $1::bigint", what.join(", "));
+        let after = self.engine_mut().rows(&sql, &[seq])?.pop().unwrap_or_default();
+        let of = |all: &[Option<String>], f: &str| {
+            fields.iter().position(|n| *n == f).and_then(|i| all.get(i).cloned().flatten())
+        };
+        let mut out = vec![];
+        for c in &columns {
+            let formula =
+                |all| c.marks.as_ref().and_then(|m| of(all, m)).map(|m| own::parts(&m).1.to_string());
+            let (was, is) = (formula(&now), formula(&after));
+            let after = held_as(c.kind, of(&after, &c.field));
+            let typed = is.as_deref().map_or(c.formula.is_none(), str::is_empty);
+            if was != is || typed && after != of(&now, &c.field) {
+                out.push((c.id, after));
+            }
+        }
+        Ok(out)
+    }
+
+    /// Who `me` is in the workbook, as the hub last said: a role, or `ended`.
+    pub fn sync_role(&mut self) -> Result<Option<String>, Fault> {
+        let Some(me) = self.apart.as_ref().map(|a| a.me.clone()) else { return Ok(None) };
+        let e = self.engine_mut();
+        if e.rows("SELECT name FROM nc_catalog.tables WHERE name = 'wb_who'", &[])?.is_empty() {
+            return Ok(None);
+        }
+        Ok(e.rows("SELECT role FROM wb_who WHERE device = $1", &[&me])?
+            .into_iter()
+            .flatten()
+            .next()
+            .flatten())
     }
 
     /// The values of a write not taken, of the columns there are now.

@@ -25,6 +25,8 @@ String toldBy(Words words, String code, Map<String, dynamic> values, String mess
   'changed_outside' => words.errChangedOutside,
   'open_elsewhere' => words.errOpenElsewhere,
   'read_only' => words.errReadOnly,
+  'role' => words.errRole,
+  'not_shared' || 'not_shared_now' => words.errNotShared,
   'not_a_number' => words.errNotANumber,
   'not_a_date' => words.errNotADate,
   'not_a_moment' => words.errNotAMoment,

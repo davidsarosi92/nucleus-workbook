@@ -76,6 +76,8 @@ pub fn make_hub(h: &mut Client) {
 fn make_tables(h: &mut Client) {
     run(h, "CREATE TABLE s (id uuid PRIMARY KEY, a text, b text, c text, d text)");
     run(h, &merge::make_lost());
+    run(h, &merge::make_who());
+    run(h, &workbook_share::guard::make()[0]);
     run(h, "CREATE TABLE log (n bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, old json, new json)");
     run(
         h,

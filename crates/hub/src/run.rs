@@ -21,8 +21,10 @@ use crate::host::{Host, PORT, io as disk, secret};
 
 /// The longest question, and the longest answer.
 const LONGEST: u64 = 1 << 20;
-/// How often it is looked whether a day's backup is there.
-const LOOKING: Duration = Duration::from_secs(600);
+/// After how many looks at [`IDLE`] it is looked whether a day's backup is there.
+const LOOKING: u32 = 300;
+/// How often it is looked whether the port still has something to be open for.
+const IDLE: Duration = Duration::from_secs(2);
 
 /// How the hub is run, in `hub.json`.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -103,7 +105,10 @@ fn here(root: &Path) -> Result<Arc<Hub>, Fault> {
     std::thread::spawn(move || {
         loop {
             h.host.back_up_today();
-            std::thread::sleep(LOOKING);
+            for _ in 0..LOOKING {
+                std::thread::sleep(IDLE);
+                h.rest();
+            }
         }
     });
     all.insert(root.into(), Arc::clone(&hub));
@@ -119,6 +124,19 @@ impl Hub {
         } else {
             self.host.close();
             Ok(())
+        }
+    }
+
+    /// Closes the port after the last workbook was let go.
+    fn rest(&self) {
+        if self.host.is_idle() {
+            let new = {
+                let mut s = lock(&self.settings);
+                s.open = false;
+                s.clone()
+            };
+            let _ = self.settle();
+            let _ = secret(&self.root.join("hub.json"), &json!(new).to_string());
         }
     }
 
@@ -187,7 +205,11 @@ impl Hub {
                 }
                 Ok(json!(link.to_string()))
             }
-            "end" => self.host.let_go(book()?).map(|()| Value::Null),
+            "end" => {
+                self.host.let_go(book()?)?;
+                self.rest();
+                Ok(Value::Null)
+            }
             "backups" => Ok(json!(self.host.backups(book()?)?)),
             "go_back" => {
                 self.host.go_back(book()?, q["day"].as_str().unwrap_or_default()).map(|()| Value::Null)
