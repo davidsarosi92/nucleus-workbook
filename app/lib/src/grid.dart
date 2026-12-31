@@ -48,7 +48,15 @@ class CellRange {
 /// A column as the grid needs it.
 @immutable
 class GridColumn {
-  const GridColumn(this.id, this.name, {this.right = false, this.choices = const [], this.down, this.filtered = false});
+  const GridColumn(
+    this.id,
+    this.name, {
+    this.right = false,
+    this.choices = const [],
+    this.down,
+    this.filtered = false,
+    this.computed = false,
+  });
 
   /// Null: there is none here yet, and writing into it makes one.
   final String? id;
@@ -66,10 +74,16 @@ class GridColumn {
   /// Not all rows are seen, by its values.
   final bool filtered;
 
+  /// By a formula.
+  final bool computed;
+
   bool same(GridColumn o) =>
-      (id, name, right, down, filtered) == (o.id, o.name, o.right, o.down, o.filtered) &&
+      (id, name, right, down, filtered, computed) == (o.id, o.name, o.right, o.down, o.filtered, o.computed) &&
       listEquals(choices, o.choices);
 }
+
+/// What stands below a column: a value, or [wrong] why there is none.
+typedef Below = ({String text, bool wrong});
 
 /// Rows read: each its id, its cells, null where empty, and how they look if
 /// any of them has a look.
@@ -107,6 +121,9 @@ abstract class GridSource {
   void menu(Offset at, CellRange range, GridPart part);
   void rename(int column);
 
+  /// What stands below a column was clicked.
+  void menuBelow(Offset at, int column);
+
   /// The user has made a column wider or narrower.
   void widened();
 
@@ -134,6 +151,7 @@ class DataGrid extends StatefulWidget {
     this.widths,
     this.rowHeight = 26,
     this.autofocus = true,
+    this.below = const [],
   });
 
   /// Those not there yet too, at the end.
@@ -150,6 +168,9 @@ class DataGrid extends StatefulWidget {
   /// Kept from one time to the next, by the column's id.
   final Map<String, double>? widths;
   final double rowHeight;
+
+  /// By column; if there is none at all, there is no such line.
+  final List<Below?> below;
   final bool autofocus;
 
   @override
@@ -497,7 +518,9 @@ class DataGridState extends State<DataGrid> {
     final now = DateTime.now();
     final last = math.max(0, _source.rows - 1);
     final (int, int) place;
-    if (grid.headAt(at) case final column?) {
+    if (grid.belowAt(at) case final column?) {
+      return _source.menuBelow(d.globalPosition, column);
+    } else if (grid.headAt(at) case final column?) {
       place = (-1, column);
       setState(() => _pick((0, shift ? _selected.$2 : column), to: (last, column), part: .column));
       if (grid.onMenu(at)) return _source.menu(d.globalPosition, range, GridPart.column);
@@ -529,6 +552,7 @@ class DataGridState extends State<DataGrid> {
     _focus.requestFocus();
     final last = math.max(0, _source.rows - 1), wide = widget.columns.length - 1;
     GridPart part;
+    if (grid.belowAt(at) case final column?) return _source.menuBelow(d.globalPosition, column);
     if (grid.headAt(at) case final column?) {
       part = GridPart.column;
       setState(() => _pick((0, column), to: (last, column), part: .column));
@@ -682,6 +706,7 @@ class DataGridState extends State<DataGrid> {
                       corner: !widget.readOnly && _editing == null,
                       revision: widget.revision,
                       colors: colors,
+                      below: widget.below,
                     ),
                   ),
                 ),
@@ -856,6 +881,7 @@ class _GridBody extends LeafRenderObjectWidget {
     required this.corner,
     required this.revision,
     required this.colors,
+    required this.below,
   });
 
   final ViewportOffset vertical;
@@ -878,6 +904,7 @@ class _GridBody extends LeafRenderObjectWidget {
   final bool corner;
   final int revision;
   final ColorScheme colors;
+  final List<Below?> below;
 
   @override
   RenderObject createRenderObject(BuildContext context) => _RenderGrid(this);
@@ -912,6 +939,11 @@ class _RenderGrid extends RenderBox {
   bool _old = false;
 
   double get headHeight => 30;
+
+  /// Of the line below the rows; under its words there is room for the scroll bar.
+  double get footHeight => _w.below.any((b) => b != null) ? 28 + _bar : 0;
+  static const _bar = 12.0;
+  double get _bottom => size.height - footHeight;
   double get gutter => math.max(44, '${_w.rows}'.length * 8.0 + 16);
 
   void update(_GridBody w) {
@@ -929,7 +961,10 @@ class _RenderGrid extends RenderBox {
     } else if (old.revision != w.revision) {
       _old = true;
     }
-    if (old.rows != w.rows || widths || old.frozen != w.frozen || old.rowHeight != w.rowHeight) markNeedsLayout();
+    final foot = old.below.any((b) => b != null) != w.below.any((b) => b != null);
+    if (old.rows != w.rows || foot || widths || old.frozen != w.frozen || old.rowHeight != w.rowHeight) {
+      markNeedsLayout();
+    }
     markNeedsPaint();
   }
 
@@ -987,7 +1022,7 @@ class _RenderGrid extends RenderBox {
   @override
   void performLayout() {
     size = constraints.biggest;
-    final height = math.max(0.0, size.height - headHeight);
+    final height = math.max(0.0, size.height - headHeight - footHeight);
     _w.vertical.applyViewportDimension(height);
     _w.vertical.applyContentDimensions(0, math.max(0, _w.rows * _w.rowHeight - height));
     final width = math.max(0.0, size.width - gutter);
@@ -1037,7 +1072,7 @@ class _RenderGrid extends RenderBox {
         : v > to
         ? math.min(60, v - to)
         : 0;
-    return (past(p.dx, gutter, size.width - 2), past(p.dy, headHeight, size.height - 2));
+    return (past(p.dx, gutter, size.width - 2), past(p.dy, headHeight, _bottom - 2));
   }
 
   int? _columnAt(double x) {
@@ -1054,7 +1089,7 @@ class _RenderGrid extends RenderBox {
   /// The cell there, or the last one in that direction.
   (int, int)? nearest(Offset p) {
     if (_w.columns.isEmpty) return null;
-    final y = p.dy.clamp(headHeight, size.height - 1);
+    final y = p.dy.clamp(headHeight, math.max(headHeight, _bottom - 1));
     final row = ((y - headHeight + _w.vertical.pixels) ~/ _w.rowHeight).clamp(0, _w.rows - 1);
     final x = p.dx.clamp(gutter, math.max(gutter, size.width - 1)).toDouble();
     return (row, _columnAt(x) ?? _w.columns.length - 1);
@@ -1076,11 +1111,18 @@ class _RenderGrid extends RenderBox {
     return i != null && _w.columns[i].id != null && p.dx >= _left(i) + _w.widths[i] - 20;
   }
 
+  /// The column below which it is, in the line there.
+  int? belowAt(Offset p) {
+    final i = p.dy >= _bottom ? _columnAt(p.dx) : null;
+    return i != null && _w.columns[i].id != null ? i : null;
+  }
+
   int? headAt(Offset p) => p.dy < headHeight ? _columnAt(p.dx) : null;
 
   int? rowAt(Offset p) => p.dx < gutter && p.dy >= headHeight ? _row(p.dy) : null;
 
   int? _row(double y) {
+    if (y >= _bottom) return null;
     final row = (y - headHeight + _w.vertical.pixels) ~/ _w.rowHeight;
     return row < _w.rows ? row : null;
   }
@@ -1147,7 +1189,7 @@ class _RenderGrid extends RenderBox {
   }
 
   static double _signsWidth(GridColumn c) =>
-      c.id == null ? 0 : 14.0 * (1 + (c.down == null ? 0 : 1) + (c.filtered ? 1 : 0));
+      c.id == null ? 0 : 14.0 * (1 + (c.down == null ? 0 : 1) + (c.filtered ? 1 : 0) + (c.computed ? 1 : 0));
 
   ui.Paragraph _sign(GridColumn c) {
     ui.TextStyle style(Color color) =>
@@ -1157,6 +1199,7 @@ class _RenderGrid extends RenderBox {
       ..addText(String.fromCharCode(icon.codePoint))
       ..pop();
     final b = ui.ParagraphBuilder(ui.ParagraphStyle(maxLines: 1, fontSize: 14));
+    if (c.computed) add(b, Icons.functions, _w.colors.outline);
     if (c.down case final down?) add(b, down ? Icons.arrow_downward : Icons.arrow_upward, _w.colors.primary);
     if (c.filtered) add(b, Icons.filter_alt, _w.colors.primary);
     if (c.id != null) add(b, Icons.arrow_drop_down, _w.colors.outline);
@@ -1166,7 +1209,8 @@ class _RenderGrid extends RenderBox {
   /// A cell of one line. A number that does not fit is not cut, as it would
   /// read as another.
   ui.Paragraph _cell(String v, int c, CellLook? look) {
-    final right = _w.columns[c].right;
+    // Words why there is no number stand in the place of one.
+    final right = _w.columns[c].right && look?.set['align'] != 'left';
     final p = look == null
         ? _text(v.replaceAll('\n', '↵'), _w.widths[c], _w.colors.onSurface, right: right)
         : _styled(v, c, look);
@@ -1246,7 +1290,7 @@ class _RenderGrid extends RenderBox {
     canvas.drawRect(Offset.zero & size, Paint()..color = c.surface);
     final top = _w.vertical.pixels;
     final first = math.max(0, top ~/ h);
-    final last = math.min(_w.rows, ((top + size.height - headHeight) / h).ceil());
+    final last = math.min(_w.rows, ((top + _bottom - headHeight) / h).ceil());
     // One more above: its lower border may be on the edge.
     if (first < last && _w.columns.isNotEmpty) _fetch(math.max(0, first - 1), last);
     final line = Paint()
@@ -1424,6 +1468,41 @@ class _RenderGrid extends RenderBox {
     canvas.restore();
     canvas.drawRect(Rect.fromLTWH(0, 0, gutter, headHeight), head);
     canvas.drawLine(Offset(0, headHeight), Offset(size.width, headHeight), line);
+    if (footHeight > 0) {
+      final y = _bottom;
+      canvas.drawRect(Rect.fromLTRB(0, y, size.width, size.height), head);
+      void foot(int from, int to) {
+        for (var i = from; i < to && i < _w.below.length; i++) {
+          final x = _left(i), b = _w.below[i];
+          if (x + _w.widths[i] < gutter || x > size.width) continue;
+          canvas.drawLine(Offset(x + _w.widths[i], y), Offset(x + _w.widths[i], size.height), line);
+          if (b == null) continue;
+          final right = _w.columns[i].right && !b.wrong;
+          final p = _text(b.text, _w.widths[i], b.wrong ? c.error : c.onSurface, right: right, strong: true);
+          canvas.drawParagraph(p, Offset(x + 7, y + (footHeight - _bar - p.height) / 2));
+          p.dispose();
+        }
+      }
+
+      canvas.save();
+      canvas.clipRect(Rect.fromLTRB(gutter, y, size.width, size.height));
+      foot(frozen, _w.columns.length);
+      if (frozen > 0) {
+        canvas.drawRect(Rect.fromLTRB(gutter, y, _stay, size.height), head);
+        foot(0, frozen);
+      }
+      canvas.restore();
+      final sign = _text('Σ', gutter, c.onSurfaceVariant, right: true, strong: true);
+      canvas.drawParagraph(sign, Offset(7, y + (footHeight - _bar - sign.height) / 2));
+      sign.dispose();
+      canvas.drawLine(
+        Offset(0, y),
+        Offset(size.width, y),
+        Paint()
+          ..color = c.outline
+          ..strokeWidth = 1.5,
+      );
+    }
     canvas.restore();
   }
 }

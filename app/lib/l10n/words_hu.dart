@@ -1200,4 +1200,165 @@ class WordsHu extends Words {
   @override
   String get errSameSheet =>
       'A fájl két munkalapja ugyanarra a munkalapra kerülne.';
+
+  @override
+  String get formulaOver => 'Képlet az egész oszlopra?';
+
+  @override
+  String formulaOverText(int n, String name) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other:
+          'A(z) „$name” oszlop $n cellájában már van érték. A képlet ezek helyére lép. Visszavonással visszajönnek.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get formulaReplace => 'Lecserélés képletre';
+
+  @override
+  String get keepValues => 'Képlet helyett az értékei';
+
+  @override
+  String get belowColumn => 'Összegzés az oszlop alatt…';
+
+  @override
+  String get belowSum => 'Összeg';
+
+  @override
+  String get belowAverage => 'Átlag';
+
+  @override
+  String get belowMin => 'Legkisebb';
+
+  @override
+  String get belowMax => 'Legnagyobb';
+
+  @override
+  String get belowMedian => 'Középső érték';
+
+  @override
+  String get belowCount => 'Kitöltött cellák száma';
+
+  @override
+  String get belowOwn => 'Saját képlet…';
+
+  @override
+  String get belowOwnTitle => 'Képlet az oszlop alatt';
+
+  @override
+  String get belowSeen => 'Csak a látható sorokból';
+
+  @override
+  String get belowEvery => 'Minden sorból';
+
+  @override
+  String get belowNone => 'Semmi';
+
+  @override
+  String errComputed(String name) {
+    return 'Ezt az oszlopot képlet számolja: „$name”. A képletet = jellel kezdve írhatod át.';
+  }
+
+  @override
+  String errNoValue(String why) {
+    return 'Nincs eredménye: $why';
+  }
+
+  @override
+  String errCircle(String way) {
+    return 'A képlet önmagára épülne: $way';
+  }
+
+  @override
+  String errWrongType(String needs, String got) {
+    return 'Ide $needs kell, de ez $got.';
+  }
+
+  @override
+  String errMixed(String one, String other) {
+    return 'Ezek nem lehetnek együtt: $one és $other.';
+  }
+
+  @override
+  String get typeNothing => 'semmi';
+
+  @override
+  String get typeText => 'szöveg';
+
+  @override
+  String get typeNumber => 'szám';
+
+  @override
+  String get typeDate => 'dátum';
+
+  @override
+  String get typeMoment => 'dátum és idő';
+
+  @override
+  String get typeTruth => 'igen vagy nem';
+
+  @override
+  String get errColumnGone =>
+      'Egy oszlop, amelyre a képlet épül, már nincs meg.';
+
+  @override
+  String get errNeedsSum =>
+      'Az oszlop alatt sok sor van: tedd egy összegző függvénybe, például SZUM(…).';
+
+  @override
+  String get errRowsTwice => 'Egy összegzésen belül nem lehet másik összegzés.';
+
+  @override
+  String get errOneColumn => 'Itt a függvény egyetlen oszlopot vár.';
+
+  @override
+  String get errFormulaLong => 'A képlet túl hosszú.';
+
+  @override
+  String get errFormulaEnds => 'A képlet túl korán ér véget.';
+
+  @override
+  String get errSemicolon => 'Az értékek között pontosvessző áll ( ; ).';
+
+  @override
+  String get errUnexpected => 'Ez itt nem állhat.';
+
+  @override
+  String get errFormulaDeep => 'Túl sok rész van egymásba ágyazva.';
+
+  @override
+  String get errOpenText => 'Egy szöveg végéről hiányzik az idézőjel.';
+
+  @override
+  String get errOpenName =>
+      'Egy oszlopnév végéről hiányzik a szögletes zárójel.';
+
+  @override
+  String get errOpenBracket => 'Egy zárójel nincs bezárva.';
+
+  @override
+  String get errNumberLong => 'Egy számnak túl sok számjegye van.';
+
+  @override
+  String errNoSuchName(String name) {
+    return 'Nincs „$name” nevű oszlop.';
+  }
+
+  @override
+  String get errElsewhere =>
+      'Más sorokra és munkalapokra még nem lehet hivatkozni.';
+
+  @override
+  String errNoSuchFunction(String name) {
+    return 'Nincs „$name” nevű függvény.';
+  }
+
+  @override
+  String get errArgumentsFew => 'A függvénynek több értékre van szüksége.';
+
+  @override
+  String get errArgumentsMany => 'A függvény ennyi értéket nem fogad.';
 }

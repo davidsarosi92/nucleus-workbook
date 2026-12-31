@@ -60,6 +60,19 @@ pub struct Sql {
     pub gives: Type,
 }
 
+impl Sql {
+    /// Of a column that is written into.
+    pub(crate) fn of_field(field: &str) -> Self {
+        Self { value: format!("t.{field}"), why: "NULL::text".into(), gives: Type::Nothing }
+    }
+
+    /// Of a formula that cannot be computed any more.
+    pub(crate) fn none(code: &str) -> Self {
+        let why = super::words::code(&super::words::from_code(code));
+        Self { value: "NULL::text".into(), why: format!("'{why}'::text"), gives: Type::Nothing }
+    }
+}
+
 /// Whether a node takes many rows, given the place it stands in.
 pub fn takes_rows(n: &Node) -> bool {
     matches!(&n.what, What::Call(f, all) if f.rows.is_some() && all.iter().any(has_rows))

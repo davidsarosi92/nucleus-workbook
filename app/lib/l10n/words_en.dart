@@ -1229,4 +1229,164 @@ class WordsEn extends Words {
   @override
   String get errSameSheet =>
       'Two of the file’s sheets would go into the same sheet.';
+
+  @override
+  String get formulaOver => 'A formula for the whole column?';
+
+  @override
+  String formulaOverText(int n, String name) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other:
+          '$n cells of “$name” hold values already. The formula takes their place. Undo brings them back.',
+      one:
+          '1 cell of “$name” holds a value already. The formula takes its place. Undo brings it back.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get formulaReplace => 'Replace with the formula';
+
+  @override
+  String get keepValues => 'Its values instead of the formula';
+
+  @override
+  String get belowColumn => 'Sum below the column…';
+
+  @override
+  String get belowSum => 'Sum';
+
+  @override
+  String get belowAverage => 'Average';
+
+  @override
+  String get belowMin => 'Smallest';
+
+  @override
+  String get belowMax => 'Largest';
+
+  @override
+  String get belowMedian => 'Median';
+
+  @override
+  String get belowCount => 'Number of filled cells';
+
+  @override
+  String get belowOwn => 'A formula of your own…';
+
+  @override
+  String get belowOwnTitle => 'A formula below the column';
+
+  @override
+  String get belowSeen => 'Of the rows seen only';
+
+  @override
+  String get belowEvery => 'Of every row';
+
+  @override
+  String get belowNone => 'Nothing';
+
+  @override
+  String errComputed(String name) {
+    return 'A formula computes this column: “$name”. Begin with = to change the formula.';
+  }
+
+  @override
+  String errNoValue(String why) {
+    return 'It has no result: $why';
+  }
+
+  @override
+  String errCircle(String way) {
+    return 'The formula would need itself: $way';
+  }
+
+  @override
+  String errWrongType(String needs, String got) {
+    return 'This has to be $needs, but it is $got.';
+  }
+
+  @override
+  String errMixed(String one, String other) {
+    return 'These do not go together: $one and $other.';
+  }
+
+  @override
+  String get typeNothing => 'nothing';
+
+  @override
+  String get typeText => 'a text';
+
+  @override
+  String get typeNumber => 'a number';
+
+  @override
+  String get typeDate => 'a date';
+
+  @override
+  String get typeMoment => 'a date and time';
+
+  @override
+  String get typeTruth => 'yes or no';
+
+  @override
+  String get errColumnGone => 'A column the formula needs is gone.';
+
+  @override
+  String get errNeedsSum =>
+      'Below the column there are many rows: put it into a function such as SUM(…).';
+
+  @override
+  String get errRowsTwice => 'A sum cannot stand within another sum.';
+
+  @override
+  String get errOneColumn => 'The function takes a single column here.';
+
+  @override
+  String get errFormulaLong => 'The formula is too long.';
+
+  @override
+  String get errFormulaEnds => 'The formula ends too early.';
+
+  @override
+  String get errSemicolon => 'Values are separated by a comma ( , ).';
+
+  @override
+  String get errUnexpected => 'This cannot stand here.';
+
+  @override
+  String get errFormulaDeep => 'Too many parts stand within one another.';
+
+  @override
+  String get errOpenText => 'A text has no closing quotation mark.';
+
+  @override
+  String get errOpenName => 'A column’s name has no closing bracket.';
+
+  @override
+  String get errOpenBracket => 'A bracket is not closed.';
+
+  @override
+  String get errNumberLong => 'A number has too many digits.';
+
+  @override
+  String errNoSuchName(String name) {
+    return 'There is no column “$name”.';
+  }
+
+  @override
+  String get errElsewhere => 'Other rows and sheets cannot be used yet.';
+
+  @override
+  String errNoSuchFunction(String name) {
+    return 'There is no function “$name”.';
+  }
+
+  @override
+  String get errArgumentsFew => 'The function needs more values.';
+
+  @override
+  String get errArgumentsMany => 'The function does not take so many values.';
 }

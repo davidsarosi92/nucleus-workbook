@@ -242,6 +242,8 @@ pub fn put(own: Own, l: Language, b: &mut Workbook) -> Result<(), Fault> {
                 kind: c.kind,
                 field,
                 rules,
+                formula: None,
+                below: None,
             }));
             look.widths.insert(id, c.width);
             if !c.style.is_empty() {

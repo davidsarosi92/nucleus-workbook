@@ -36,14 +36,18 @@ in `with`, what the window needs besides to say it in the user's language.
 | `desk.left` | what killed programs left unsaved; `desk.forget` a `left` throws one away |
 | `desk.recent`, `desk.settings`, `desk.set` a `name` to a `value` | files opened lately; what the user set |
 | `desk.at` a `folder` | the data is kept there: for tests, as is `NUCLEUS_WORKBOOK_DATA` in the environment |
+| `desk.clock` with `ahead` | how many minutes the user's clock is before the world's, for `TODAY` and `NOW` |
 | `formula.functions` in a `language` | the register: each function's `id`, `name`, `english` name, `category`, `text`, `params`, an `example`, and whether it takes many `rows` |
 | `formula.read` of a `text` in a `language`, on a `sheet`, as the formula of a `column` or null, or as a `summary` | as it is `stored`, in no language, and what kind it `gives`; or a code with the place in the text, `at` and `length`. The window does not use formulas yet |
 | `formula.show` of one `stored`, on a `sheet`, in a `language` | as its user reads it |
+| `view.formula` of a `text` at a `row`, `column`, `over` or not | writes it: into the cell what it gives if it names no column, else it is the column's. Code `column_has_values`: only `over` puts it over what was typed |
+| `view.below` in a `language` | for each column seen what stands below it, or `null`: as it is `shown`, or `why` there is nothing, the formula's `text`, and whether it is of `every` row. The workbook can be written into meanwhile |
 | `view.open` on a `sheet` | a `view`, and the `count` of its rows |
 | `view.rows` of a `view`, `from`, `count` | the `count` of all rows, and the `rows` asked: each its id, then its values as texts in the order of the columns, `null` where empty |
 | `view.find` a `row` | which one it is in the view |
 | `view.close` | |
 | `view.rows` with a `language` (`hu`, `en`) and a `limit` | the same as they are shown, cut after so many characters |
+| the same | also `reasons`: which row and column of those asked has no result, a code, and why in words |
 | `view.enter` of `cells` at a `top`, `left` | writes a block; rows and columns beyond the last are made |
 | `view.paste` of a `text` at an area `at` | the area it went to |
 | `view.fill` of an area `to` from one in it, `from` | numbers and days go on by their steps, the rest is repeated |
@@ -97,6 +101,7 @@ emptied, or deleted with its row, column or sheet (`locked_cells`); undoing goes
 | `wb_field` | every column of the sheets' tables |
 | `wb_view` | ways of looking at a sheet, by name, and how it was last looked at |
 | `wb_source` | for a sheet that was imported, the file's columns and which one of its own each became |
+| `wb_formula` | the formula of a column, and the one below it, in no language. What they give is not kept |
 | `wb_style` | how things look: a row for whatever has something set, a column for each property |
 | `s_…` | a sheet: `id` (UUID, version 7), `place` (a number with room before and after it), and a `c_…` for each column |
 

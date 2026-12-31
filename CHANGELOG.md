@@ -10,6 +10,8 @@ What a user or a program built on this one will notice. There is no release yet.
 - Rows sorted in the order of a Hungarian or English dictionary, and filtered; finding and replacing; ways of looking at a sheet kept by name.
 - Cells, rows, columns and sheets formatted: letters, colours for the light and the dark window, borders, alignment, decimals, currencies, per cent, forms of dates. A narrower setting wins over a wider one, and the bar tells where each comes from.
 - Cells can be locked against a slip.
+- A formula begins with `=` and is the whole column's, for new rows too: `=Price*Quantity`, in Hungarian or English. A row that cannot be computed says why, and the others have their values. Where values were typed already it is asked first; `=2*350` only writes 700.
+- Below the rows a line sums the columns: of the rows seen or of every one, by a menu or a formula of one's own.
 - Excel, CSV and JSON files opened as a new workbook or imported into one, after a preview: which sheets, which row has the names, what each column holds, and what does not come over.
 - Before an import it is shown what is out of the ordinary: numbers written as text, dates in two forms, repeated rows, values far from the rest, gaps in a full column.
 - A file imported again goes into the sheet it went into before, after a look at what is new, what changed and what is no longer in it. Own columns stay.
@@ -26,5 +28,5 @@ What a user or a program built on this one will notice. There is no release yet.
 - For programs built on this one: `workbook_hub::Door`, by which devices reach a hub over TLS 1.3 with certificates, and `workbook_share::reach`, their way there.
 - For programs built on this one: `workbook_share::merge`, by which two people's changes of different cells of a row both stay.
 - For programs built on this one: `workbook_exchange`, files of other programs in and out, `Workbook::bring`, whole sheets put in as one change, and `Workbook::bring_all`, also into sheets that are there.
-- For programs built on this one: `workbook_book::formula`, formulas read and written in English and Hungarian and computed by nucleus, with 39 functions. They are not in the window yet.
+- For programs built on this one: `workbook_book::formula`, formulas read and written in English and Hungarian and computed by nucleus, with 39 functions.
 - Programs built on this one add their parts to the core and to the window.

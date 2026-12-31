@@ -48,7 +48,40 @@ String toldBy(Words words, String code, Map<String, dynamic> values, String mess
   'not_json' => words.errNotJson(values['line'] as int),
   'too_many_rows' => words.errTooManyRows('${values['name']}', values['limit'] as int),
   'rule_does_not_fit' => words.errRule,
+  'computed' => words.errComputed('${values['name'] ?? ''}'),
+  'no_value' => words.errNoValue('${values['why']}'),
+  'circle' => words.errCircle((values['names'] as List? ?? const []).join(' → ')),
+  'wrong_type' => words.errWrongType(_type(words, values['needs']), _type(words, values['is'])),
+  'mixed_types' => words.errMixed(_type(words, values['one']), _type(words, values['other'])),
+  'no_column' => words.errColumnGone,
+  'needs_sum' => words.errNeedsSum,
+  'rows_twice' => words.errRowsTwice,
+  'one_column' => words.errOneColumn,
+  'formula_long' => words.errFormulaLong,
+  'formula_ends' => words.errFormulaEnds,
+  'semicolon' => words.errSemicolon,
+  'unexpected' => words.errUnexpected,
+  'formula_deep' => words.errFormulaDeep,
+  'open_text' => words.errOpenText,
+  'open_name' => words.errOpenName,
+  'open_bracket' => words.errOpenBracket,
+  'number_long' => words.errNumberLong,
+  'no_such_name' => words.errNoSuchName('${values['name']}'),
+  'elsewhere' => words.errElsewhere,
+  'no_such_function' => words.errNoSuchFunction('${values['name']}'),
+  'arguments' => values['few'] == true ? words.errArgumentsFew : words.errArgumentsMany,
   _ => words.errOther(message),
+};
+
+/// What a part of a formula is, within a sentence.
+String _type(Words words, Object? name) => switch (name) {
+  'nothing' => words.typeNothing,
+  'text' || 'choice' => words.typeText,
+  'number' => words.typeNumber,
+  'date' => words.typeDate,
+  'moment' => words.typeMoment,
+  'truth' => words.typeTruth,
+  _ => '$name',
 };
 
 /// A limit in the user's language.

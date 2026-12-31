@@ -11,6 +11,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
+use crate::computed::set_ahead;
 use crate::desk::{Desk, Paper, data_folder};
 use crate::fault::Fault;
 use crate::formula;
@@ -125,12 +126,21 @@ pub fn register(r: &mut Registry) -> Result<(), Taken> {
     let o = Arc::clone(&open);
     r.command("book.describe", move |q| {
         let paper = o.get(q)?;
-        let mut d = paper.with(|b| Ok(b.describe()))?;
+        let mut d = paper.with(|b| {
+            if let Some(l) = arg::<Option<Language>>(q, "language")? {
+                b.speak(l);
+            }
+            Ok(b.describe())
+        })?;
         d["file"] = paper.describe()?;
         Ok(d)
     })?;
     r.command("desk.at", |q| {
         *lock(&ELSEWHERE) = arg(q, "folder")?;
+        Ok(Value::Null)
+    })?;
+    r.command("desk.clock", |q| {
+        set_ahead(arg(q, "ahead")?);
         Ok(Value::Null)
     })?;
     r.command("desk.left", |_| Ok(json!(desk()?.left()?)))?;
@@ -159,6 +169,7 @@ pub fn register(r: &mut Registry) -> Result<(), Taken> {
         let keep = paper.writable().is_ok();
         paper.with(|b| {
             let view = arg(q, "view")?;
+            b.speak(arg(q, "language")?);
             let count = b.look(view, arg(q, "look")?, arg(q, "language")?)?;
             if keep {
                 b.keep_look(view)?;
@@ -170,12 +181,21 @@ pub fn register(r: &mut Registry) -> Result<(), Taken> {
     r.command("formula.functions", |q| Ok(formula::describe(arg(q, "language")?)))?;
 
     // Each of an open workbook; those that change it are for one that is not read only.
+    let o = Arc::clone(&open);
+    r.command("view.below", move |q| {
+        let asked = o.get(q)?.with(|b| {
+            b.speak(arg(q, "language")?);
+            b.ask_below(arg(q, "view")?)
+        })?;
+        Ok(json!(asked.answer()?))
+    })?;
     let mut on = |name: &'static str, f: fn(&mut Workbook, &Value) -> Result<Value, Fault>| {
         let o = Arc::clone(&open);
         r.command(name, move |q| {
             let paper = o.get(q)?;
             let changes = [
                 "enter",
+                "formula",
                 "paste",
                 "fill",
                 "empty",
@@ -190,7 +210,12 @@ pub fn register(r: &mut Registry) -> Result<(), Taken> {
             if name.starts_with("book.") || changes.iter().any(|c| name.strip_prefix("view.") == Some(c)) {
                 paper.writable()?;
             }
-            paper.with(|b| f(b, q))
+            paper.with(|b| {
+                if let Some(l) = arg::<Option<Language>>(q, "language")? {
+                    b.speak(l);
+                }
+                f(b, q)
+            })
         })
     };
     on("book.change", |b, q| Ok(json!({"new": b.change(&arg(q, "change")?)?})))?;
@@ -221,6 +246,18 @@ pub fn register(r: &mut Registry) -> Result<(), Taken> {
         let cells: Vec<Vec<Option<String>>> = arg(q, "cells")?;
         b.enter(arg(q, "view")?, arg(q, "top")?, arg(q, "left")?, &cells, &arg(q, "how")?)
             .map(|()| Value::Null)
+    })?;
+    on("view.formula", |b, q| {
+        let text: String = arg(q, "text")?;
+        b.enter_formula(
+            arg(q, "view")?,
+            arg(q, "row")?,
+            arg(q, "column")?,
+            &text,
+            &arg(q, "how")?,
+            q["over"] == true,
+        )
+        .map(|()| Value::Null)
     })?;
     on("view.paste", |b, q| {
         let text: String = arg(q, "text")?;
@@ -298,6 +335,10 @@ pub fn register(r: &mut Registry) -> Result<(), Taken> {
             })
             .collect();
         let mut is = json!({"count": b.count(view)?, "all": b.count_all(view)?, "rows": rows});
+        if arg::<Option<Language>>(q, "language")?.is_some() {
+            let ids = b.ids(view, from, from + count)?;
+            is["reasons"] = json!(b.reasons(view, &ids)?);
+        }
         if let Some(l) = looks {
             (is["styles"], is["looks"]) = (json!(l.each), json!(l.cells));
         }

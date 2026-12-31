@@ -153,7 +153,18 @@ impl Workbook {
                 if let Some(s) = &mut source {
                     s.columns.push((c.from, id));
                 }
-                columns.push(Column { id, sheet, name, place, deleted: false, kind: c.kind, field, rules });
+                columns.push(Column {
+                    id,
+                    sheet,
+                    name,
+                    place,
+                    deleted: false,
+                    kind: c.kind,
+                    field,
+                    rules,
+                    formula: None,
+                    below: None,
+                });
             }
             // One that hides all shows nothing to begin with.
             if look.hidden.len() == columns.len() {

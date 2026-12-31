@@ -12,6 +12,7 @@ use serde_json::{Value, json};
 
 use crate::Id;
 use crate::alphabet::{Key, plain};
+use crate::computed::computed;
 use crate::engine::Row;
 use crate::fault::Fault;
 use crate::kind::Kind;
@@ -186,13 +187,11 @@ impl Workbook {
         let rows = if sort.is_empty() && filters.is_empty() {
             None
         } else {
-            let fields: String = filters
-                .iter()
-                .map(|f| &f.0)
-                .chain(sort.iter().map(|s| &s.0))
-                .map(|c| format!(", {}::text", c.field))
-                .collect();
-            let sql = format!("SELECT id::text{fields} FROM {} ORDER BY place, id", step::table(sheet));
+            let by: Vec<Column> =
+                filters.iter().map(|f| &f.0).chain(sort.iter().map(|s| &s.0)).cloned().collect();
+            let fields = self.texts_of(&by);
+            let sql =
+                format!("SELECT t.id::text{fields} FROM {} AS t ORDER BY t.place, t.id", step::table(sheet));
             let mut kept: Vec<(Id, Vec<Option<By>>)> = vec![];
             for mut r in self.engine_mut().rows(&sql, &[])? {
                 let passes = filters
@@ -261,8 +260,9 @@ impl Workbook {
             .filter(|f| f.column != column)
             .filter_map(|f| Some((self.columns(sheet).find(|c| c.id == f.column)?.clone(), f.test.clone())))
             .collect();
-        let fields: String = others.iter().map(|(c, _)| format!(", {}::text", c.field)).collect();
-        let sql = format!("SELECT {}::text{fields} FROM {}", c.field, step::table(sheet));
+        let by: Vec<Column> = std::iter::once(&c).chain(others.iter().map(|o| &o.0)).cloned().collect();
+        let fields = self.texts_of(&by);
+        let sql = format!("SELECT {} FROM {} AS t", fields.trim_start_matches(", "), step::table(sheet));
         let mut count: BTreeMap<Option<String>, usize> = BTreeMap::new();
         for mut r in self.engine_mut().rows(&sql, &[])? {
             let passes = others
@@ -339,9 +339,8 @@ impl Workbook {
         sought: &Sought,
         language: Language,
     ) -> Result<Vec<(usize, Id, String)>, Fault> {
-        let f = &column.field;
-        let sql =
-            format!("SELECT id::text, {f}::text FROM {} WHERE {f} IS NOT NULL", step::table(column.sheet));
+        let what = self.texts_of(std::slice::from_ref(column));
+        let sql = format!("SELECT t.id::text{what} FROM {} AS t", step::table(column.sheet));
         let mut found: HashMap<Id, String> = HashMap::new();
         for r in self.engine_mut().rows(&sql, &[])? {
             if let [Some(id), Some(v)] = <[_; 2]>::try_from(r).map_err(|_| "two are asked for")? {
@@ -373,9 +372,13 @@ impl Workbook {
         if sought.text.is_empty() {
             return Ok(0);
         }
+        if let Some(c) = at.and_then(|at| columns.get(at.1)).filter(|c| !Self::is_typed(c)) {
+            return Err(computed().with("name", c.name.as_str()));
+        }
         let mut wrong = Wrong::default();
         let mut cells: Vec<Vec<Cell>> = vec![vec![]; columns.len()];
-        for (j, c) in columns.iter().enumerate().filter(|(j, _)| at.is_none_or(|at| at.1 == *j)) {
+        let here = |j: usize, c: &Column| at.is_none_or(|at| at.1 == j) && Self::is_typed(c);
+        for (j, c) in columns.iter().enumerate().filter(|(j, c)| here(*j, c)) {
             let holding = match at {
                 None => self.holding(view, c, sought, language)?,
                 Some((i, _)) => {
@@ -416,6 +419,9 @@ impl Workbook {
         let sheet = self.seen(view)?;
         let c = self.columns(sheet).find(|c| c.id == column).cloned();
         let c = c.ok_or_else(|| Fault::new("no_column", format!("no column {column}")))?;
+        if c.formula.is_some() {
+            return Err(computed().with("name", c.name));
+        }
         if c.kind == kind {
             return Ok(vec![]);
         }
@@ -552,7 +558,7 @@ impl Workbook {
             names.push(name.to_lowercase());
             // Another kind, if all the rest are of it.
             let mut c = Column { name, ..c };
-            if c.kind == Kind::Text {
+            if c.kind == Kind::Text && c.formula.is_none() {
                 let sql = format!("SELECT id::text, {} FROM {}", c.field, step::table(sheet));
                 let mut cells: Vec<(Id, String)> = vec![];
                 for r in self.engine_mut().rows(&sql, &[])? {

@@ -44,12 +44,19 @@ const VIEWS: &str = "CREATE TABLE IF NOT EXISTS wb_view (id uuid PRIMARY KEY, sh
 /// So did this: where sheets that were imported came from.
 const SOURCES: &str = "CREATE TABLE IF NOT EXISTS wb_source (sheet uuid PRIMARY KEY, source text NOT NULL)";
 
+/// And this: the formulas of columns, and those below them.
+const FORMULAS: &str = "CREATE TABLE IF NOT EXISTS wb_formula (id uuid PRIMARY KEY, formula text, \
+     below text, every boolean NOT NULL)";
+
 /// Makes the tables, or brings those of an older program up to date.
 pub fn prepare(e: &mut Engine) -> Result<(), Fault> {
     let there = e.rows("SELECT name FROM nc_catalog.tables WHERE name = 'wb_meta'", &[])?;
     if there.is_empty() {
         return e.together(|e| {
-            TABLES.iter().chain([&VIEWS, &SOURCES]).try_for_each(|sql| e.rows(sql, &[]).map(drop))?;
+            TABLES
+                .iter()
+                .chain([&VIEWS, &SOURCES, &FORMULAS])
+                .try_for_each(|sql| e.rows(sql, &[]).map(drop))?;
             style::tables().iter().try_for_each(|sql| e.rows(sql, &[]).map(drop))
         });
     }
@@ -61,6 +68,7 @@ pub fn prepare(e: &mut Engine) -> Result<(), Fault> {
     }
     e.rows(VIEWS, &[])?;
     e.rows(SOURCES, &[])?;
+    e.rows(FORMULAS, &[])?;
     style::tables().iter().try_for_each(|sql| e.rows(sql, &[]).map(drop))?;
     for n in is..VERSION {
         e.together(|e| {
@@ -115,6 +123,20 @@ pub struct Column {
     pub field: String,
     /// For what is written into it.
     pub rules: Rules,
+    /// Its values are computed by this, as it is stored. Its kind is then what
+    /// that gives.
+    pub formula: Option<String>,
+    /// What stands below it.
+    pub below: Option<Below>,
+}
+
+/// A formula below a column.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Below {
+    /// As it is stored.
+    pub formula: String,
+    /// Of every row, not only of those seen.
+    pub every: bool,
 }
 
 /// A way of looking at a sheet, kept.
@@ -257,15 +279,18 @@ pub fn sheets(e: &mut Engine) -> Result<Vec<Sheet>, Fault> {
 
 /// The columns of all sheets, those deleted too, in order.
 pub fn columns(e: &mut Engine) -> Result<Vec<Column>, Fault> {
-    some_columns(e, "ORDER BY place, id", &[])
+    some_columns(e, "ORDER BY c.place, c.id", &[])
 }
 
 fn some_columns(e: &mut Engine, which: &str, with: &[&str]) -> Result<Vec<Column>, Fault> {
-    let what = "id::text, sheet::text, name, place::text, deleted, kind, field, rules";
-    let rows = e.rows(&format!("SELECT {what} FROM wb_column {which}"), with)?;
+    let what = "c.id::text, c.sheet::text, c.name, c.place::text, c.deleted, c.kind, c.field, c.rules, \
+                f.formula, f.below, f.every";
+    let from = "wb_column AS c LEFT JOIN wb_formula AS f ON f.id = c.id";
+    let rows = e.rows(&format!("SELECT {what} FROM {from} {which}"), with)?;
     rows.into_iter()
         .map(|r| {
-            let [id, sheet, name, at, deleted, kind, field, rules] = <[_; 8]>::try_from(r).expect("eight");
+            let [id, sheet, name, at, deleted, kind, field, rules, formula, below, every] =
+                <[_; 11]>::try_from(r).expect("eleven");
             let kind = text(kind)?;
             Ok(Column {
                 id: text(id)?.parse()?,
@@ -276,6 +301,8 @@ fn some_columns(e: &mut Engine, which: &str, with: &[&str]) -> Result<Vec<Column
                 kind: Kind::named(&kind).ok_or_else(|| format!("`{kind}` is no kind"))?,
                 field: field_name(field)?,
                 rules: serde_json::from_str(&text(rules)?).map_err(|e| e.to_string())?,
+                formula,
+                below: below.map(|formula| Below { formula, every: every.as_deref() == Some("true") }),
             })
         })
         .collect()
@@ -355,7 +382,7 @@ impl Step {
             }
             Self::Column(c) => {
                 // Not all of them: an import brings a thousand.
-                let old = some_columns(e, "WHERE id = $1::uuid", &[&c.id.to_string()])?.pop();
+                let old = some_columns(e, "WHERE c.id = $1::uuid", &[&c.id.to_string()])?.pop();
                 let rules = json!(c.rules).to_string();
                 e.rows(
                     "INSERT INTO wb_column VALUES ($1::uuid, $2::uuid, $3, $4::numeric, $5::boolean, $6, $7, $8) \
@@ -372,6 +399,30 @@ impl Step {
                         &rules,
                     ],
                 )?;
+                let had = old.as_ref().is_some_and(|o| o.formula.is_some() || o.below.is_some());
+                if had {
+                    e.rows("DELETE FROM wb_formula WHERE id = $1::uuid", &[&c.id.to_string()])?;
+                }
+                if c.formula.is_some() || c.below.is_some() {
+                    // Texts are given; what there is none of is left out.
+                    let (mut names, mut values) = (String::new(), String::new());
+                    let every = c.below.as_ref().is_some_and(|b| b.every).to_string();
+                    let id = c.id.to_string();
+                    let mut with: Vec<&str> = vec![&id, &every];
+                    for (name, v) in
+                        [("formula", c.formula.as_ref()), ("below", c.below.as_ref().map(|b| &b.formula))]
+                    {
+                        if let Some(v) = v {
+                            with.push(v);
+                            names += &format!(", {name}");
+                            values += &format!(", ${}", with.len());
+                        }
+                    }
+                    let sql = format!(
+                        "INSERT INTO wb_formula (id, every{names}) VALUES ($1::uuid, $2::boolean{values})"
+                    );
+                    e.rows(&sql, &with)?;
+                }
                 Ok(Some(Self::Column(old.unwrap_or(Column { deleted: true, ..c }))))
             }
             Self::View(v) => {

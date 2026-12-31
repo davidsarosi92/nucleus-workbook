@@ -12,6 +12,7 @@ use serde_json::json;
 
 use crate::Id;
 use crate::bring::COLUMNS;
+use crate::computed::computed;
 use crate::engine::Row;
 use crate::fault::Fault;
 use crate::kind::{Kind, Rules};
@@ -61,6 +62,13 @@ impl Workbook {
         cells: &[Vec<Option<String>>],
         how: &Entry,
     ) -> Result<(), Fault> {
+        // Pasting and filling pass over a computed column; typing into it does not.
+        let columns = self.columns_seen(view)?;
+        for (j, c) in columns.iter().enumerate().skip(left) {
+            if !Self::is_typed(c) && cells.iter().any(|r| r.get(j - left).is_some_and(Option::is_some)) {
+                return Err(computed().with("name", c.name.as_str()));
+            }
+        }
         let steps = self.entered(view, top, left, cells, how)?;
         self.done("set_cells", steps)
     }
@@ -84,6 +92,9 @@ impl Workbook {
         let mut values: Vec<Vec<Result<Option<String>, ()>>> = Vec::with_capacity(cells.len());
         for (i, r) in cells.iter().enumerate() {
             let read = columns.iter().enumerate().map(|(j, c)| {
+                if !Self::is_typed(c) {
+                    return Err(());
+                }
                 let typed = r.get(j).and_then(Option::as_deref);
                 let read = typed.map(|t| how.language.read(c.kind, t)).transpose();
                 read.and_then(|v| c.rules.check(c.kind, v.as_deref()))
@@ -122,6 +133,7 @@ impl Workbook {
                 .zip(places)
                 .map(|(values, place)| Kept { id: Id::new(), place, values })
                 .collect();
+            // A computed column's field stays empty: `values` has none for it.
             let fields = columns.iter().map(|c| (c.field.clone(), c.kind)).collect();
             steps.push(Step::Insert { sheet, fields, rows });
         }
@@ -130,7 +142,7 @@ impl Workbook {
 
     /// The columns from `left`, `n` of them, and the steps that make those
     /// not there yet.
-    fn columns_to(
+    pub(crate) fn columns_to(
         &self,
         view: u64,
         left: usize,
@@ -169,6 +181,8 @@ impl Workbook {
                 kind,
                 field: format!("c_{}", id.plain()),
                 rules: Rules::default(),
+                formula: None,
+                below: None,
             };
             steps.push(Step::Field { sheet, field: c.field.clone(), kind });
             steps.push(Step::Column(c.clone()));
@@ -201,7 +215,10 @@ impl Workbook {
         let (sheet, rows, columns) = self.those(view, at)?;
         let mut wrong = Wrong::default();
         let mut steps = vec![];
-        for c in &columns {
+        if !columns.is_empty() && !columns.iter().any(Self::is_typed) {
+            return Err(computed().with("name", columns[0].name.as_str()));
+        }
+        for c in columns.iter().filter(|c| Self::is_typed(c)) {
             if let Err(f) = c.rules.check(c.kind, None) {
                 wrong.add(json!(at.top), c.id, f);
             }

@@ -49,7 +49,14 @@ class Book extends ChangeNotifier {
   String? show;
 
   /// How values are typed and shown: the window's language.
-  String language = 'en';
+  String get language => _language;
+  String _language = 'en';
+  set language(String l) {
+    if (l == _language) return;
+    _language = l;
+    // Formulas are described in it.
+    if (!_closed && !_working) _read();
+  }
 
   /// Much is being changed beside the window: nothing is asked until it is
   /// done, as the answer would have to wait too.
@@ -78,7 +85,11 @@ class Book extends ChangeNotifier {
   dynamic ask(String command, [Map<String, Object?> request = const {}]) =>
       Core.ask(command, {...request, 'book': _number});
 
-  void _read() => _is = ask('book.describe') as Map<String, dynamic>;
+  void _read() {
+    // The core does not know the user's clock, and summer time may begin.
+    Core.ask('desk.clock', {'ahead': DateTime.now().timeZoneOffset.inMinutes});
+    _is = ask('book.describe', {'language': _language}) as Map<String, dynamic>;
+  }
 
   /// After anything that may have changed it.
   void changed() {
@@ -102,6 +113,10 @@ class Book extends ChangeNotifier {
     changed();
     return done;
   }
+
+  /// Asked beside the window, which goes on working with the workbook meanwhile.
+  Future<dynamic> askBeside(String command, Map<String, Object?> request) =>
+      Core.later(command, {...request, 'book': _number});
 
   Future<dynamic> askLater(String command, Map<String, Object?> request) async {
     _soon?.cancel();

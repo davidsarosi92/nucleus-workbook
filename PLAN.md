@@ -993,6 +993,11 @@ The trial's code is in `trial/` and is thrown away. What 0.2 made stays, in `cra
 - The Hungarian names were looked up in Microsoft's documentation. `NEM`, `NAP` and `ÜRES` were not found confirmed there, and are still to be looked at in Excel itself.
 
 **2.2 Column formulas and the summary row** — in the grid, the live result, "whole column or this cell", all rows or those in view. *Done when* 100,000 rows are computed without the interface stopping.
+- **Done** (2026-12-31): with 100,000 rows the window waits at most 2 ms, for a formula given, 40 rows read or a cell written; a sum of all is there after 0.13 s, and is computed by a session of its own, so that typing goes on meanwhile (Mac, in memory).
+- *Decided:* a computed column's kind is what its formula gives now, and is not kept: it follows when the kind of an input changes.
+- *Decided:* pasting, filling and emptying pass over a computed column; typing into one is refused until single cells have formulas (2.4).
+- *Decided:* a formula over typed values is asked about. "Whole column or this cell" comes with 2.4, when a cell can have one.
+- *Decided:* an empty input is told where the cell is selected; any other reason stands in the cell, in red.
 
 **2.3 Writing formulas** — colours, clicking cells in, completion, parameter help, suggestions for mistyped names, the `fx` library; all made from the register. *Done when* a formula can be written without the mouse, and a new function appears everywhere from one entry.
 

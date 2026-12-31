@@ -89,6 +89,32 @@ pub fn accept(
     Ok(Formula { stored: write(&n, Dialect::Stored, known), gives })
 }
 
+/// A function over a column, for below it.
+pub fn over(function: &str, column: Id, known: &[Known]) -> Result<Formula, Fault> {
+    let f = functions::by_id(function).ok_or_else(|| Fault::new("no_function", format!("no {function}")))?;
+    let n = Node::new(syntax::What::Call(f, vec![Node::new(syntax::What::Column(column))]));
+    let stored = write(&n, Dialect::Stored, known);
+    let gives = check::whole(&n, &stored, Place::Summary, known)?;
+    Ok(Formula { stored, gives })
+}
+
+/// What a stored formula gives, by the columns as they are now.
+pub fn gives(stored: &str, place: Place, known: &[Known]) -> Result<Type, Fault> {
+    check::whole(&read(stored, Dialect::Stored, known).map_err(damaged)?, stored, place, known)
+}
+
+/// Whether a stored formula gives the same in every row and at any time.
+pub fn is_constant(stored: &str) -> bool {
+    let Ok(n) = read(stored, Dialect::Stored, &[]) else { return false };
+    let mut is = program::names(&n).is_empty();
+    n.each(&mut |n| {
+        if let syntax::What::Call(f, _) = &n.what {
+            is &= !matches!(f.id, "today" | "now");
+        }
+    });
+    is
+}
+
 /// A stored formula, as a user reads it.
 pub fn show(stored: &str, l: Language, known: &[Known]) -> Result<String, Fault> {
     let n = read(stored, Dialect::Stored, known).map_err(damaged)?;

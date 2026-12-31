@@ -500,7 +500,12 @@ impl Workbook {
         for s in steps {
             let sheet = match s {
                 Step::Cells { sheet, .. } | Step::Delete { sheet, .. } => *sheet,
-                Step::Column(c) if c.deleted => c.sheet,
+                Step::Column(c)
+                    if c.deleted
+                        || self.every_column(c.sheet).any(|o| o.id == c.id && o.formula != c.formula) =>
+                {
+                    c.sheet
+                }
                 Step::Sheet(s) if s.deleted => s.id,
                 _ => continue,
             };
@@ -570,6 +575,16 @@ impl Workbook {
                             )
                         })
                         .count();
+                }
+                // Another formula changes every cell of the column.
+                Step::Column(c)
+                    if self.every_column(c.sheet).any(|o| o.id == c.id && o.formula != c.formula) =>
+                {
+                    let of = &locks[&c.sheet];
+                    let levels = [Target::Column(c.id), Target::Sheet(c.sheet), Target::Book];
+                    let cells =
+                        of.iter().any(|(t, on)| *on && matches!(t, Target::Cell(_, id) if *id == c.id));
+                    count += usize::from(cells || is(of, &levels));
                 }
                 Step::Delete { sheet, rows } => {
                     let of = &locks[sheet];

@@ -338,6 +338,7 @@ class SheetViewState extends State<SheetView> implements GridSource {
       if (!mounted) return;
       grid.focus();
       chosen();
+      _sum();
     });
   }
 
@@ -380,6 +381,7 @@ class SheetViewState extends State<SheetView> implements GridSource {
           final s => s['down'] == true,
         },
         filtered: _filters.any((f) => f['column'] == c['id']),
+        computed: c['formula'] != null,
       ),
     for (var i = 0; i < math.max(4, 12 - columns.length); i++) const GridColumn(null, ''),
   ];
@@ -395,7 +397,39 @@ class SheetViewState extends State<SheetView> implements GridSource {
       _revision++;
     });
     chosen();
+    _sum();
   }
+
+  /// What stands below the columns, by the column.
+  List<Json?> below = const [];
+  int _asked = 0;
+
+  /// Asks for it: of many rows beside the window, which goes on meanwhile.
+  Future<void> _sum() async {
+    final n = ++_asked;
+    // As the workbook is now: this widget may still have the sheet as it was.
+    final now = book.sheets.where((s) => s['id'] == _id).firstOrNull;
+    if (now == null) return;
+    if (!(now['columns'] as List).any((c) => (c as Json)['below'] != null)) {
+      if (below.any((b) => b != null)) setState(() => below = const []);
+      return;
+    }
+    if (book.working) return;
+    final request = {'view': _view, 'language': book.language};
+    try {
+      final got = all > _long ? await book.askBeside('view.below', request) : book.ask('view.below', request);
+      // Something was changed since, and it was asked again.
+      if (mounted && n == _asked) setState(() => below = (got as List).cast());
+    } on CoreError catch (e) {
+      // The workbook was closed, or it is told when it is asked again.
+      if (mounted && n == _asked) debugPrint('$e');
+    }
+  }
+
+  List<Below?> get _foot => [
+    for (final b in below)
+      if (b == null) null else (text: (b['shown'] ?? b['why'] ?? '') as String, wrong: b['why'] != null),
+  ];
 
   void _wide() => _widths
     ..clear()
@@ -421,6 +455,7 @@ class SheetViewState extends State<SheetView> implements GridSource {
       _revision++;
     });
     chosen();
+    _sum();
     grid.focus();
   }
 
@@ -542,13 +577,30 @@ class SheetViewState extends State<SheetView> implements GridSource {
     }) as Map;
     final each = [for (final s in got['styles'] as List) CellLook((s as Map).cast())];
     final looks = got['looks'] as List;
+    final wide = columns.length;
+    // An empty value it needs is told where the cell is selected: rows that
+    // are being filled in are not to be full of words.
+    final why = <int, Map<int, String>>{for (final r in got['reasons'] as List) r[0] as int: {}};
+    for (final [row as int, column as int, code, text as String] in (got['reasons'] as List).cast<List>()) {
+      if (code != 'empty') why[row]![column] = text;
+    }
+    List<String?> cells(int i, List<String?> had) => [for (var c = 0; c < had.length; c++) why[i]?[c] ?? had[c]];
+    List<CellLook>? looked(int i) {
+      final of = looks[i] == null ? null : [for (final l in looks[i] as List) each[l as int]];
+      final wrong = why[i];
+      if (wrong == null || wrong.isEmpty) return of;
+      return [
+        for (var c = 0; c < wide; c++)
+          if (wrong.containsKey(c))
+            CellLook({...?of?[c].set, 'color': 'red', 'align': 'left', 'italic': 'true'})
+          else
+            of?[c] ?? CellLook(const {}),
+      ];
+    }
+
     return [
       for (final (i, r) in (got['rows'] as List).indexed)
-        (
-          (r as List).first as String,
-          r.sublist(1).cast<String?>(),
-          looks[i] == null ? null : [for (final l in looks[i] as List) each[l as int]],
-        ),
+        ((r as List).first as String, cells(i, r.sublist(1).cast<String?>()), looked(i)),
     ];
   }
 
@@ -557,6 +609,7 @@ class SheetViewState extends State<SheetView> implements GridSource {
 
   @override
   String? whole(int row, int column) {
+    if (column < columns.length && columns[column]['formula'] != null) return columns[column]['formula'] as String;
     if (row >= rows || column >= columns.length || book.working) return null;
     final text = book.ask('view.rows', {'view': _view, 'from': row, 'count': 1, 'language': book.language}) as Map;
     return (((text['rows'] as List).first as List)[column + 1]) as String?;
@@ -565,6 +618,12 @@ class SheetViewState extends State<SheetView> implements GridSource {
   @override
   String? write(int row, int column, String text) {
     try {
+      if (text.length > 1 && text.startsWith('=')) {
+        _formula(row, column, text);
+        return null;
+      }
+      // As elsewhere, this is a text that only begins with =.
+      if (text.startsWith("'=")) text = text.substring(1);
       book.act('view.enter', {
         'view': _view,
         'top': row,
@@ -577,6 +636,23 @@ class SheetViewState extends State<SheetView> implements GridSource {
       return null;
     } on CoreError catch (e) {
       return told(words, e);
+    }
+  }
+
+  void _formula(int row, int column, String text, {bool over = false}) {
+    try {
+      book.act('view.formula', {'view': _view, 'row': row, 'column': column, 'text': text, 'how': _how, 'over': over});
+    } on CoreError catch (e) {
+      if (e.code != 'column_has_values') rethrow;
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        if (!mounted) return;
+        final what = words.formulaOverText(e.values['count'] as int, '${e.values['name']}');
+        final go = await choose(context, words.formulaOver, what, [(words.formulaReplace, true)]);
+        if (go == true) {
+          await _do('view.formula', {'row': row, 'column': column, 'text': text, 'how': _how, 'over': true}, 1);
+        }
+        if (mounted) grid.focus();
+      });
     }
   }
 
@@ -697,8 +773,48 @@ class SheetViewState extends State<SheetView> implements GridSource {
         book.change({'what': 'add_column', 'sheet': _id, 'name': name, 'kind': 'text', 'before': before['id']}),
   );
 
+  /// What is to stand below a column.
+  @override
+  Future<void> menuBelow(Offset where, int column) async {
+    if (book.readOnly || book.working || column >= columns.length || !grid.finish()) return;
+    final c = columns[column], id = c['id'] as String;
+    final now = c['below'] as Json?;
+    final every = now?['every'] == true;
+    void set(Map<String, Object?> what, {bool? of}) => _do('book.change', {
+      'change': {'what': 'set_below', 'column': id, 'every': of ?? every, 'language': book.language, ...what},
+    }, 1);
+    (String, _Act) by(String label, String function) => (label, () => set({'by': function}));
+    final kind = c['kind'];
+    final ordered = kind == 'number' || kind == 'date' || kind == 'moment';
+    final what = await popup<_Act>(context, where, [
+      if (kind == 'number') ...[by(words.belowSum, 'sum'), by(words.belowAverage, 'average')],
+      if (ordered) ...[by(words.belowMin, 'min'), by(words.belowMax, 'max')],
+      if (kind == 'number') by(words.belowMedian, 'median'),
+      by(words.belowCount, 'count_all'),
+      (
+        words.belowOwn,
+        () => askName(
+          context,
+          title: words.belowOwnTitle,
+          had: now?['text'] as String? ?? '=',
+          take: (text) =>
+              book.change({'what': 'set_below', 'column': id, 'text': text, 'every': every, 'language': book.language}),
+        ),
+      ),
+      if (now != null) ...[
+        null,
+        ('${every ? '' : '✓ '}${words.belowSeen}', () => set({'text': now['text']}, of: false)),
+        ('${every ? '✓ ' : ''}${words.belowEvery}', () => set({'text': now['text']}, of: true)),
+        null,
+        (words.belowNone, () => set({})),
+      ],
+    ]);
+    await what?.call();
+    if (mounted) grid.focus();
+  }
+
   /// What can be done to a column, by the menu in its head.
-  List<(String, _Act)?> _ofColumn(int at, bool can) {
+  List<(String, _Act)?> _ofColumn(int at, bool can, Offset where) {
     final c = columns[at], id = c['id'] as String;
     final had = [
       for (final f in _filters)
@@ -737,8 +853,17 @@ class SheetViewState extends State<SheetView> implements GridSource {
       null,
       if (can) ...[
         (words.renameColumn, () => rename(at)),
-        (words.kind, () => _kind(c)),
-        (words.rules, () => askRules(context, book, c)),
+        if (c['formula'] == null) ...[
+          (words.kind, () => _kind(c)),
+          (words.rules, () => askRules(context, book, c)),
+        ] else
+          (
+            words.keepValues,
+            () => _do('book.change', {
+              'change': {'what': 'set_formula', 'column': id, 'language': book.language},
+            }, rows),
+          ),
+        (words.belowColumn, () => menuBelow(where, at)),
         null,
         (words.insertColumn, () => _insert(c)),
         if (at > 0) (words.moveLeft, () => move(at - 1)),
@@ -769,7 +894,10 @@ class SheetViewState extends State<SheetView> implements GridSource {
     final count = math.min(r.bottom, rows - 1) - r.top + 1;
     final what = await popup<_Act>(context, at, [
       if (part == GridPart.column) ...[
-        if (r.left < columns.length) ..._ofColumn(r.left, can) else if (can) (words.newColumn, () => rename(r.left)),
+        if (r.left < columns.length)
+          ..._ofColumn(r.left, can, at)
+        else if (can)
+          (words.newColumn, () => rename(r.left)),
         if (_every.where((c) => _hidden.contains(c['id'])).length case final n when n > 0)
           (words.showHidden(n), () => setLook({...look, 'hidden': <String>[]})),
         if (_frozen != r.left + 1) (words.freezeTo, () => setLook({...look, 'frozen': r.left + 1})),
@@ -822,5 +950,6 @@ class SheetViewState extends State<SheetView> implements GridSource {
     readOnly: book.readOnly,
     widths: _widths,
     rowHeight: 26 + (lines - 1) * 17,
+    below: _foot,
   );
 }

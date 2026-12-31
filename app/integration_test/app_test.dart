@@ -644,6 +644,59 @@ void main() {
     });
   }
 
+  for (final (name, brightness) in const [('formula', Brightness.light), ('formula-dark', Brightness.dark)]) {
+    testWidgets('a column is computed, and summed below: $name', (t) async {
+      final s = await sheet(t, brightness: brightness);
+      const list =
+          'Product\tPrice\tQuantity\nBolt M8\t2.5\t100\nNut M8\t1.2\t250\nWasher\t0.4\t\nHinge\t18\t12\nLock\t42.9\t0';
+      await Clipboard.setData(const ClipboardData(text: list));
+      await press(t, LogicalKeyboardKey.keyV, command: true);
+      await until(t, () => s.rows == 6, 'the rows');
+      await tap(t, 'Use as column names');
+      await until(t, () => s.rows == 5, 'the names');
+      s.grid.go(0, 3);
+      await type(t, '=Price*Quantity');
+      expect(all(s), contains('Bolt M8\t2.5\t100\t250'));
+      s.book.change({'what': 'rename_column', 'column': s.columns[3]['id'], 'name': 'Total'});
+      // A mistake is told at the cell, in words.
+      s.grid.go(0, 4);
+      await type(t, '=Totl*2');
+      expect(find.text('There is no column “Totl”.'), findsOneWidget);
+      await press(t, LogicalKeyboardKey.escape);
+      await type(t, '=Total/Quantity');
+      s.book.change({'what': 'rename_column', 'column': s.columns[4]['id'], 'name': 'Each'});
+      // Values that are there are asked about, and the formula is refused.
+      s.grid.go(0, 1);
+      await type(t, '=Quantity*2');
+      await see(t, 'A formula for the whole column?');
+      await tap(t, 'Cancel');
+      await settle(t);
+      expect(s.columns[1]['formula'], isNull);
+      // Nothing else is typed over a formula.
+      s.grid.go(0, 3);
+      await type(t, '5');
+      expect(find.textContaining('A formula computes this column'), findsOneWidget);
+      await press(t, LogicalKeyboardKey.escape);
+      for (final (at, by) in const [(0, 'count_all'), (1, 'average'), (3, 'sum')]) {
+        s.book.change({'what': 'set_below', 'column': s.columns[at]['id'], 'by': by, 'language': 'en'});
+      }
+      s.book.change({'what': 'set_below', 'column': s.columns[4]['id'], 'by': 'max', 'language': 'en'});
+      await settle(t);
+      expect([for (final b in s.below) b?['shown']].take(5), ['5', '13', null, '766', null]);
+      expect(s.below[4]?['why'], 'Nothing can be divided by zero.');
+      await picture(t, name);
+      // Clicked, it is changed.
+      final grid = t.getRect(find.byType(DataGrid));
+      await t.tapAt(Offset(grid.left + s.grid.headRight(3) - 20, grid.bottom - 26));
+      await settle(t);
+      await tap(t, 'Largest');
+      await settle(t);
+      expect(s.below[3]?['shown'], '300');
+      await press(t, LogicalKeyboardKey.keyZ, command: true);
+      expect(s.below[3]?['shown'], '766');
+    });
+  }
+
   testWidgets('what is locked is not written over', (t) async {
     final s = await listed(t);
     s.grid.select(CellRange((1, 0), (2, 1)));

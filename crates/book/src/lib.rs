@@ -12,6 +12,7 @@ mod alphabet;
 mod area;
 mod bring;
 pub mod commands;
+pub mod computed;
 pub mod desk;
 pub mod engine;
 mod fault;

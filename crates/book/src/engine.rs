@@ -83,6 +83,13 @@ impl Engine {
         Ok(Self { client, db: Arc::new(db) })
     }
 
+    /// Another session of the same database, to read beside this one.
+    pub fn beside(&self) -> Result<Self, Fault> {
+        let config = Config { client_name: "nucleus workbook".into(), ..Config::default() };
+        let client = Client::over(Box::new(Session::new(&self.db)?), config)?;
+        Ok(Self { client, db: Arc::clone(&self.db) })
+    }
+
     /// Its version, as it says it itself.
     pub fn version(&self) -> &str {
         let v = self.client.server_version();

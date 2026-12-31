@@ -1776,6 +1776,276 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'Two of the file’s sheets would go into the same sheet.'**
   String get errSameSheet;
+
+  /// No description provided for @formulaOver.
+  ///
+  /// In en, this message translates to:
+  /// **'A formula for the whole column?'**
+  String get formulaOver;
+
+  /// No description provided for @formulaOverText.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 cell of “{name}” holds a value already. The formula takes its place. Undo brings it back.} other{{n} cells of “{name}” hold values already. The formula takes their place. Undo brings them back.}}'**
+  String formulaOverText(int n, String name);
+
+  /// No description provided for @formulaReplace.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace with the formula'**
+  String get formulaReplace;
+
+  /// No description provided for @keepValues.
+  ///
+  /// In en, this message translates to:
+  /// **'Its values instead of the formula'**
+  String get keepValues;
+
+  /// No description provided for @belowColumn.
+  ///
+  /// In en, this message translates to:
+  /// **'Sum below the column…'**
+  String get belowColumn;
+
+  /// No description provided for @belowSum.
+  ///
+  /// In en, this message translates to:
+  /// **'Sum'**
+  String get belowSum;
+
+  /// No description provided for @belowAverage.
+  ///
+  /// In en, this message translates to:
+  /// **'Average'**
+  String get belowAverage;
+
+  /// No description provided for @belowMin.
+  ///
+  /// In en, this message translates to:
+  /// **'Smallest'**
+  String get belowMin;
+
+  /// No description provided for @belowMax.
+  ///
+  /// In en, this message translates to:
+  /// **'Largest'**
+  String get belowMax;
+
+  /// No description provided for @belowMedian.
+  ///
+  /// In en, this message translates to:
+  /// **'Median'**
+  String get belowMedian;
+
+  /// No description provided for @belowCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Number of filled cells'**
+  String get belowCount;
+
+  /// No description provided for @belowOwn.
+  ///
+  /// In en, this message translates to:
+  /// **'A formula of your own…'**
+  String get belowOwn;
+
+  /// No description provided for @belowOwnTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'A formula below the column'**
+  String get belowOwnTitle;
+
+  /// No description provided for @belowSeen.
+  ///
+  /// In en, this message translates to:
+  /// **'Of the rows seen only'**
+  String get belowSeen;
+
+  /// No description provided for @belowEvery.
+  ///
+  /// In en, this message translates to:
+  /// **'Of every row'**
+  String get belowEvery;
+
+  /// No description provided for @belowNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing'**
+  String get belowNone;
+
+  /// No description provided for @errComputed.
+  ///
+  /// In en, this message translates to:
+  /// **'A formula computes this column: “{name}”. Begin with = to change the formula.'**
+  String errComputed(String name);
+
+  /// No description provided for @errNoValue.
+  ///
+  /// In en, this message translates to:
+  /// **'It has no result: {why}'**
+  String errNoValue(String why);
+
+  /// No description provided for @errCircle.
+  ///
+  /// In en, this message translates to:
+  /// **'The formula would need itself: {way}'**
+  String errCircle(String way);
+
+  /// No description provided for @errWrongType.
+  ///
+  /// In en, this message translates to:
+  /// **'This has to be {needs}, but it is {got}.'**
+  String errWrongType(String needs, String got);
+
+  /// No description provided for @errMixed.
+  ///
+  /// In en, this message translates to:
+  /// **'These do not go together: {one} and {other}.'**
+  String errMixed(String one, String other);
+
+  /// No description provided for @typeNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'nothing'**
+  String get typeNothing;
+
+  /// No description provided for @typeText.
+  ///
+  /// In en, this message translates to:
+  /// **'a text'**
+  String get typeText;
+
+  /// No description provided for @typeNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'a number'**
+  String get typeNumber;
+
+  /// No description provided for @typeDate.
+  ///
+  /// In en, this message translates to:
+  /// **'a date'**
+  String get typeDate;
+
+  /// No description provided for @typeMoment.
+  ///
+  /// In en, this message translates to:
+  /// **'a date and time'**
+  String get typeMoment;
+
+  /// No description provided for @typeTruth.
+  ///
+  /// In en, this message translates to:
+  /// **'yes or no'**
+  String get typeTruth;
+
+  /// No description provided for @errColumnGone.
+  ///
+  /// In en, this message translates to:
+  /// **'A column the formula needs is gone.'**
+  String get errColumnGone;
+
+  /// No description provided for @errNeedsSum.
+  ///
+  /// In en, this message translates to:
+  /// **'Below the column there are many rows: put it into a function such as SUM(…).'**
+  String get errNeedsSum;
+
+  /// No description provided for @errRowsTwice.
+  ///
+  /// In en, this message translates to:
+  /// **'A sum cannot stand within another sum.'**
+  String get errRowsTwice;
+
+  /// No description provided for @errOneColumn.
+  ///
+  /// In en, this message translates to:
+  /// **'The function takes a single column here.'**
+  String get errOneColumn;
+
+  /// No description provided for @errFormulaLong.
+  ///
+  /// In en, this message translates to:
+  /// **'The formula is too long.'**
+  String get errFormulaLong;
+
+  /// No description provided for @errFormulaEnds.
+  ///
+  /// In en, this message translates to:
+  /// **'The formula ends too early.'**
+  String get errFormulaEnds;
+
+  /// No description provided for @errSemicolon.
+  ///
+  /// In en, this message translates to:
+  /// **'Values are separated by a comma ( , ).'**
+  String get errSemicolon;
+
+  /// No description provided for @errUnexpected.
+  ///
+  /// In en, this message translates to:
+  /// **'This cannot stand here.'**
+  String get errUnexpected;
+
+  /// No description provided for @errFormulaDeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many parts stand within one another.'**
+  String get errFormulaDeep;
+
+  /// No description provided for @errOpenText.
+  ///
+  /// In en, this message translates to:
+  /// **'A text has no closing quotation mark.'**
+  String get errOpenText;
+
+  /// No description provided for @errOpenName.
+  ///
+  /// In en, this message translates to:
+  /// **'A column’s name has no closing bracket.'**
+  String get errOpenName;
+
+  /// No description provided for @errOpenBracket.
+  ///
+  /// In en, this message translates to:
+  /// **'A bracket is not closed.'**
+  String get errOpenBracket;
+
+  /// No description provided for @errNumberLong.
+  ///
+  /// In en, this message translates to:
+  /// **'A number has too many digits.'**
+  String get errNumberLong;
+
+  /// No description provided for @errNoSuchName.
+  ///
+  /// In en, this message translates to:
+  /// **'There is no column “{name}”.'**
+  String errNoSuchName(String name);
+
+  /// No description provided for @errElsewhere.
+  ///
+  /// In en, this message translates to:
+  /// **'Other rows and sheets cannot be used yet.'**
+  String get errElsewhere;
+
+  /// No description provided for @errNoSuchFunction.
+  ///
+  /// In en, this message translates to:
+  /// **'There is no function “{name}”.'**
+  String errNoSuchFunction(String name);
+
+  /// No description provided for @errArgumentsFew.
+  ///
+  /// In en, this message translates to:
+  /// **'The function needs more values.'**
+  String get errArgumentsFew;
+
+  /// No description provided for @errArgumentsMany.
+  ///
+  /// In en, this message translates to:
+  /// **'The function does not take so many values.'**
+  String get errArgumentsMany;
 }
 
 class _WordsDelegate extends LocalizationsDelegate<Words> {

@@ -12,14 +12,15 @@ use serde_json::{Value, json};
 
 use crate::Id;
 use crate::again::Source;
+use crate::computed::{computed, settle};
 use crate::engine::{Engine, Key, Row, encrypt};
 use crate::fault::Fault;
-use crate::formula::Known;
 use crate::kind::{Kind, Rules};
 use crate::look::Look;
 use crate::place::Place;
 use crate::step::{self, Cell, Column, Kept, Saved, Sheet, Step};
 use crate::style::{self, Style, Target};
+use crate::typed::Language;
 
 /// What a user can change. All of it is done, or nothing.
 #[allow(missing_docs)] // The names say it.
@@ -71,6 +72,26 @@ pub enum Change {
     SetRules {
         column: Id,
         rules: Rules,
+    },
+    /// A column is computed by what a user wrote; without a text it is not any
+    /// more, and keeps the values it shows.
+    SetFormula {
+        column: Id,
+        #[serde(default)]
+        text: Option<String>,
+        language: Language,
+    },
+    /// What stands below a column, of the rows seen or of every one; without
+    /// a text or a function's id `by` nothing.
+    SetBelow {
+        column: Id,
+        #[serde(default)]
+        text: Option<String>,
+        #[serde(default)]
+        by: Option<String>,
+        #[serde(default)]
+        every: bool,
+        language: Language,
     },
     /// New rows, last or before another; each with its values by column.
     AddRows {
@@ -125,6 +146,8 @@ impl Change {
             Self::MoveColumn { .. } => "move_column",
             Self::DeleteColumn { .. } => "delete_column",
             Self::SetRules { .. } => "set_rules",
+            Self::SetFormula { .. } => "set_formula",
+            Self::SetBelow { .. } => "set_below",
             Self::AddRows { .. } => "add_rows",
             Self::DeleteRows { .. } => "delete_rows",
             Self::SetCells { .. } => "set_cells",
@@ -241,6 +264,8 @@ pub struct Workbook {
     styles: HashMap<Target, Style>,
     views: HashMap<u64, Window>,
     next_view: u64,
+    /// Of whoever looks at it.
+    pub(crate) language: Language,
 }
 
 impl Workbook {
@@ -264,9 +289,17 @@ impl Workbook {
     /// none if it cannot be opened again: its folder is all there is then.
     pub(crate) fn encrypt(mut self, folder: &Path, key: &Key) -> (Option<Self>, Result<(), Fault>) {
         // Closed meanwhile: only what nobody has open can be encrypted.
+        let was = std::sync::Arc::downgrade(self.engine.database());
         match Engine::in_memory() {
             Ok(e) => self.engine = e,
             Err(e) => return (Some(self), Err(e.into())),
+        }
+        // A sum that is being computed has it open too.
+        for _ in 0..1000 {
+            if was.strong_count() == 0 {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
         }
         let done = encrypt(folder, key);
         let is = !matches!(nucleus_kv::is_encrypted(folder), Ok(Some(false)));
@@ -279,7 +312,8 @@ impl Workbook {
 
     fn over(mut engine: Engine) -> Result<Self, Fault> {
         step::prepare(&mut engine)?;
-        let (sheets, columns) = (step::sheets(&mut engine)?, step::columns(&mut engine)?);
+        let (sheets, mut columns) = (step::sheets(&mut engine)?, step::columns(&mut engine)?);
+        settle(&mut columns);
         let saved = step::saved(&mut engine)?;
         let styles = style::wide(&mut engine)?;
         let sources = step::sources(&mut engine)?;
@@ -295,6 +329,7 @@ impl Workbook {
             styles,
             views: HashMap::new(),
             next_view: 1,
+            language: Language::En,
         })
     }
 
@@ -325,19 +360,6 @@ impl Workbook {
         self.columns.iter().filter(move |c| c.sheet == sheet && !c.deleted)
     }
 
-    /// The columns formulas of a sheet can use, and those deleted.
-    pub fn known_columns(&self, sheet: Id) -> Vec<Known> {
-        let of = |c: &Column| Known {
-            id: c.id,
-            name: c.name.clone(),
-            kind: c.kind,
-            field: c.field.clone(),
-            formula: None,
-            deleted: c.deleted,
-        };
-        self.every_column(sheet).map(of).collect()
-    }
-
     /// Those of a sheet that are deleted too.
     pub(crate) fn every_sheet(&self) -> impl Iterator<Item = &Sheet> {
         self.sheets.iter()
@@ -361,7 +383,11 @@ impl Workbook {
     pub fn describe(&self) -> Value {
         let columns = |s: &Sheet| -> Vec<Value> {
             self.columns(s.id)
-                .map(|c| json!({"id": c.id, "name": c.name, "kind": c.kind, "rules": c.rules}))
+                .map(|c| {
+                    let (formula, below) = self.describe_formulas(c);
+                    json!({"id": c.id, "name": c.name, "kind": c.kind, "rules": c.rules,
+                           "formula": formula, "below": below})
+                })
                 .collect()
         };
         let views = |s: &Sheet| -> Vec<Value> {
@@ -479,6 +505,7 @@ impl Workbook {
         if described {
             self.sheets = step::sheets(&mut self.engine)?;
             self.columns = step::columns(&mut self.engine)?;
+            settle(&mut self.columns);
             self.saved = step::saved(&mut self.engine)?;
             self.sources = step::sources(&mut self.engine)?;
         }
@@ -591,6 +618,8 @@ impl Workbook {
                     kind: *kind,
                     field: format!("c_{}", id.plain()),
                     rules: rules.clone().checked(*kind)?,
+                    formula: None,
+                    below: None,
                 };
                 let f = Step::Field { sheet: *sheet, field: c.field.clone(), kind: *kind };
                 let mut steps = vec![f];
@@ -611,8 +640,23 @@ impl Workbook {
             }
             Change::SetRules { column, rules } => {
                 let c = self.column(*column)?.clone();
+                if c.formula.is_some() {
+                    return Err(computed().with("name", c.name));
+                }
                 let rules = rules.clone().checked(c.kind)?;
                 (vec![Step::Column(Column { rules, ..c })], vec![])
+            }
+            Change::SetFormula { column, text, language } => {
+                let c = self.column(*column)?.clone();
+                let steps = match text {
+                    Some(t) => self.plan_formula(c, t, *language)?,
+                    None => self.plan_values(c)?,
+                };
+                (steps, vec![])
+            }
+            Change::SetBelow { column, text, by, every, language } => {
+                let c = self.column(*column)?.clone();
+                (self.plan_below(c, text.as_deref(), by.as_deref(), *every, *language)?, vec![])
             }
             Change::AddRows { sheet, rows, before } => return self.plan_rows(*sheet, rows, *before),
             Change::DeleteRows { sheet, rows } => {
@@ -655,6 +699,10 @@ impl Workbook {
         let mut wrong = Wrong::default();
         for c in cells {
             let column = columns.get(&c.column).ok_or_else(|| no_column(c.column))?;
+            if column.formula.is_some() {
+                wrong.add(json!(c.row), c.column, computed());
+                continue;
+            }
             match column.rules.check(column.kind, c.value.as_deref()) {
                 // Named twice, the last one holds.
                 Ok(v) => drop(by.entry(c.column).or_default().insert(c.row, v)),
@@ -694,6 +742,10 @@ impl Workbook {
                     .map(|c| {
                         // What is not given is filled in later, required or not.
                         let v = r.get(&c.id)?;
+                        if c.formula.is_some() {
+                            wrong.add(json!(i), c.id, computed());
+                            return None;
+                        }
                         c.rules.check(c.kind, Some(v)).unwrap_or_else(|f| {
                             wrong.add(json!(i), c.id, f);
                             None
@@ -872,8 +924,7 @@ impl Workbook {
     pub fn rows(&mut self, view: u64, from: usize, count: usize) -> Result<Vec<(Id, Row)>, Fault> {
         let sheet = self.seen(view)?;
         let ids = self.ids(view, from, from.saturating_add(count))?;
-        let what: String =
-            self.columns_seen(view)?.iter().map(|c| format!(", t.{}::text", c.field)).collect();
+        let what = self.texts_of(&self.columns_seen(view)?);
         let mut all = step::look(&mut self.engine, &step::table(sheet), &what, &ids)?;
         Ok(ids.into_iter().filter_map(|id| Some((id, all.remove(&id)?))).collect())
     }

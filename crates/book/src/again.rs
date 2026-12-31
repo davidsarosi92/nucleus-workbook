@@ -147,6 +147,8 @@ impl Workbook {
                     None => there.iter().find(|c| c.name.to_lowercase() == n.to_lowercase()).map(|c| c.id),
                 };
                 match id {
+                    // What is computed is not written into.
+                    Some(id) if there.iter().any(|c| c.id == id && c.formula.is_some()) => To::Nowhere,
                     Some(id) if !used.insert(id) => To::New,
                     Some(id) if there.iter().any(|c| c.id == id) => To::Column(id),
                     Some(_) => To::Nowhere,
@@ -280,6 +282,8 @@ impl Workbook {
                         kind: c.kind,
                         field,
                         rules: c.rules.checked(c.kind)?,
+                        formula: None,
+                        below: None,
                     };
                     steps.push(Step::Column(column.clone()));
                     if !c.style.is_empty() {

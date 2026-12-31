@@ -27,6 +27,7 @@ pub const REASONS: &[(&str, Say)] = &[
     ("bad_pattern", Say("A minta nem illik az értékhez.", "The pattern does not fit the value.")),
     ("text_long", Say("Az eredmény túl hosszú szöveg.", "The result is too long a text.")),
     ("no_column", Say("Egy oszlop, amelyre szüksége van, már nincs meg.", "A column it needs is gone.")),
+    ("circle", Say("A képletek körben egymásra épülnek.", "The formulas need one another in a circle.")),
 ];
 
 /// Those that name the column.
