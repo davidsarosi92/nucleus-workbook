@@ -2,14 +2,19 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 //! The hub: the nucleus that the devices of a shared workbook sync with,
-//! inside the app or as a service (`PLAN.md` §4). So far its port ([`Door`])
-//! and its certificates ([`Identity`]); nothing in the program opens it yet.
+//! inside the app or as a service (`PLAN.md` §4). [`Host`] is all of it: the
+//! workbooks shared, who with, its port ([`Door`]) and its certificates
+//! ([`Identity`]). Nothing in the program opens it yet.
 
 mod door;
+mod host;
 mod identity;
+mod people;
 
-pub use door::Door;
+pub use door::{Door, Rooms};
+pub use host::{Host, PORT};
 pub use identity::{Identity, Signed};
+pub use people::{Machine, Person, Role};
 
 use workbook_book::{Part, Registry, Taken};
 
@@ -20,6 +25,16 @@ pub fn shut_out(admin: &mut nucleus_client::Client, device: &str) -> Result<(), 
     admin.execute(&format!("ALTER ROLE \"{name}\" NOLOGIN"), &[])?;
     admin
         .rows("SELECT nc_end_session(id) FROM nc_catalog.sessions WHERE user_name = $1", &[device.into()])?;
+    Ok(())
+}
+
+/// Ends every session of a device; they do not come in again by themselves
+/// once the workbook is gone from the hub.
+fn shut_out_all(admin: &mut nucleus_client::Client) -> Result<(), nucleus_client::Error> {
+    admin.rows(
+        "SELECT nc_end_session(id) FROM nc_catalog.sessions WHERE user_name IN (SELECT id FROM wb_device)",
+        &[],
+    )?;
     Ok(())
 }
 

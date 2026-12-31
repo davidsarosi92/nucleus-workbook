@@ -11,8 +11,8 @@ What is built. What is to be built is in `PLAN.md`.
 | `crates/ai` | assistants: the gate those from outside come in by (`gate`), what any can ask (`tools`), what they propose (`propose`), the one in the program (`talk`) and who answers in it (`provider`), and `workbook-mcp`, for those that start a program |
 | `crates/keys` | the system's keychain, for passwords and keys |
 | `crates/sources` | sheets that show another workbook's or a database's table: where from (`place`), reading a database (`database`) |
-| `crates/share` | working together: so far the rule by which two people's changes of one row meet (`merge`), and a device's way to its hub (`reach`) |
-| `crates/hub` | the hub's port (`Door`) and certificates (`Identity`); nothing in the program opens it yet |
+| `crates/share` | working together: so far the rule by which two people's changes of one row meet (`merge`), a device's way to its hub (`reach`), and invitations (`link`) |
+| `crates/hub` | the hub (`Host`): the workbooks shared, with whom, its port (`Door`), certificates (`Identity`) and backups; nothing in the program opens it yet |
 | `crates/ffi` | the C interface, and `library!`, which makes a program's library |
 | `crates/library` | this program's library: the parts above. `--no-default-features` leaves working together, assistants and data sources out |
 | `app` | the window, in Flutter. `hook/build.dart` builds the library and puts it into the app |
@@ -264,9 +264,22 @@ device's `nc_sync_refused`. Nothing in the window uses this yet.
 
 At the end all have the same rows, and each change is in once and over the value its author saw, or noted, or refused.
 
-## The hub's door
+## The hub
 
-`Door::open(&db, &identity, address)` lets devices in to a database of this process; `close` ends it: the port, and every connection.
+`Host::at(folder)` is a hub: its certificate (`identity.json`, for this user's eyes only), each shared workbook as a database of its own (`books/<id>/db`,
+with 30 days of history), and backups (`backups/<id>/<day>.ncwb`, the last 14). One program at a time has it.
+
+- **`take_in`** copies a workbook to the hub as it is at that moment. What was not finished is thrown away at the next start.
+- **`add`, `invite`, `people`, `drop_device`, `drop_person`** are who it is shared with. `invite` gives a link for one more device of a person's; it works once, for 7 days,
+  and an earlier one not used yet stops working. The hub keeps only the SHA-256 of its code.
+- **`share::reach::join`** uses a link. The device makes its private key itself and sends only the public half; the hub's answer is a certificate for it. If the answer is
+  lost, the same device gets it again; another device does not.
+- **`back_up`, `go_back`**: a backup is a workbook's file with its users in it, so their devices come in after it is put back.
+
+### Its door
+
+`Door::open(rooms, &identity, address)` lets devices in to the hub's workbooks, all by one port; `close` ends it: the port, and every connection.
+A connection begins with a line in clear, `NCWB1 <workbook>` or `NCWB1 join`, and goes on with TLS.
 
 - **`Identity`** is a certificate the hub makes for itself. It signs one for each device, whose name (CN) is the device's role at the hub.
 - Only a device's certificate opens the door: not a password, not an administrator's certificate. Without TLS nothing is answered.
@@ -276,6 +289,7 @@ At the end all have the same rows, and each change is in once and over the value
 
 | Test in `crates/hub/tests` | What it does |
 |---|---|
+| `join` | joining by a link alone, once; a lost answer; another workbook, another hub; shutting out a device and a person; the hub opened again, its backups |
 | `door` | who is let in and who is not; closing; a lost device; silence |
 | `bad_network` | devices sync over TLS through connections that break after some bytes, and a hub closed now and then. `NET_RUNS=300 cargo test --release -p workbook-hub --test bad_network`; a failure names its `NET_SEED` |
 

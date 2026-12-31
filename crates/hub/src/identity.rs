@@ -3,7 +3,10 @@
 
 //! Who the hub is, and who its devices are: certificates it makes itself.
 
-use rcgen::{BasicConstraints, CertificateParams, DnType, IsCa, Issuer, KeyPair};
+use rcgen::{
+    BasicConstraints, CertificateParams, DnType, IsCa, Issuer, KeyPair, PKCS_ECDSA_P384_SHA384,
+    PublicKeyData, SignatureAlgorithm,
+};
 
 /// The hub's own certificate. Devices know it by its fingerprint; it signs theirs.
 pub struct Identity {
@@ -32,6 +35,18 @@ fn hub() -> Result<CertificateParams, rcgen::Error> {
     let mut p = named("Nucleus Workbook hub")?;
     p.is_ca = IsCa::Ca(BasicConstraints::Constrained(0));
     Ok(p)
+}
+
+/// The public half of a device's key, as the device sent it: a point of P-384.
+struct Public<'a>(&'a [u8]);
+
+impl PublicKeyData for Public<'_> {
+    fn der_bytes(&self) -> &[u8] {
+        self.0
+    }
+    fn algorithm(&self) -> &'static SignatureAlgorithm {
+        &PKCS_ECDSA_P384_SHA384
+    }
 }
 
 impl Identity {
@@ -73,5 +88,16 @@ impl Identity {
         let key = KeyPair::generate()?;
         let certificate = named(name)?.signed_by(&key, &issuer)?;
         Ok(Signed { certificate: certificate.pem(), key: key.serialize_pem() })
+    }
+
+    /// A certificate for the device called `name`, whose public key is `key`.
+    /// That it has the private one it shows whenever it comes in.
+    pub fn sign_key(&self, name: &str, key: &[u8]) -> Result<String, rcgen::Error> {
+        // Uncompressed: 4, x, y.
+        if key.len() != 97 || key[0] != 4 {
+            return Err(rcgen::Error::CouldNotParseKeyPair);
+        }
+        let issuer = Issuer::new(hub()?, KeyPair::from_pem(&self.key)?);
+        Ok(named(name)?.signed_by(&Public(key), &issuer)?.pem())
     }
 }

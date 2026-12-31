@@ -42,6 +42,7 @@ What a user or a program built on this one will notice. There is no release yet.
 - nucleus 0.5.5 is built in.
 - For programs built on this one: `workbook_book::Workbook`, a workbook with sheets, typed columns, rules, and undo; and the commands to it. A command's error is a `Fault`, with a code.
 - For programs built on this one: `workbook_book::file`, a workbook saved as one file and opened again, with a password if wanted.
+- For programs built on this one: `workbook_hub::Host`, a hub with several workbooks behind one port, their users, devices, invitations and backups; `workbook_share::reach::join`, joining by a link.
 - For programs built on this one: `workbook_hub::Door`, by which devices reach a hub over TLS 1.3 with certificates, and `workbook_share::reach`, their way there.
 - For programs built on this one: `workbook_share::merge`, by which two people's changes of different cells of a row both stay.
 - For programs built on this one: `workbook_exchange`, files of other programs in and out, `Workbook::bring`, whole sheets put in as one change, and `Workbook::bring_all`, also into sheets that are there.

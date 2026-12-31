@@ -2064,6 +2064,7 @@ dependencies = [
 name = "workbook-hub"
 version = "0.0.1"
 dependencies = [
+ "getrandom 0.4.4",
  "nucleus-client",
  "nucleus-crypto",
  "nucleus-embedded",
@@ -2074,6 +2075,8 @@ dependencies = [
  "nucleus-tls",
  "pem",
  "rcgen",
+ "serde",
+ "serde_json",
  "workbook-book",
  "workbook-share",
 ]
@@ -2106,6 +2109,9 @@ dependencies = [
  "nucleus-client",
  "nucleus-embedded",
  "nucleus-tls-client",
+ "rcgen",
+ "serde",
+ "serde_json",
  "workbook-book",
 ]
 

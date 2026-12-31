@@ -14,6 +14,9 @@ workspace = true
 workbook-book.workspace = true
 nucleus-client.workspace = true
 nucleus-tls-client.workspace = true
+rcgen.workspace = true
+serde.workspace = true
+serde_json.workspace = true
 
 [dev-dependencies]
 nucleus-embedded.workspace = true

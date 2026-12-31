@@ -75,8 +75,8 @@ There is no release yet. The program speaks to no network but this computer's ow
 - **A password** seals the file and that folder. Names of files and when they were worked on are not secret: `about.json`, `recent.json`.
 
 Also in scope: the C interface between the window and the core
-(`crates/ffi`), the rule that merges what devices send (`crates/share/src/merge.rs`), the hub's port and certificates (`crates/hub`), a device's
-connection to it (`crates/share/src/reach.rs`), none of which the window uses yet, what is built in ([THIRD_PARTY.md](THIRD_PARTY.md)), and this
+(`crates/ffi`), the rule that merges what devices send (`crates/share/src/merge.rs`), the hub's port, certificates, users and
+invitations (`crates/hub`), a device's connection to it and how it joins (`crates/share/src/reach.rs`, `link.rs`), none of which the window uses yet, what is built in ([THIRD_PARTY.md](THIRD_PARTY.md)), and this
 repository's own workflows. What is opened, stored, sent or received is added
 here with the change that brings it.
 

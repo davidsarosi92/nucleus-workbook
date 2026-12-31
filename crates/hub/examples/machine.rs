@@ -17,6 +17,8 @@
 //!
 //! Pull the cable meanwhile. At the end all three say the same sheet.
 
+#[path = "../tests/net/mod.rs"]
+mod net;
 #[path = "../../share/tests/world/mod.rs"]
 mod world;
 
@@ -60,22 +62,20 @@ fn hub(dir: &Path, at: &str, devices: usize) {
         run(&mut h, sql);
     }
     let me = Identity::new().unwrap();
-    let door = Door::open(&db, &me, at.parse().expect("address:port")).unwrap();
+    let door = Door::open(net::rooms(&db), &me, at.parse().expect("address:port")).unwrap();
     for i in 1..=devices {
         let name = format!("device_{i}");
         run(&mut h, &format!("CREATE ROLE {name} LOGIN IN ROLE editors"));
         let s = me.sign(&name).unwrap();
-        let print: String = me.fingerprint().iter().map(|b| format!("{b:02x}")).collect();
-        secret(
-            &dir.join(format!("device-{i}.txt")),
-            &format!(
-                "{} {} {print} {name} {devices}\n{}{}",
-                door.at().ip(),
-                door.at().port(),
-                s.certificate,
-                s.key
-            ),
-        );
+        let way = Way {
+            at: vec![(door.at().ip().to_string(), door.at().port())],
+            fingerprint: me.fingerprint(),
+            book: net::BOOK.into(),
+            device: name,
+            certificate: s.certificate,
+            key: s.key,
+        };
+        secret(&dir.join(format!("device-{i}.txt")), &serde_json::json!([way, devices]).to_string());
     }
     println!("open at {}, {devices} devices expected", door.at());
     while run(&mut h, "SELECT device FROM ready").len() < devices {
@@ -89,17 +89,7 @@ fn hub(dir: &Path, at: &str, devices: usize) {
 
 fn device(file: &Path, changes: usize) {
     let text = std::fs::read_to_string(file).unwrap();
-    let (first, pem) = text.split_once('\n').unwrap();
-    let f: Vec<_> = first.split(' ').collect();
-    let byte = |i: usize| u8::from_str_radix(&f[2][2 * i..2 * i + 2], 16).unwrap();
-    let way = Way {
-        host: f[0].into(),
-        port: f[1].parse().unwrap(),
-        fingerprint: std::array::from_fn(byte),
-        device: f[3].into(),
-        certificate: pem.into(),
-        key: pem.into(),
-    };
+    let (way, everyone): (Way, usize) = serde_json::from_str(&text).unwrap();
     let db = Database::open(MEMORY, "").unwrap();
     let mut d = open(&db);
     make_device(&mut d);
@@ -146,7 +136,6 @@ fn device(file: &Path, changes: usize) {
     let start = Instant::now();
     let mut same = 0;
     let mut last = String::new();
-    let everyone: usize = f[4].parse().unwrap();
     // Until all are done, and nothing new came for three seconds.
     while same < 30 && start.elapsed() < Duration::from_secs(600) {
         let ok = round(&mut d)

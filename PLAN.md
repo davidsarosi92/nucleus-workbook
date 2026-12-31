@@ -1088,6 +1088,10 @@ The trial's code is in `trial/` and is thrown away. What 0.2 made stays, in `cra
 
 **4.1 Hub, invitations, devices** — the hub in the app and as a service (macOS, Windows, Linux), its backups; uploading a workbook; invitation, users, devices, shutting one out. *Done when* a second machine joins by a link alone, without a setting typed in.
 
+- *So far* (2026-12-31): the hub itself in `crates/hub` (`Host`, `people`) and joining (`crates/share`, `link` and `reach`), with their tests on one machine. *Still to do:* the window, the service, a daily backup by itself, and that the owner's own workbook goes on as a device.
+- One hub has several workbooks behind one port, so a connection says in clear, before its TLS, which one it is for: an id that means nothing elsewhere.
+- A code works once and for 7 days, and only its hash is kept. The device makes its own private key, which never leaves it.
+
 **4.2 Sync, status, To review** — `share` made anew from 0.2's lessons; "Offline, 12 changes waiting"; D5's question; To review; structure changes. *Done when* 0.2's random test passes on the real program, and §12's 300 ms holds.
 
 **4.3 Roles, change log, switching off** — the four roles, who changed what and when, locks kept by the hub, the read-only copy (D9). *Done when* with sharing off there is no open port and no connection out.

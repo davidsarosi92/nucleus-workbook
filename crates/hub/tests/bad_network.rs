@@ -49,7 +49,7 @@ fn one_run(seed: u64) -> Result<[usize; 4], String> {
             done.extend(what);
         } else if dice.once_in(20) {
             door.close();
-            door = Door::open(&hub.db, &hub.identity, at).map_err(|e| e.to_string())?;
+            door = Door::open(net::rooms(&hub.db), &hub.identity, at).map_err(|e| e.to_string())?;
         } else {
             if sessions[i].is_none() {
                 sessions[i] = ways[i].connect(SILENCE).ok();

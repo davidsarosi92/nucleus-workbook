@@ -1,24 +1,26 @@
 // SPDX-FileCopyrightText: 2026 Dávid Sárosi
 // SPDX-License-Identifier: AGPL-3.0-only
 
-//! The open port, while a workbook is shared, and nothing after it.
+//! The open port, while a workbook is shared, and nothing after it. One port
+//! is for all of the hub's workbooks: a connection first says which it is for.
 //!
 //! nucleus's own `serve` offers TLS but takes who does not ask for it, and does
-//! not end. Here a connection that does not begin with TLS is dropped, and
+//! not end. Here a connection that does not go on with TLS is dropped, and
 //! [`Door::close`] closes the port and every session.
 
 use std::collections::BTreeMap;
-use std::io;
+use std::io::{self, Read, Write};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use nucleus_embedded::Database;
 use nucleus_kv::{Kv, TxnOptions};
 use nucleus_server::{Authenticator, Config};
 use nucleus_tls::ServerTls;
+use serde_json::{Value, json};
+use workbook_share::reach::{HELLO, JOIN};
 
 use crate::Identity;
 
@@ -31,6 +33,17 @@ const LEAVING: Duration = Duration::from_secs(2);
 const THERE: Duration = Duration::from_millis(200);
 /// Sessions at once: two for each device.
 const SESSIONS: usize = 200;
+
+/// The longest thing one that joins may say.
+const LONGEST: usize = 4 << 10;
+
+/// The workbooks behind a door.
+pub trait Rooms: Send + Sync {
+    /// The one called so, if it is shared.
+    fn room(&self, name: &str) -> Option<Arc<dyn Kv>>;
+    /// Answers one that has an invitation: who it is, and with what key.
+    fn join(&self, ask: &Value) -> Value;
+}
 
 /// Devices alone, by the certificates the hub signed: no password opens it,
 /// and no administrator comes in from the network.
@@ -87,9 +100,8 @@ pub struct Door {
 }
 
 impl Door {
-    /// Lets the devices of `identity` in to `db`, at `at` (port 0: any free one).
-    pub fn open(db: &Database, identity: &Identity, at: SocketAddr) -> io::Result<Self> {
-        let kv = db.kv().ok_or_else(|| io::Error::other("the database is closed"))?;
+    /// Lets the devices of `identity` in to their `rooms`, at `at` (port 0: any free one).
+    pub fn open(rooms: Arc<dyn Rooms>, identity: &Identity, at: SocketAddr) -> io::Result<Self> {
         let (certificate, key) = identity.pem();
         let tls = ServerTls::from_pem(certificate.as_bytes(), key.as_bytes())?
             .accepting_client_certificates(certificate.as_bytes())?;
@@ -100,13 +112,14 @@ impl Door {
             client_check: Some(THERE),
             ..Config::default().with_registry(nucleus_embedded::registry()).with_tls(Arc::new(tls))
         };
+        let behind = Arc::new(Behind { rooms, config });
         let listener = TcpListener::bind(at)?;
         let at = listener.local_addr()?;
         let inside = Arc::new(Inside::default());
         let of = Arc::clone(&inside);
         let listening = std::thread::Builder::new()
             .name("workbook hub".into())
-            .spawn(move || listen(&listener, &kv, &Arc::new(config), &of))?;
+            .spawn(move || listen(&listener, &behind, &of))?;
         Ok(Self { at, inside, listening: Some(listening) })
     }
 
@@ -153,7 +166,13 @@ impl Drop for Door {
     }
 }
 
-fn listen(listener: &TcpListener, kv: &Arc<dyn Kv>, config: &Arc<Config>, inside: &Arc<Inside>) {
+/// What is behind a door.
+struct Behind {
+    rooms: Arc<dyn Rooms>,
+    config: Config,
+}
+
+fn listen(listener: &TcpListener, behind: &Arc<Behind>, inside: &Arc<Inside>) {
     for id in 1.. {
         let stream = listener.accept();
         if inside.closing.load(Ordering::SeqCst) {
@@ -165,7 +184,7 @@ fn listen(listener: &TcpListener, kv: &Arc<dyn Kv>, config: &Arc<Config>, inside
             continue;
         };
         let Ok(handle) = stream.try_clone() else { continue };
-        let (kv, config) = (Arc::clone(kv), Arc::clone(config));
+        let behind = Arc::clone(behind);
         // Held until it has its place: the session gives it up under the same lock.
         let mut sessions = inside.sessions();
         // Those not logged in count as well, or they could take every thread.
@@ -175,7 +194,7 @@ fn listen(listener: &TcpListener, kv: &Arc<dyn Kv>, config: &Arc<Config>, inside
         let of = Arc::clone(inside);
         let session = nucleus_platform::session_thread(format!("workbook device {id}")).spawn(move || {
             let _place = Place(of, id);
-            let _ = serve(stream, kv, &config, id);
+            let _ = serve(stream, &behind, id);
         });
         if let Ok(session) = session {
             sessions.insert(id, (handle, session));
@@ -183,14 +202,58 @@ fn listen(listener: &TcpListener, kv: &Arc<dyn Kv>, config: &Arc<Config>, inside
     }
 }
 
-fn serve(stream: TcpStream, kv: Arc<dyn Kv>, config: &Config, id: u32) -> io::Result<()> {
+/// What a connection says before its TLS, a byte at a time, as the rest is not
+/// for us to read.
+fn hello(mut stream: &TcpStream) -> io::Result<Option<String>> {
+    let (mut said, mut byte) = (Vec::new(), [0]);
+    while said.len() < 64 {
+        if stream.read(&mut byte)? == 0 {
+            return Ok(None);
+        }
+        if byte[0] == b'\n' {
+            let said = String::from_utf8(said).ok();
+            return Ok(said.and_then(|s| s.strip_prefix(HELLO).map(str::to_owned)));
+        }
+        said.push(byte[0]);
+        // Another protocol is not waited for.
+        if !HELLO.as_bytes().starts_with(&said[..said.len().min(HELLO.len())]) {
+            return Ok(None);
+        }
+    }
+    Ok(None)
+}
+
+fn serve(stream: TcpStream, behind: &Behind, id: u32) -> io::Result<()> {
     const TLS_HANDSHAKE: u8 = 0x16;
     stream.set_nodelay(true)?;
     stream.set_read_timeout(Some(LOGIN))?;
+    let Some(to) = hello(&stream)? else { return Ok(()) };
     let mut first = [0];
     if stream.peek(&mut first)? == 0 || first[0] != TLS_HANDSHAKE {
         return Ok(());
     }
+    if to == JOIN {
+        return join(stream, behind);
+    }
+    // One that is not there is not told apart from a door that is closed.
+    let Some(kv) = behind.rooms.room(&to) else { return Ok(()) };
     stream.set_read_timeout(None)?;
-    nucleus_server::handle_native(stream, kv, config, id)
+    nucleus_server::handle_native(stream, kv, &behind.config, id)
+}
+
+/// One question, one answer, a line each.
+fn join(stream: TcpStream, behind: &Behind) -> io::Result<()> {
+    stream.set_write_timeout(Some(LOGIN))?;
+    let tls = behind.config.tls.as_ref().ok_or(io::ErrorKind::Unsupported)?;
+    let mut s = tls.accept(stream)?.stream;
+    let (mut line, mut byte) = (Vec::new(), [0]);
+    while s.read(&mut byte)? == 1 && byte[0] != b'\n' {
+        line.push(byte[0]);
+        if line.len() > LONGEST {
+            return Ok(());
+        }
+    }
+    let answer = serde_json::from_slice(&line).map_or(json!({"error": "unknown"}), |q| behind.rooms.join(&q));
+    s.write_all(format!("{answer}\n").as_bytes())?;
+    s.flush()
 }

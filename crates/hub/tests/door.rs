@@ -8,7 +8,6 @@ mod net;
 mod world;
 
 use std::net::TcpStream;
-use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
@@ -17,6 +16,7 @@ use nucleus_client::{Client, Config, Error, sync};
 use nucleus_embedded::{Database, MEMORY};
 use nucleus_tls::ClientTls;
 use workbook_hub::{Door, Identity, shut_out};
+use workbook_share::reach::to_book;
 use world::{make_device, open, run};
 
 #[test]
@@ -28,7 +28,7 @@ fn only_the_hubs_devices_come_in() {
     let who = run(&mut anna.connect(SILENCE).unwrap(), "SELECT current_user::text");
     assert_eq!(who, [["anna"]]);
 
-    // Without TLS nothing is said, not even that it is a nucleus.
+    // Without saying what for, and without TLS, nothing is said, not even that it is a nucleus.
     let start = Instant::now();
     let plain = Client::connect(Config {
         host: door.at().ip().to_string(),
@@ -49,7 +49,7 @@ fn only_the_hubs_devices_come_in() {
             port: door.at().port(),
             user: user.into(),
             password: Some(password.into()),
-            tls: Some(Arc::new(tls)),
+            tls: Some(to_book(tls, net::BOOK)),
             ..Config::default()
         })
     };
@@ -136,7 +136,7 @@ fn closed_there_is_no_port_and_no_session() {
     assert!(s.rows("SELECT 1", &[]).is_err(), "a session lives");
     // Offline changes go when it is open again, at the same place.
     run(&mut d, "INSERT INTO s (id, a) VALUES (uuidv7(), 'offline')");
-    let _door = Door::open(&hub.db, &hub.identity, at).unwrap();
+    let _door = Door::open(net::rooms(&hub.db), &hub.identity, at).unwrap();
     sync::round(&mut d, &mut anna.connect(SILENCE).unwrap(), None).unwrap();
     assert_eq!(run(&mut hub.admin, "SELECT a FROM s"), [["offline"]]);
 }

@@ -12,13 +12,33 @@ use std::time::Duration;
 
 use nucleus_client::Client;
 use nucleus_embedded::{Database, MEMORY};
-use workbook_hub::{Door, Identity};
+use nucleus_kv::Kv;
+use serde_json::Value;
+use workbook_hub::{Door, Identity, Rooms};
 use workbook_share::reach::Way;
 
 use crate::world::{Dice, make_hub, open, run};
 
 pub const ANY: &str = "127.0.0.1:0";
 pub const SILENCE: Duration = Duration::from_secs(5);
+
+/// The one workbook of these tests.
+pub const BOOK: &str = "book";
+
+pub struct One(Arc<dyn Kv>);
+
+impl Rooms for One {
+    fn room(&self, name: &str) -> Option<Arc<dyn Kv>> {
+        (name == BOOK).then(|| Arc::clone(&self.0))
+    }
+    fn join(&self, _: &Value) -> Value {
+        Value::Null
+    }
+}
+
+pub fn rooms(db: &Database) -> Arc<dyn Rooms> {
+    Arc::new(One(db.kv().unwrap()))
+}
 
 pub struct Hub {
     pub db: Database,
@@ -38,7 +58,7 @@ impl Hub {
     }
 
     pub fn door(&self) -> Door {
-        Door::open(&self.db, &self.identity, ANY.parse().unwrap()).unwrap()
+        Door::open(rooms(&self.db), &self.identity, ANY.parse().unwrap()).unwrap()
     }
 
     /// Lets a device in, which comes by `at`.
@@ -46,8 +66,8 @@ impl Hub {
         run(&mut self.admin, &format!("CREATE ROLE {device} LOGIN IN ROLE editors"));
         let signed = self.identity.sign(device).unwrap();
         Way {
-            host: at.ip().to_string(),
-            port: at.port(),
+            at: vec![(at.ip().to_string(), at.port())],
+            book: BOOK.into(),
             fingerprint: self.identity.fingerprint(),
             device: device.into(),
             certificate: signed.certificate,
