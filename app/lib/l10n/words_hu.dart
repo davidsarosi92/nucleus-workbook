@@ -1728,4 +1728,80 @@ class WordsHu extends Words {
   @override
   String get paperOpens =>
       'A PDF a rendszer olvasójában nyílik meg, onnan nyomtatható.';
+
+  @override
+  String get aiMenu => 'Asszisztensek…';
+
+  @override
+  String get aiTitle => 'Asszisztensek';
+
+  @override
+  String get aiText =>
+      'Egy asszisztens, amely már megvan, például a Claude, olvashatja ezt a munkafüzetet, és válaszolhat a kérdésekre. Módosítani semmit sem tud.';
+
+  @override
+  String get aiAllow => 'Asszisztensek olvashatják ezt a munkafüzetet';
+
+  @override
+  String get aiSent =>
+      'Amit az asszisztens kér, azt megkapja, és elküldheti a szolgáltatójának: lapok és oszlopok nevét, sorokat, összegeket.';
+
+  @override
+  String aiWithheld(String columns, String sheet) {
+    return 'Nem kapják meg: $columns ($sheet)';
+  }
+
+  @override
+  String get aiKeepFrom => 'Asszisztensek nem kapják meg';
+
+  @override
+  String get aiHow =>
+      'Így találnak ide, erről a gépről, amíg a program nyitva van:';
+
+  @override
+  String get aiClaude => 'Claude Code, a terminálban';
+
+  @override
+  String get aiOthers => 'Más asszisztens, az MCP-beállításaiban';
+
+  @override
+  String get aiCopied => 'Kimásolva, a kulccsal együtt.';
+
+  @override
+  String get aiRenew => 'Új kulcs';
+
+  @override
+  String get aiRenewed =>
+      'A régi kulcs már nem jó. Az asszisztenseket újra be kell állítani.';
+
+  @override
+  String get aiLog => 'Mit olvastak';
+
+  @override
+  String get aiLogNone => 'Még semmit.';
+
+  @override
+  String get aiDidBooks => 'megnézte, mely munkafüzetek vannak nyitva';
+
+  @override
+  String get aiDidFunctions => 'megnézte a függvényeket';
+
+  @override
+  String get aiDidDescribe => 'megnézte a lapok és oszlopok nevét';
+
+  @override
+  String aiDidRows(int n) {
+    return '$n sort olvasott';
+  }
+
+  @override
+  String aiDidCompute(int n) {
+    return 'számolt: $n eredménysor';
+  }
+
+  @override
+  String get aiDidExplain => 'megnézett egy képletet';
+
+  @override
+  String get aiDidNot => 'nem kapott semmit';
 }

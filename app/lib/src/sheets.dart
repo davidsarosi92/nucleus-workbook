@@ -13,6 +13,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/words.dart';
+import 'agents.dart';
 import 'book.dart';
 import 'columns.dart';
 import 'core.dart';
@@ -958,6 +959,11 @@ class SheetViewState extends State<SheetView> implements GridSource {
     if (mounted) grid.focus();
   }
 
+  bool _withheld(int column) =>
+      ((book.ask('view.style_of', {'view': _view, 'row': 0, 'column': column}) as Json)['style']
+          as Json)['not_for_ai'] ==
+      'true';
+
   /// What can be done to a column, by the menu in its head.
   List<(String, _Act)?> _ofColumn(int at, bool can, Offset where) {
     final c = columns[at], id = c['id'] as String;
@@ -1009,6 +1015,15 @@ class SheetViewState extends State<SheetView> implements GridSource {
             }, rows),
           ),
         (words.belowColumn, () => menuBelow(where, at)),
+        if (Assistants.there)
+          (
+            '${_withheld(at) ? '✓ ' : ''}${words.aiKeepFrom}',
+            () => _do('view.style', {
+              'at': {'top': 0, 'left': at, 'bottom': 1, 'right': at + 1},
+              'level': 'columns',
+              'set': {'not_for_ai': _withheld(at) ? null : 'true'},
+            }, rows),
+          ),
         null,
         (words.insertColumn, () => _insert(c)),
         if (at > 0) (words.moveLeft, () => move(at - 1)),

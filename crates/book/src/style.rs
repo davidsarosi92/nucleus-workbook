@@ -22,7 +22,7 @@ use crate::workbook::Workbook;
 
 /// The properties, each a column of the table: what one user sets does not
 /// undo what another did.
-pub const PROPERTIES: [&str; 25] = [
+pub const PROPERTIES: [&str; 26] = [
     "bold",
     "italic",
     "underline",
@@ -48,10 +48,11 @@ pub const PROPERTIES: [&str; 25] = [
     "formula_hidden",
     "left_out",
     "named",
+    "not_for_ai",
 ];
 
 /// Those that say what can be done with a cell, not how it looks.
-pub const SWITCHES: [&str; 4] = ["locked", "hidden", "formula_hidden", "left_out"];
+pub const SWITCHES: [&str; 5] = ["locked", "hidden", "formula_hidden", "left_out", "not_for_ai"];
 
 /// The colours that have a light and a dark form; the window knows them.
 const COLORS: [&str; 10] =
@@ -79,6 +80,10 @@ impl Style {
     /// One property.
     pub fn get(&self, name: &str) -> Option<&str> {
         self.0.get(name).map(String::as_str)
+    }
+
+    pub(crate) fn put(&mut self, name: &str, value: String) {
+        self.0.insert(name.into(), value);
     }
 
     fn is(&self, name: &str) -> bool {
@@ -121,7 +126,7 @@ pub fn check(name: &str, value: &str) -> Result<(), Fault> {
     let words = |max: usize| value.chars().count() <= max && !value.chars().any(char::is_control);
     let fine = match name {
         "bold" | "italic" | "underline" | "strike" | "wrap" | "grouped" | "locked" | "hidden"
-        | "formula_hidden" | "left_out" => {
+        | "formula_hidden" | "left_out" | "not_for_ai" => {
             matches!(value, "true" | "false")
         }
         "named" => value.parse::<Id>().is_ok_and(|i| i.to_string() == value),
@@ -330,7 +335,7 @@ pub struct Looks {
 
 impl Workbook {
     /// What the levels above a cell's row give it.
-    fn above(&self, sheet: Id, column: Id) -> Style {
+    pub(crate) fn above(&self, sheet: Id, column: Id) -> Style {
         let mut s = Style::default();
         for t in [Target::Book, Target::Sheet(sheet), Target::Column(column)] {
             if let Some(o) = self.wide_styles().get(&t) {
@@ -493,6 +498,9 @@ impl Workbook {
                 None if PROPERTIES.contains(&&k[..]) => {}
                 None => return Err(Fault::new("no_such_look", format!("no `{k}`"))),
             }
+        }
+        if what.contains_key("not_for_ai") && matches!(level, Level::Rows | Level::Cells) {
+            return Err(Fault::new("whole_columns", "whole columns are kept from assistants".into()));
         }
         let targets = self.targets(view, at, level)?;
         let mut own = self.own(&targets)?;

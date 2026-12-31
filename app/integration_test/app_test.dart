@@ -1049,6 +1049,73 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
+  testWidgets('an assistant reads what it was let to', (t) async {
+    final s = await goods(t);
+    await tap(t, 'File');
+    await tap(t, 'Assistants…');
+    await see(t, 'Nothing yet.');
+    expect(find.text('Claude Code, in a terminal'), findsNothing);
+    await tap(t, 'Close');
+    s.book.act('view.style', {
+      'view': s.view,
+      'at': {'top': 0, 'left': 2, 'bottom': 1, 'right': 3},
+      'level': 'columns',
+      'set': {'not_for_ai': 'true'},
+    });
+    await tap(t, 'File');
+    await tap(t, 'Assistants…');
+    await tap(t, 'Let assistants read this workbook');
+    await see(t, 'Claude Code, in a terminal');
+    await see(t, 'Kept from them: Quantity (Sheet 1)');
+    final way = (s.book.ask('agents.status') as Map)['way'] as Map;
+    // As an assistant does.
+    Future<Map<String, dynamic>> tool(String name, Map<String, Object?> with_) async {
+      final client = HttpClient();
+      try {
+        final q = await client.postUrl(Uri.parse(way['url'] as String));
+        q.headers.set('Authorization', 'Bearer ${way['key']}');
+        q.headers.set('Mcp-Session-Id', '436c61756465');
+        final body = utf8.encode(
+          jsonEncode({
+            'jsonrpc': '2.0',
+            'id': 1,
+            'method': 'tools/call',
+            'params': {'name': name, 'arguments': with_},
+          }),
+        );
+        q.contentLength = body.length;
+        q.add(body);
+        final a = await q.close();
+        return (jsonDecode(await utf8.decodeStream(a)) as Map)['result'] as Map<String, dynamic>;
+      } finally {
+        client.close();
+      }
+    }
+
+    String said(Map<String, dynamic> r) => ((r['content'] as List).first as Map)['text'] as String;
+    late Map<String, dynamic> sum, no;
+    await t.runAsync(() async {
+      await tool('describe_workbook', {});
+      sum = await tool('compute', {
+        'formulas': ['SUM(Price)', 'AVERAGE(Price)'],
+      });
+      no = await tool('read_rows', {
+        'columns': ['Quantity'],
+      });
+    });
+    expect((jsonDecode(said(sum)) as Map)['all'], ['221', '55.25']);
+    expect((no['isError'], said(no)), (true, 'The user keeps the column "Quantity" from you.'));
+    await tap(t, 'Close');
+    await tap(t, 'File');
+    await tap(t, 'Assistants…');
+    await see(t, 'Claude: computed 1 line');
+    await picture(t, 'assistants');
+    await tap(t, 'Let assistants read this workbook');
+    expect(find.text('Claude Code, in a terminal'), findsNothing);
+    expect((s.book.ask('agents.status') as Map)['way'], isNull);
+    await tap(t, 'Close');
+  });
+
   testWidgets('a sheet goes onto paper as it looks', (t) async {
     final s = await goods(t);
     s.grid.go(0, 3);

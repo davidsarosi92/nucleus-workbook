@@ -130,6 +130,11 @@ pub fn name_of(column: Id, l: Language, known: &[Known]) -> String {
     write(&Node::new(syntax::What::Column(column)), Dialect::Of(l), known)
 }
 
+/// The columns a stored formula names.
+pub fn columns_in(stored: &str) -> Vec<Id> {
+    read(stored, Dialect::Stored, &[]).map(|n| program::names(&n)).unwrap_or_default()
+}
+
 /// Whether a stored formula gives the same in every row and at any time.
 pub fn is_constant(stored: &str) -> bool {
     let Ok(n) = read(stored, Dialect::Stored, &[]) else { return false };

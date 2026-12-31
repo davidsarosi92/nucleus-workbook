@@ -612,7 +612,7 @@ impl Workbook {
 
     // -------------------------------------------------------------- planning
 
-    fn sheet(&self, id: Id) -> Result<&Sheet, Fault> {
+    pub(crate) fn sheet(&self, id: Id) -> Result<&Sheet, Fault> {
         self.sheets().find(|s| s.id == id).ok_or_else(|| Fault::new("no_sheet", format!("no sheet {id}")))
     }
 
@@ -985,7 +985,8 @@ impl Workbook {
     }
 
     /// The rows of a window from the `from`th to the `to`th, that not in it.
-    pub(crate) fn ids(&mut self, view: u64, from: usize, to: usize) -> Result<Vec<Id>, Fault> {
+    /// The rows seen in a window, from one to before another.
+    pub fn ids(&mut self, view: u64, from: usize, to: usize) -> Result<Vec<Id>, Fault> {
         let w = self.window(view)?;
         if let Some(rows) = &w.rows {
             return Ok(rows.get(from..to.min(rows.len())).unwrap_or_default().to_vec());

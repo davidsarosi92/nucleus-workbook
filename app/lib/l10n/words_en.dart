@@ -1756,4 +1756,92 @@ class WordsEn extends Words {
   @override
   String get paperOpens =>
       'The PDF opens in the system’s reader, and is printed from there.';
+
+  @override
+  String get aiMenu => 'Assistants…';
+
+  @override
+  String get aiTitle => 'Assistants';
+
+  @override
+  String get aiText =>
+      'An assistant you already have, such as Claude, can read this workbook and answer questions about it. It cannot change anything.';
+
+  @override
+  String get aiAllow => 'Let assistants read this workbook';
+
+  @override
+  String get aiSent =>
+      'What an assistant asks for it gets, and may send to its provider: names of sheets and columns, rows, sums.';
+
+  @override
+  String aiWithheld(String columns, String sheet) {
+    return 'Kept from them: $columns ($sheet)';
+  }
+
+  @override
+  String get aiKeepFrom => 'Keep from assistants';
+
+  @override
+  String get aiHow =>
+      'How they get here, from this computer, while the program is open:';
+
+  @override
+  String get aiClaude => 'Claude Code, in a terminal';
+
+  @override
+  String get aiOthers => 'Other assistants, in their MCP settings';
+
+  @override
+  String get aiCopied => 'Copied, with the key in it.';
+
+  @override
+  String get aiRenew => 'New key';
+
+  @override
+  String get aiRenewed =>
+      'The old key does not work any more: assistants have to be set up again.';
+
+  @override
+  String get aiLog => 'What they read';
+
+  @override
+  String get aiLogNone => 'Nothing yet.';
+
+  @override
+  String get aiDidBooks => 'looked which workbooks are open';
+
+  @override
+  String get aiDidFunctions => 'looked at the functions';
+
+  @override
+  String get aiDidDescribe => 'looked at the names of sheets and columns';
+
+  @override
+  String aiDidRows(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n rows',
+      one: '1 row',
+    );
+    return 'read $_temp0';
+  }
+
+  @override
+  String aiDidCompute(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n lines',
+      one: '1 line',
+    );
+    return 'computed $_temp0';
+  }
+
+  @override
+  String get aiDidExplain => 'looked at a formula';
+
+  @override
+  String get aiDidNot => 'was given nothing';
 }

@@ -15,11 +15,14 @@ name = "workbook"
 crate-type = ["cdylib", "staticlib"]
 
 [features]
-default = ["share"]
+default = ["ai", "share"]
+# Assistants. Without it nothing here listens for them.
+ai = ["dep:workbook-ai"]
 # Working together. Without it nothing here speaks to a network.
 share = ["dep:workbook-share", "dep:workbook-hub"]
 
 [dependencies]
+workbook-ai = { workspace = true, optional = true }
 workbook-book.workspace = true
 workbook-exchange.workspace = true
 workbook-ffi.workspace = true

@@ -1167,5 +1167,51 @@
     }
   },
   "paperNote": "Hidden values are shown as •••.",
-  "paperOpens": "The PDF opens in the system’s reader, and is printed from there."
+  "paperOpens": "The PDF opens in the system’s reader, and is printed from there.",
+  "aiMenu": "Assistants…",
+  "aiTitle": "Assistants",
+  "aiText": "An assistant you already have, such as Claude, can read this workbook and answer questions about it. It cannot change anything.",
+  "aiAllow": "Let assistants read this workbook",
+  "aiSent": "What an assistant asks for it gets, and may send to its provider: names of sheets and columns, rows, sums.",
+  "aiWithheld": "Kept from them: {columns} ({sheet})",
+  "@aiWithheld": {
+    "placeholders": {
+      "columns": {
+        "type": "String"
+      },
+      "sheet": {
+        "type": "String"
+      }
+    }
+  },
+  "aiKeepFrom": "Keep from assistants",
+  "aiHow": "How they get here, from this computer, while the program is open:",
+  "aiClaude": "Claude Code, in a terminal",
+  "aiOthers": "Other assistants, in their MCP settings",
+  "aiCopied": "Copied, with the key in it.",
+  "aiRenew": "New key",
+  "aiRenewed": "The old key does not work any more: assistants have to be set up again.",
+  "aiLog": "What they read",
+  "aiLogNone": "Nothing yet.",
+  "aiDidBooks": "looked which workbooks are open",
+  "aiDidFunctions": "looked at the functions",
+  "aiDidDescribe": "looked at the names of sheets and columns",
+  "aiDidRows": "read {n, plural, =1{1 row} other{{n} rows}}",
+  "@aiDidRows": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "aiDidCompute": "computed {n, plural, =1{1 line} other{{n} lines}}",
+  "@aiDidCompute": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "aiDidExplain": "looked at a formula",
+  "aiDidNot": "was given nothing"
 }

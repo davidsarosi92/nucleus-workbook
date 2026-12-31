@@ -12,6 +12,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/words.dart';
+import 'agents.dart';
 import 'app.dart';
 import 'book.dart';
 import 'core.dart';
@@ -52,6 +53,7 @@ class _DeskPageState extends State<DeskPage> {
       onExitRequested: () async => await leave() ? AppExitResponse.exit : AppExitResponse.cancel,
     );
     Handed.later((path) => book == null && !busy ? open(path) : Files.of.window(path));
+    if (Assistants.there) Assistants.begin();
     look();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       final files = await Handed.atStart(widget.args);
@@ -446,6 +448,11 @@ class _DeskPageState extends State<DeskPage> {
                       child: Text(words.saveItself),
                     ),
                     MenuItemButton(onPressed: can && !b.readOnly ? password : null, child: Text(words.passwordMenu)),
+                    if (Assistants.there && b.earlierOf == null)
+                      MenuItemButton(
+                        onPressed: can ? () => showAssistants(context, b) : null,
+                        child: Text(words.aiMenu),
+                      ),
                     const Divider(height: 8),
                     MenuItemButton(onPressed: can && !b.readOnly ? bring : null, child: Text(words.importMenu)),
                     MenuItemButton(onPressed: can ? export : null, child: Text(words.exportMenu)),

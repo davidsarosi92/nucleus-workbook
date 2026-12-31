@@ -1029,6 +1029,12 @@ The trial's code is in `trial/` and is thrown away. What 0.2 made stays, in `cra
 - *Decided:* a PDF is drawn cell by cell on `pdf` (Apache-2.0), as in the workbench, with its Noto letters (OFL-1.1). Printing opens it in the system's reader, so no plugin of each system is needed.
 
 **2.7 MCP, reading only** — `crates/ai` begins, with the workbench's gate as the pattern (§16); a port of its own, not the workbench's 20440. *Done when* an assistant answers questions about a workbook, and cannot reach one that was not let.
+- **Done** (2026-12-31): Claude Code was asked about a small workbook and answered right, by `compute` and not by adding up. One not let, a column kept back and what is computed from it are not told by any of the tools.
+- *Decided:* port 20450. The gate is open only while something is let, so there is no other switch.
+- *Decided:* the program's windows are processes of their own, so one door hands on to the others.
+- *Decided:* assistants write formulas in English and get values in their one form, whatever the user's language.
+- *Decided:* a column kept back takes with it what is computed from it. Only whole columns: single cells would be told by the sums.
+- `workbook-mcp`, for assistants that start a program, is built from the source; it goes into the installer with the first release.
 
 **2.8 Summaries and charts** — §18: grouping by clicking, dates by month and quarter, from a number to its rows; charts that follow their data. *Done when* every number agrees with one computed directly, and a chart stands two clicks from a sheet.
 

@@ -1122,6 +1122,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "589f6da84c646204747d1270a2a5661ea66ed1cced2631d546fdfb155959f9ec"
 
 [[package]]
+name = "workbook-ai"
+version = "0.0.1"
+dependencies = [
+ "getrandom 0.4.4",
+ "serde",
+ "serde_json",
+ "workbook-book",
+]
+
+[[package]]
 name = "workbook-book"
 version = "0.0.1"
 dependencies = [
@@ -1181,6 +1191,7 @@ dependencies = [
 name = "workbook-library"
 version = "0.0.1"
 dependencies = [
+ "workbook-ai",
  "workbook-book",
  "workbook-exchange",
  "workbook-ffi",

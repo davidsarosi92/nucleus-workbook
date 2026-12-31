@@ -78,7 +78,12 @@ impl Workbook {
         self.every_column(sheet).map(|c| Known::of(c, &self.outs)).collect()
     }
 
-    /// Whose words numbers and dates have within computed texts.
+    /// Whose words numbers and dates have within computed texts: see [`speak`](Self::speak).
+    pub fn language(&self) -> Language {
+        self.language
+    }
+
+    /// Whose words numbers and dates have within computed texts, from now on.
     pub fn speak(&mut self, l: Language) {
         self.language = l;
     }

@@ -178,6 +178,18 @@ impl Workbook {
     /// Looks at a sheet another way; how many rows are seen.
     pub fn look(&mut self, view: u64, look: Look, language: Language) -> Result<usize, Fault> {
         let sheet = self.seen(view)?;
+        let rows = self.chosen(sheet, &look, language)?;
+        self.set_look(view, look, rows);
+        self.count(view)
+    }
+
+    /// The rows a look has, in its order; none: all, in the sheet's own.
+    pub(crate) fn chosen(
+        &mut self,
+        sheet: Id,
+        look: &Look,
+        language: Language,
+    ) -> Result<Option<Vec<Id>>, Fault> {
         // What was deleted since is passed over.
         let by = |id: Id| self.columns(sheet).find(|c| c.id == id).cloned();
         let sort: Vec<(Column, bool)> =
@@ -236,8 +248,7 @@ impl Workbook {
             kept.sort_by(|a, b| order(&a.1, &b.1));
             Some(kept.into_iter().map(|k| k.0).collect())
         };
-        self.set_look(view, look, rows);
-        self.count(view)
+        Ok(rows)
     }
 
     /// The different values of a column in the rows that pass every filter

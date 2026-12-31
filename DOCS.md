@@ -8,10 +8,11 @@ What is built. What is to be built is in `PLAN.md`.
 |---|---|
 | `crates/book` | an open workbook (`Workbook`), what can be changed in it (`Change`), the engine beneath (`engine`), a workbook as one file (`file`), and the registry of commands (`Registry`, `Part`) |
 | `crates/exchange` | files of other programs: Excel, CSV and JSON in (`excel`, `plain`), these and SQL out (`out`), what looks are called there (`looks`) |
+| `crates/ai` | assistants from outside: the gate they come in by (`gate`), what they can ask (`tools`), and `workbook-mcp`, for those that start a program |
 | `crates/share` | working together: so far the rule by which two people's changes of one row meet (`merge`), and a device's way to its hub (`reach`) |
 | `crates/hub` | the hub's port (`Door`) and certificates (`Identity`); nothing in the program opens it yet |
 | `crates/ffi` | the C interface, and `library!`, which makes a program's library |
-| `crates/library` | this program's library: the parts above. `--no-default-features` leaves working together out |
+| `crates/library` | this program's library: the parts above. `--no-default-features` leaves working together and assistants out |
 | `app` | the window, in Flutter. `hook/build.dart` builds the library and puts it into the app |
 
 ## Asking the core
@@ -69,6 +70,10 @@ in `with`, what the window needs besides to say it in the user's language.
 | `view.preview_kind`, `view.set_kind` of a `column` to a `kind` | how many values, and the first `some` as they were and would be; or the error with the cells in the way |
 | `view.names` from a `row` | the row is gone, and is the columns' names |
 | `file.look` at a `path`, `how` | what it would become: its `sheets` with their `names` row, `columns`, a `sample`, what is `left_out` and the `checks`; of a CSV file also its `csv`. With a `book`, in `known` the sheet it came into before |
+| `agents.tend` | opens the gate for assistants if a workbook was let; at the program's start |
+| `agents.allow` of a `book`, `yes` or not | lets assistants read it; one with a file whenever that is open |
+| `agents.status` of a `book` | whether it is `allowed`; the columns `withheld`; the `way` in while the gate is open (`url`, `key`); the `recent` things assistants did |
+| `agents.renew` | a new key: whoever has the old one is out |
 | `book.compare` of a `path`, `how`, its sheet `at` | how it differs from the sheet it goes `into`: how many are `new`, `changed`, `same`, `gone`, the first of them, and by which `key` |
 | `file.forget` | lets go of what `file.look` read |
 | `book.import` of a `path`, `how` | the ids of the `new` sheets, and of those that were `there`; one change |
@@ -86,7 +91,7 @@ A `look` has, each of them if wanted, `sort` (`column`, `down`), `filters` (`col
 true; with an `id` it changes one. An earlier one wins over a later one, and the cell's own look over both.
 `set_named` keeps a `style` under a `name`; a cell has it by the property `named`, the look's id. `delete_condition`
 and `delete_named` drop them. `book.describe` lists `conditions` by sheet, and `named`. The switches `locked`,
-`hidden`, `formula_hidden` and `left_out` are properties as well, at every level.
+`hidden`, `formula_hidden` and `left_out` are properties as well, at every level; `not_for_ai` is one of whole columns, sheets or the workbook.
 
 `how` of a file has the `language` of the window, the name of a `column` without one, for CSV `separator`, `written` (the language of its numbers) and `encoding` if they are not
 to be found out, and in `sheets`, by their numbers, what is to be otherwise: `leave`, the `names` row, `kinds` of columns, `loose` ones whose misfits become empty, `no_doubles`, and
@@ -105,6 +110,18 @@ A `level` is `cells`, `rows`, `columns`, `sheet` or `book`; the narrower one win
 `indent`, `border_top` and the other three (`thin`, `medium`, `thick`, `dashed`, `dotted`, `double` or `none`, with a colour after it if wanted), `decimals`, `unit`,
 `dates` (`numeric`, `long`, `weekday`, `month`). A look never changes a value: what is copied, sorted and searched is the value. What is locked cannot be written,
 emptied, or deleted with its row, column or sheet (`locked_cells`); undoing goes through. A lock guards against a slip and is no secret: anyone can open it.
+
+## Assistants
+
+The gate (`crates/ai`) is an MCP server on `127.0.0.1`, port 20450 if that is free, open while the program is and a workbook is let. Its tools are `list_workbooks`,
+`describe_workbook`, `read_rows`, `compute`, `explain_formula` and `list_functions`; none changes anything. Each window is a process of its own: each has a door
+of its own at any port, and the first one also the door assistants come to, which hands on what is about another's workbook. What they keep in common
+is in `agents` within the program's data: `kept.json` (the key, the files let), `front.json` and `<process>.json` (ports, each with a lock beside it that
+tells whether it is open), `log`.
+
+An assistant that starts a program instead of connecting to an address is given `workbook-mcp`: `cargo build --release -p workbook-ai`.
+
+A column kept from assistants takes with it those computed from it, and those with a single cell computed from it (`withheld.rs`).
 
 ## In the database
 
@@ -138,6 +155,8 @@ An open workbook is a database in a folder. `file::save(&db, path, lock)` writes
 |---|---|
 | `tests/file.rs` | there and back, a password, damaged files, saving during work, killed while saving (`FILE_KILLS`), a full disk (`FILE_SMALL_DISK` names one of a few MB) |
 | `tests/earlier.rs` | ten days of work, each day's state opened again and compared with what it was; gone back to; sealed with the workbook's password |
+| `tests/summary.rs` | rows in groups, across, by parts of dates: each number against one computed by the test |
+| `ai/tests/gate.rs`, `ai/tests/bridge.rs` | the gate as an assistant speaks to it; a workbook not let, a column kept back, a second window |
 | `tests/desk.rs` | a workbook's life, two at one file, changed outside, left by a killed program, files that hold more than data; killed at any moment: `DESK_KILLS=1000 cargo test --release -p workbook-book --test desk killed` |
 | `examples/file.rs` | times, sizes and memory: `cargo run --release -p workbook-book --example file -- <new folder> <rows>` |
 

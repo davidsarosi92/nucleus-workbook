@@ -2700,6 +2700,138 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'The PDF opens in the system’s reader, and is printed from there.'**
   String get paperOpens;
+
+  /// No description provided for @aiMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'Assistants…'**
+  String get aiMenu;
+
+  /// No description provided for @aiTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Assistants'**
+  String get aiTitle;
+
+  /// No description provided for @aiText.
+  ///
+  /// In en, this message translates to:
+  /// **'An assistant you already have, such as Claude, can read this workbook and answer questions about it. It cannot change anything.'**
+  String get aiText;
+
+  /// No description provided for @aiAllow.
+  ///
+  /// In en, this message translates to:
+  /// **'Let assistants read this workbook'**
+  String get aiAllow;
+
+  /// No description provided for @aiSent.
+  ///
+  /// In en, this message translates to:
+  /// **'What an assistant asks for it gets, and may send to its provider: names of sheets and columns, rows, sums.'**
+  String get aiSent;
+
+  /// No description provided for @aiWithheld.
+  ///
+  /// In en, this message translates to:
+  /// **'Kept from them: {columns} ({sheet})'**
+  String aiWithheld(String columns, String sheet);
+
+  /// No description provided for @aiKeepFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep from assistants'**
+  String get aiKeepFrom;
+
+  /// No description provided for @aiHow.
+  ///
+  /// In en, this message translates to:
+  /// **'How they get here, from this computer, while the program is open:'**
+  String get aiHow;
+
+  /// No description provided for @aiClaude.
+  ///
+  /// In en, this message translates to:
+  /// **'Claude Code, in a terminal'**
+  String get aiClaude;
+
+  /// No description provided for @aiOthers.
+  ///
+  /// In en, this message translates to:
+  /// **'Other assistants, in their MCP settings'**
+  String get aiOthers;
+
+  /// No description provided for @aiCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied, with the key in it.'**
+  String get aiCopied;
+
+  /// No description provided for @aiRenew.
+  ///
+  /// In en, this message translates to:
+  /// **'New key'**
+  String get aiRenew;
+
+  /// No description provided for @aiRenewed.
+  ///
+  /// In en, this message translates to:
+  /// **'The old key does not work any more: assistants have to be set up again.'**
+  String get aiRenewed;
+
+  /// No description provided for @aiLog.
+  ///
+  /// In en, this message translates to:
+  /// **'What they read'**
+  String get aiLog;
+
+  /// No description provided for @aiLogNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing yet.'**
+  String get aiLogNone;
+
+  /// No description provided for @aiDidBooks.
+  ///
+  /// In en, this message translates to:
+  /// **'looked which workbooks are open'**
+  String get aiDidBooks;
+
+  /// No description provided for @aiDidFunctions.
+  ///
+  /// In en, this message translates to:
+  /// **'looked at the functions'**
+  String get aiDidFunctions;
+
+  /// No description provided for @aiDidDescribe.
+  ///
+  /// In en, this message translates to:
+  /// **'looked at the names of sheets and columns'**
+  String get aiDidDescribe;
+
+  /// No description provided for @aiDidRows.
+  ///
+  /// In en, this message translates to:
+  /// **'read {n, plural, =1{1 row} other{{n} rows}}'**
+  String aiDidRows(int n);
+
+  /// No description provided for @aiDidCompute.
+  ///
+  /// In en, this message translates to:
+  /// **'computed {n, plural, =1{1 line} other{{n} lines}}'**
+  String aiDidCompute(int n);
+
+  /// No description provided for @aiDidExplain.
+  ///
+  /// In en, this message translates to:
+  /// **'looked at a formula'**
+  String get aiDidExplain;
+
+  /// No description provided for @aiDidNot.
+  ///
+  /// In en, this message translates to:
+  /// **'was given nothing'**
+  String get aiDidNot;
 }
 
 class _WordsDelegate extends LocalizationsDelegate<Words> {

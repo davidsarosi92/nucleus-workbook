@@ -185,7 +185,8 @@ impl Desk {
         Ok(Turn(f))
     }
 
-    pub(crate) fn root(&self) -> &Path {
+    /// Its folder.
+    pub fn root(&self) -> &Path {
         &self.root
     }
 
@@ -572,6 +573,16 @@ impl Paper {
             Some(b) => f(b),
             None => Err(Fault::new("no_book", "it is closed".into())),
         }
+    }
+
+    /// Its file, if it has one.
+    pub fn path(&self) -> Option<PathBuf> {
+        lock(&self.state).about.path.clone()
+    }
+
+    /// Whether its file is sealed.
+    pub fn has_password(&self) -> bool {
+        lock(&self.state).about.check.is_some()
     }
 
     /// Refuses if it is only looked at.

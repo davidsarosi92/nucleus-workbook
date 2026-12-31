@@ -179,6 +179,15 @@ impl Build<'_> {
         }
     }
 
+    /// What a stored formula that is true or not is in each row.
+    pub fn truth(&self, stored: &str) -> Result<String, Fault> {
+        let sql = self.sql(stored, Place::Row)?;
+        if sql.gives != Type::Truth {
+            return Err(Fault::new("not_true_or_false", "it is to be true or not".into()));
+        }
+        Ok(sql.value)
+    }
+
     fn row(&self, n: &Node, gives: Type) -> Result<Sql, Fault> {
         let of = formulas(self.known);
         // Depth first: a column's formula after those it needs. 1: begun, 2: done.

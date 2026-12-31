@@ -8,6 +8,8 @@ use workbook_ffi::{Registry, Taken};
 fn parts() -> Result<Registry, Taken> {
     let mut r = Registry::new()?;
     r.add(&workbook_exchange::Exchange)?;
+    #[cfg(feature = "ai")]
+    r.add(&workbook_ai::Ai)?;
     #[cfg(feature = "share")]
     {
         r.add(&workbook_share::Share)?;
@@ -21,8 +23,9 @@ workbook_ffi::library!(parts);
 #[cfg(test)]
 mod tests {
     #[test]
-    fn working_together_can_be_left_out() {
-        let there = super::parts().unwrap().parts().contains(&"share");
-        assert_eq!(there, cfg!(feature = "share"));
+    fn parts_can_be_left_out() {
+        let all = super::parts().unwrap();
+        assert_eq!(all.parts().contains(&"share"), cfg!(feature = "share"));
+        assert_eq!(all.parts().contains(&"ai"), cfg!(feature = "ai"));
     }
 }

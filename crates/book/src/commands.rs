@@ -50,6 +50,13 @@ impl Open {
             .ok_or_else(|| Fault::new("no_book", format!("no workbook {n} is open")))
     }
 
+    /// All of them with their numbers, in order.
+    pub fn all(&self) -> Vec<(u64, Arc<Paper>)> {
+        let mut all: Vec<_> = lock(&self.books).iter().map(|(n, p)| (*n, Arc::clone(p))).collect();
+        all.sort_by_key(|b| b.0);
+        all
+    }
+
     /// Closes it, unless something is not saved and not to be lost.
     pub fn close(&self, q: &Value) -> Result<(), Fault> {
         let paper = self.get(q)?;
@@ -68,7 +75,7 @@ pub fn arg<T: DeserializeOwned>(q: &Value, name: &str) -> Result<T, Fault> {
 static ELSEWHERE: Mutex<Option<PathBuf>> = Mutex::new(None);
 
 /// The user's own desk.
-fn desk() -> Result<Desk, Fault> {
+pub fn desk() -> Result<Desk, Fault> {
     if let Some(folder) = lock(&ELSEWHERE).clone() {
         return Desk::at(folder);
     }

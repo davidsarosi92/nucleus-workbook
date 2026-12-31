@@ -32,7 +32,7 @@ None yet. Later, the newest release.
 
 ## Scope
 
-There is no release yet, and the program speaks to no network. In scope today:
+There is no release yet, and the program speaks to no network but this computer's own. In scope today:
 
 - **Opening a workbook** (`crates/book/src/file.rs`, `only_data.rs`): a file from elsewhere is
   looked at before anything in it can run, and is refused if it holds more than a workbook's data.
@@ -57,6 +57,10 @@ There is no release yet, and the program speaks to no network. In scope today:
   again with the next save. One that was under yet another password stays under that.
 - **Printing** writes a PDF into a folder of the system's temporary files, which only the user may read, and opens the system's reader. It holds what is on
   the paper without any password, and is deleted when the workbook is closed, or by the system.
+- **Assistants** (`crates/ai`): while a workbook is let to them, and only then, the program listens on this computer, at `127.0.0.1`. Whoever has the key
+  gets in; requests from a page in a browser are refused. The key is in `agents/kept.json`, which only the user may read. They can read what was let and nothing
+  else, change nothing, and do not get columns kept from them, nor what is computed from those. What they do with what they read is up to them and their provider.
+  The log tells what they asked, not what they were given; of a workbook with a password not even what they asked.
 - **A password** seals the file and that folder. Names of files and when they were worked on are not secret: `about.json`, `recent.json`.
 
 Also in scope: the C interface between the window and the core

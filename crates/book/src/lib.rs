@@ -30,9 +30,11 @@ mod registry;
 mod session;
 mod step;
 mod style;
+mod summary;
 pub mod template;
 mod typed;
 mod when;
+mod withheld;
 mod workbook;
 
 pub use again::{Again, Difference, Key, Source, To};
@@ -51,6 +53,7 @@ pub use place::Place;
 pub use registry::{Command, Part, Registry, Taken};
 pub use step::{Column, Sheet};
 pub use style::{Level, Looks, PROPERTIES, Style, Target};
+pub use summary::{Gathering, Group, MOST_ACROSS, MOST_GROUPS, Measure, Order, Part as DatePart, Summary};
 pub use typed::{Language, between, later};
 pub use workbook::{Change, Set, Workbook};
 
