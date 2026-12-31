@@ -1431,4 +1431,170 @@ class WordsHu extends Words {
   String errFormulaKind(String name) {
     return 'A képlet eredménye más fajta, mint amit a(z) „$name” oszlop tárol.';
   }
+
+  @override
+  String get lookHeader => 'Fejléc';
+
+  @override
+  String get lookTotal => 'Összesen';
+
+  @override
+  String get lookWarning => 'Figyelmeztetés';
+
+  @override
+  String get styles => 'Stílusok';
+
+  @override
+  String get styleNone => 'Nincs stílus';
+
+  @override
+  String get styleNew => 'A cella kinézete új stílusként…';
+
+  @override
+  String get styleName => 'A stílus neve';
+
+  @override
+  String styleChange(String name) {
+    return '„$name” legyen ilyen';
+  }
+
+  @override
+  String styleDelete(String name) {
+    return '„$name” törlése';
+  }
+
+  @override
+  String get levelCondition => 'feltételből';
+
+  @override
+  String get protection => 'Védelem és számítás';
+
+  @override
+  String get switchHidden => 'Az érték rejtve';
+
+  @override
+  String get switchFormulaHidden => 'A képlet rejtve';
+
+  @override
+  String get switchLeftOut => 'Kimarad a számításokból';
+
+  @override
+  String get switchNote =>
+      'Csak a képernyőről tünteti el: aki a fájlt megkapja, mindent elolvashat benne.';
+
+  @override
+  String get conditions => 'Feltételes formázás';
+
+  @override
+  String get condNone => 'Még nincs feltétel ezen a lapon.';
+
+  @override
+  String get condRow => 'Az egész sor';
+
+  @override
+  String get condEdit => 'Módosítás';
+
+  @override
+  String get condDelete => 'Törlés';
+
+  @override
+  String get condOrder => 'Ha több is teljesül, a feljebb álló az erősebb.';
+
+  @override
+  String get condKeep => 'Mentés';
+
+  @override
+  String get condNew => 'Új feltétel';
+
+  @override
+  String get condWhere => 'Hol látsszon';
+
+  @override
+  String get condWhen => 'Mikor';
+
+  @override
+  String get condLess => 'kisebb, mint';
+
+  @override
+  String get condMore => 'nagyobb, mint';
+
+  @override
+  String get condIs => 'egyenlő ezzel';
+
+  @override
+  String get condNot => 'nem ez';
+
+  @override
+  String get condEmpty => 'üres';
+
+  @override
+  String get condFormula => 'egy képlet teljesül';
+
+  @override
+  String get condFormulaIs => 'Képlet, amely igazat vagy hamisat ad';
+
+  @override
+  String get condValue => 'Érték';
+
+  @override
+  String get condLook => 'Így nézzen ki';
+
+  @override
+  String get condRedText => 'piros betű';
+
+  @override
+  String get condRed => 'piros';
+
+  @override
+  String get condYellow => 'sárga';
+
+  @override
+  String get condGreen => 'zöld';
+
+  @override
+  String get condBlue => 'kék';
+
+  @override
+  String get condBold => 'félkövér';
+
+  @override
+  String get leftFar => 'Egy másik képleten keresztül';
+
+  @override
+  String get leftEmpty => 'üres';
+
+  @override
+  String get leftIn => 'Számoljon vele';
+
+  @override
+  String leftMore(int count) {
+    return '…és még $count';
+  }
+
+  @override
+  String leftWith(String value) {
+    return 'Velük együtt: $value';
+  }
+
+  @override
+  String get leftHidden =>
+      'Hogy velük együtt mennyi lenne, nem látszik: az egyik rejtett érték kiszámolható volna belőle.';
+
+  @override
+  String get errNoCondition =>
+      'Ez nem feltétel: igazat vagy hamisat kell adnia.';
+
+  @override
+  String leftOut(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count cella kimaradt ebből a számításból',
+      one: '1 cella kimaradt ebből a számításból',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get leftSome => 'Kimaradt belőle valami';
 }

@@ -54,10 +54,48 @@ impl Module for Workbook {
         ] {
             r.add_function(&[name], Arc::new(Formula { name, gives }))?;
         }
+        r.add_function(&["wb_out"], Arc::new(IsOut))?;
         for (name, of) in [("wb_sum", Of::Sum), ("wb_mean", Of::Mean), ("wb_median", Of::Median)] {
             r.add_aggregate(&[name], Arc::new(Many { name, of }))?;
         }
         Ok(())
+    }
+}
+
+/// Whether a row's cell of a column is left out of calculations.
+struct IsOut;
+
+impl ScalarFunction for IsOut {
+    fn name(&self) -> &str {
+        "wb_out"
+    }
+
+    fn arity(&self) -> RangeInclusive<usize> {
+        2..=2
+    }
+
+    fn resolve(&self, args: &[ArgInfo]) -> Result<Signature> {
+        Ok(Signature::keep(args.len(), Some(DataType::Bool)))
+    }
+
+    fn volatility(&self) -> Volatility {
+        // Another set has another number.
+        Volatility::Immutable
+    }
+
+    fn call(&self, _: &CallContext<'_>, args: &[Value]) -> Result<Value> {
+        thread_local!(static LAST: RefCell<Option<(i64, Arc<crate::leave::Out>)>> = const { RefCell::new(None) });
+        let [Value::Int(n), Value::Ext(_, id)] = args else {
+            return Err(Error::invalid_text("a number and a row"));
+        };
+        let id = <[u8; 16]>::try_from(&id[..]).map_err(|_| Error::invalid_text("a row's id"))?;
+        LAST.with_borrow_mut(|last| {
+            if last.as_ref().is_none_or(|l| l.0 != *n) {
+                let out = crate::leave::numbered(*n).ok_or_else(|| Error::invalid_text("no such cells"))?;
+                *last = Some((*n, out));
+            }
+            Ok(Value::Bool(last.as_ref().is_some_and(|l| l.1.has(Id(id)))))
+        })
     }
 }
 

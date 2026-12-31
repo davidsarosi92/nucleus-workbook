@@ -190,7 +190,7 @@ class FormulaLine extends StatelessWidget {
     required this.text,
     required this.marks,
     required this.why,
-    required this.offer,
+    required this.offers,
     required this.edit,
     required this.library,
   });
@@ -198,8 +198,8 @@ class FormulaLine extends StatelessWidget {
   final List<Json> marks;
   final String? why;
 
-  /// What else this formula could be for, and what makes it so.
-  final (String, VoidCallback)? offer;
+  /// What else can be done with it.
+  final List<(String, VoidCallback)> offers;
 
   /// Null: it is read only.
   final VoidCallback? edit, library;
@@ -266,7 +266,7 @@ class FormulaLine extends StatelessWidget {
                   ),
                 ),
               ),
-            if (offer case (final label, final act))
+            for (final (label, act) in offers)
               TextButton(
                 onPressed: act,
                 style: TextButton.styleFrom(

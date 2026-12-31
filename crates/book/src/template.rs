@@ -50,7 +50,9 @@ impl Workbook {
                 .map(|(t, s)| (*t, s.clone()))
                 .collect();
             steps.push(Step::Styles { sheet: s.id, styles });
+            steps.extend(self.conditions_of(s.id).cloned().map(Step::Condition));
         }
+        steps.extend(self.named.iter().filter(|n| !n.deleted).cloned().map(Step::Named));
         if let (Some(s), Some(first)) = (self.wide_styles().get(&Target::Book), self.sheets().next()) {
             steps.push(Step::Styles { sheet: first.id, styles: vec![(Target::Book, s.clone())] });
         }

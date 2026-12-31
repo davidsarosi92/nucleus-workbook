@@ -1459,4 +1459,170 @@ class WordsEn extends Words {
   String errFormulaKind(String name) {
     return 'The formula gives another kind of value than the column “$name” holds.';
   }
+
+  @override
+  String get lookHeader => 'Header';
+
+  @override
+  String get lookTotal => 'Total';
+
+  @override
+  String get lookWarning => 'Warning';
+
+  @override
+  String get styles => 'Styles';
+
+  @override
+  String get styleNone => 'No style';
+
+  @override
+  String get styleNew => 'Save this look as a style…';
+
+  @override
+  String get styleName => 'Name of the style';
+
+  @override
+  String styleChange(String name) {
+    return 'Make “$name” look like this';
+  }
+
+  @override
+  String styleDelete(String name) {
+    return 'Delete “$name”';
+  }
+
+  @override
+  String get levelCondition => 'from a condition';
+
+  @override
+  String get protection => 'Protection and calculation';
+
+  @override
+  String get switchHidden => 'Value hidden';
+
+  @override
+  String get switchFormulaHidden => 'Formula hidden';
+
+  @override
+  String get switchLeftOut => 'Left out of calculations';
+
+  @override
+  String get switchNote =>
+      'It only takes them off the screen: whoever has the file can read all of it.';
+
+  @override
+  String get conditions => 'Conditional formatting';
+
+  @override
+  String get condNone => 'There is no condition on this sheet yet.';
+
+  @override
+  String get condRow => 'The whole row';
+
+  @override
+  String get condEdit => 'Change';
+
+  @override
+  String get condDelete => 'Delete';
+
+  @override
+  String get condOrder => 'Where several hold, the one higher up wins.';
+
+  @override
+  String get condKeep => 'Keep';
+
+  @override
+  String get condNew => 'New condition';
+
+  @override
+  String get condWhere => 'Where it shows';
+
+  @override
+  String get condWhen => 'When';
+
+  @override
+  String get condLess => 'less than';
+
+  @override
+  String get condMore => 'greater than';
+
+  @override
+  String get condIs => 'equal to';
+
+  @override
+  String get condNot => 'not equal to';
+
+  @override
+  String get condEmpty => 'empty';
+
+  @override
+  String get condFormula => 'a formula holds';
+
+  @override
+  String get condFormulaIs => 'A formula that gives true or false';
+
+  @override
+  String get condValue => 'Value';
+
+  @override
+  String get condLook => 'What it looks like';
+
+  @override
+  String get condRedText => 'red text';
+
+  @override
+  String get condRed => 'red';
+
+  @override
+  String get condYellow => 'yellow';
+
+  @override
+  String get condGreen => 'green';
+
+  @override
+  String get condBlue => 'blue';
+
+  @override
+  String get condBold => 'bold';
+
+  @override
+  String get leftFar => 'Through another formula';
+
+  @override
+  String get leftEmpty => 'empty';
+
+  @override
+  String get leftIn => 'Count it in';
+
+  @override
+  String leftMore(int count) {
+    return '…and $count more';
+  }
+
+  @override
+  String leftWith(String value) {
+    return 'With them: $value';
+  }
+
+  @override
+  String get leftHidden =>
+      'What it would be with them is not shown: a hidden value could be worked out from it.';
+
+  @override
+  String get errNoCondition =>
+      'This is no condition: it has to give true or false.';
+
+  @override
+  String leftOut(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count cells left out of this calculation',
+      one: '1 cell left out of this calculation',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get leftSome => 'Something is left out';
 }

@@ -211,13 +211,23 @@ impl Build<'_> {
             left.pop();
             if begun < 2 {
                 state.insert(c, 2);
-                if formula.is_none() || known.marks.is_some() {
-                    let t = self.table;
-                    let mark = known.marks.as_ref().map(|m| format!(", {t}.{m}"));
-                    columns.push((c, format!("{t}.{}{}", known.field, mark.unwrap_or_default())));
+                let t = self.table;
+                let mut field = format!("{t}.{}", known.field);
+                let mut mark = known.marks.as_ref().map(|m| format!("{t}.{m}"));
+                if let Some(out) = known.out.as_ref().map(|o| o.sql(t)) {
+                    field = format!("CASE WHEN {out} THEN NULL ELSE {field} END");
+                    if formula.is_some() || mark.is_some() {
+                        // As if nothing had been typed over it.
+                        let or = mark.unwrap_or_else(|| "NULL::text".into());
+                        mark = Some(format!("CASE WHEN {out} THEN chr(10) ELSE {or} END"));
+                    }
                 }
-                if known.marks.is_some() {
+                if mark.is_some() {
                     own.push(c);
+                }
+                if formula.is_none() || mark.is_some() {
+                    let mark = mark.map(|m| format!(", {m}")).unwrap_or_default();
+                    columns.push((c, format!("{field}{mark}")));
                 }
                 if let Some(f) = formula {
                     before.push((c, write(f, Dialect::Stored, self.known)));

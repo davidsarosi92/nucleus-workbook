@@ -67,4 +67,22 @@ fn many_rows_are_computed_and_summed() {
         let look = serde_json::from_value(json!({"sort": [{"column": column, "down": true}]})).unwrap();
         b.look(view, look, l).unwrap();
     });
+    let left = std::collections::BTreeMap::from([("left_out".to_string(), Some("true".to_string()))]);
+    let area = |top, bottom| workbook_book::Area { top, left: 0, bottom, right: 1 };
+    time("1,000 cells are left out of the sum", &mut |b| {
+        b.set_style(view, area(10, 1010), workbook_book::Level::Cells, &left).unwrap()
+    });
+    time("then a cell is written", &mut |b| b.enter(view, 5, 0, &[vec![Some("8".into())]], &how).unwrap());
+    time("the sum and how many are left out", &mut |b| drop(b.ask_below(view).unwrap().answer().unwrap()));
+    time("which they are, and the sum with them", &mut |b| drop(b.left_out(view, None, 2).unwrap()));
+    time("a condition is set", &mut |b| {
+        let style = [("fill".to_string(), "red".to_string())].into();
+        let text = "=Cost>500".to_string();
+        b.change(&Change::SetCondition { id: None, sheet, columns: vec![], text, style, language: l })
+            .unwrap();
+    });
+    let ids: Vec<Id> = b.rows(view, n / 2, 40).unwrap().iter().map(|r| r.0).collect();
+    let t = Instant::now();
+    b.looks(view, &ids).unwrap();
+    println!("{n} rows, {:>7.1} ms: the looks of 40 rows", t.elapsed().as_secs_f64() * 1000.0);
 }

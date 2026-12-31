@@ -1014,6 +1014,12 @@ The trial's code is in `trial/` and is thrown away. What 0.2 made stays, in `cra
 - *Decided:* pasting brings values, not formulas; filling down repeats the formula.
 
 **2.5 Conditions, styles, protection** — conditional formats, named styles, the other three switches, the list of left-out cells with its "with them" sum. *Done when* that sum always agrees with one computed directly.
+- **Done** (2026-12-31): 375 random settings of the switch at all five levels; after each, the sum, the number of cells left out and the sum with them were those worked out beside. Of 100,000 rows with 1,000 left out the sum is there in 183 ms, and the list with its sum in 1.0 s.
+- *Decided:* the sum "with them" is asked of the same formulas, with nothing left out, in a transaction that is then undone. So it cannot differ from what the cells would give.
+- *Decided:* a computed cell that is left out keeps showing its own value, only paler; what counts it takes it as empty.
+- *Decided:* a named look lies under the other settings of the same level, and holds looks only, none of the switches. The three that are offered are made when first used.
+- *Decided:* a condition is a formula that gives yes or no; the simple ones of the dialog are written as one too. If a column it needs is gone, it holds nowhere.
+- *Not yet:* who left a cell out and when (from step 4 on, with the change log), and "except Anna" (with the users).
 
 **2.6 Forms, earlier states, backups, PDF** — a simple form, looking at and going back to an earlier state, a daily backup, printing. *Done when* a workbook is restored from a backup and is equal to what it was.
 

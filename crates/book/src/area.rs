@@ -48,6 +48,9 @@ pub struct Entry {
     pub lenient: bool,
 }
 
+/// What stands in the place of a value that is hidden.
+pub const HIDDEN: &str = "•••";
+
 /// Rows and columns beyond the last that may be skipped.
 pub(crate) const GAP: usize = 1000;
 
@@ -274,15 +277,26 @@ impl Workbook {
         Ok((columns.clone(), rows.into_iter().map(of).collect()))
     }
 
+    /// Whether each cell of an area is hidden, row by row; nothing if none is.
+    fn hidden_in(&mut self, view: u64, at: Area) -> Result<Vec<bool>, Fault> {
+        let (sheet, rows, columns) = self.those(view, at)?;
+        let cells: Vec<(Id, Id)> = rows.iter().flat_map(|r| columns.iter().map(|c| (*r, c.id))).collect();
+        self.hidden_of(sheet, &cells)
+    }
+
     /// Cells for the clipboard, as they are shown.
     pub fn copy(&mut self, view: u64, at: Area, language: Language) -> Result<String, Fault> {
         let (columns, rows) = self.values(view, at)?;
-        let shown = |r: Row| {
-            let cell =
-                |(v, c): (Option<String>, &Column)| v.map_or(String::new(), |v| language.show(c.kind, &v));
-            r.into_iter().zip(&columns).map(cell).collect()
+        let hidden = self.hidden_in(view, at)?;
+        let shown = |(i, r): (usize, Row)| {
+            let cell = |(j, (v, c)): (usize, (Option<String>, &Column))| match v {
+                None => String::new(),
+                Some(_) if hidden.get(i * columns.len() + j) == Some(&true) => HIDDEN.into(),
+                Some(v) => language.show(c.kind, &v),
+            };
+            r.into_iter().zip(&columns).enumerate().map(cell).collect()
         };
-        Ok(typed::to_clipboard(rows.into_iter().map(shown)))
+        Ok(typed::to_clipboard(rows.into_iter().enumerate().map(shown)))
     }
 
     /// Fills `to` from the cells of `from` within it: in the one direction
@@ -405,9 +419,15 @@ impl Workbook {
     ) -> Result<Vec<(Id, Row)>, Fault> {
         let kinds: Vec<Kind> = self.columns_seen(view)?.iter().map(|c| c.kind).collect();
         let mut rows = self.rows(view, from, count)?;
+        let all = Area { top: from, left: 0, bottom: from.saturating_add(count), right: usize::MAX };
+        let hidden = self.hidden_in(view, all)?;
         for (i, (_, r)) in rows.iter_mut().enumerate() {
             for (j, (v, k)) in r.iter_mut().zip(&kinds).enumerate() {
                 let Some(v) = v else { continue };
+                if hidden.get(i * kinds.len() + j) == Some(&true) {
+                    *v = HIDDEN.into();
+                    continue;
+                }
                 if let Some((end, _)) = v.char_indices().nth(limit) {
                     v.truncate(end);
                     v.push('…');

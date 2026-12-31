@@ -33,6 +33,7 @@ impl Sheet {
                 field: format!("f{i}"),
                 formula: None,
                 marks: None,
+                out: None,
                 deleted: false,
             })
             .collect();
@@ -54,6 +55,7 @@ impl Sheet {
             field: "none".into(),
             formula: Some(f.stored),
             marks: None,
+            out: None,
             deleted: false,
         });
         f.gives

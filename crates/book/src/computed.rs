@@ -15,6 +15,7 @@ use crate::engine::Engine;
 use crate::fault::Fault;
 use crate::formula::{self, Build, Known, Place, Sql};
 use crate::kind::{Kind, Rules};
+use crate::leave::Outs;
 use crate::own;
 use crate::step::{self, Below, Cell, Column, Step};
 use crate::style::Style;
@@ -51,7 +52,8 @@ pub(crate) fn settle(columns: &mut [Column]) {
         let mut change = vec![];
         for (i, c) in columns.iter().enumerate() {
             let Some(f) = &c.formula else { continue };
-            let known: Vec<Known> = columns.iter().filter(|o| o.sheet == c.sheet).map(Known::of).collect();
+            let known: Vec<Known> =
+                columns.iter().filter(|o| o.sheet == c.sheet).map(|c| Known::of(c, &Outs::new())).collect();
             if let Ok(t) = formula::gives(f, Place::Row, &known)
                 && t.kind() != c.kind
             {
@@ -73,7 +75,7 @@ pub(crate) fn settle(columns: &mut [Column]) {
 impl Workbook {
     /// The columns formulas of a sheet can use, and those deleted.
     pub fn known_columns(&self, sheet: Id) -> Vec<Known> {
-        self.every_column(sheet).map(Known::of).collect()
+        self.every_column(sheet).map(|c| Known::of(c, &self.outs)).collect()
     }
 
     /// Whose words numbers and dates have within computed texts.
@@ -154,10 +156,19 @@ impl Workbook {
                 Style::default()
             };
             let text = formula::show(&b.formula, self.language, &known).unwrap_or_default();
-            let one = Sum { at: i, sql, kind, look, text, every: b.every };
-            if narrow && !b.every { seen.push(one) } else { every.push(one) }
+            let one = Sum { at: i, sql, kind, look, text, every: b.every, left: 0 };
+            if narrow && !b.every {
+                seen.push((one, b.formula.clone()))
+            } else {
+                every.push((one, b.formula.clone()))
+            }
         }
         let ids = if seen.is_empty() { vec![] } else { self.ids(view, 0, usize::MAX)? };
+        let mut count = |all: Vec<(Sum, String)>, rows: Option<&[Id]>| {
+            let of = |(s, f): (Sum, String)| Ok(Sum { left: self.count_left(sheet, &f, rows)?, ..s });
+            all.into_iter().map(of).collect::<Result<Vec<Sum>, Fault>>()
+        };
+        let (every, seen) = (count(every, None)?, count(seen, Some(&ids))?);
         let engine = if every.is_empty() && seen.is_empty() { None } else { Some(self.engine.beside()?) };
         Ok(Asked {
             engine,
@@ -383,6 +394,8 @@ struct Sum {
     look: Style,
     text: String,
     every: bool,
+    /// Cells it takes as empty.
+    left: usize,
 }
 
 /// What stands below the columns, asked but not yet answered. It has a
@@ -429,6 +442,7 @@ impl Asked {
                     "why": why.map(|w| formula::reason(&w, self.language, &self.known)),
                     "text": s.text,
                     "every": s.every,
+                    "left": s.left,
                 }));
             }
         }

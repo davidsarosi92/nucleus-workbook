@@ -29,6 +29,7 @@ fn many_rows_are_computed() {
             field: format!("f{i}"),
             formula: None,
             marks: None,
+            out: None,
             deleted: false,
         })
         .collect();

@@ -88,7 +88,8 @@ class GridColumn {
 typedef Wrong = ({String text, int? at, int length, String? instead});
 
 /// What stands below a column: a value, or [wrong] why there is none.
-typedef Below = ({String text, bool wrong});
+/// [left]: something is left out of it.
+typedef Below = ({String text, bool wrong, bool left});
 
 /// Rows read: each its id, its cells, null where empty, and how they look if
 /// any of them has a look.
@@ -1416,6 +1417,16 @@ class _RenderGrid extends RenderBox {
     }
   }
 
+  /// Something is left out of what is computed here.
+  void _corner(Canvas canvas, Offset at) => canvas.drawPath(
+    Path()
+      ..moveTo(at.dx, at.dy)
+      ..lineTo(at.dx + 7, at.dy)
+      ..lineTo(at.dx, at.dy - 7)
+      ..close(),
+    Paint()..color = _w.colors.error,
+  );
+
   void _edge(Canvas canvas, Edge? e, Offset from, Offset to) {
     if (e == null) return;
     final paint = Paint()
@@ -1497,6 +1508,7 @@ class _RenderGrid extends RenderBox {
             canvas.drawParagraph(p, Offset(x + 7 + left, high ? y : y + top));
             if (high) canvas.restore();
           }
+          if (look?.is_('left') ?? false) _corner(canvas, Offset(x + 1, y + h - 1));
           // It is not as the rest of its column: a formula or a value of its own.
           if (look?.is_('own') ?? false) {
             canvas.drawPath(
@@ -1655,6 +1667,7 @@ class _RenderGrid extends RenderBox {
           final p = _text(b.text, _w.widths[i], b.wrong ? c.error : c.onSurface, right: right, strong: true);
           canvas.drawParagraph(p, Offset(x + 7, y + (footHeight - _bar - p.height) / 2));
           p.dispose();
+          if (b.left) _corner(canvas, Offset(x + 1, y + footHeight - _bar - 1));
         }
       }
 

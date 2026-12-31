@@ -17,11 +17,12 @@ use crate::fault::Fault;
 use crate::kind::Kind;
 use crate::step::{self, Step};
 use crate::typed::Language;
+use crate::when::Named;
 use crate::workbook::Workbook;
 
 /// The properties, each a column of the table: what one user sets does not
 /// undo what another did.
-pub const PROPERTIES: [&str; 21] = [
+pub const PROPERTIES: [&str; 25] = [
     "bold",
     "italic",
     "underline",
@@ -43,7 +44,14 @@ pub const PROPERTIES: [&str; 21] = [
     "unit",
     "dates",
     "locked",
+    "hidden",
+    "formula_hidden",
+    "left_out",
+    "named",
 ];
+
+/// Those that say what can be done with a cell, not how it looks.
+pub const SWITCHES: [&str; 4] = ["locked", "hidden", "formula_hidden", "left_out"];
 
 /// The colours that have a light and a dark form; the window knows them.
 const COLORS: [&str; 10] =
@@ -77,8 +85,14 @@ impl Style {
         self.get(name) == Some("true")
     }
 
-    /// What `narrower` sets lies over this.
-    fn under(&mut self, narrower: &Self) {
+    /// What `narrower` sets lies over this, and below that what the look it names does.
+    fn under(&mut self, narrower: &Self, named: &[Named]) {
+        if let Some(n) = narrower.get("named").and_then(|n| {
+            let id: Id = n.parse().ok()?;
+            named.iter().find(|n| n.id == id && !n.deleted)
+        }) {
+            self.0.extend(n.style.0.iter().map(|(k, v)| (k.clone(), v.clone())));
+        }
         self.0.extend(narrower.0.iter().map(|(k, v)| (k.clone(), v.clone())));
     }
 
@@ -106,9 +120,11 @@ pub fn check(name: &str, value: &str) -> Result<(), Fault> {
     };
     let words = |max: usize| value.chars().count() <= max && !value.chars().any(char::is_control);
     let fine = match name {
-        "bold" | "italic" | "underline" | "strike" | "wrap" | "grouped" | "locked" => {
+        "bold" | "italic" | "underline" | "strike" | "wrap" | "grouped" | "locked" | "hidden"
+        | "formula_hidden" | "left_out" => {
             matches!(value, "true" | "false")
         }
+        "named" => value.parse::<Id>().is_ok_and(|i| i.to_string() == value),
         "font" => !value.is_empty() && words(60),
         "size" => whole(6, 72),
         "color" => is_color(value) || value == "none",
@@ -158,7 +174,7 @@ impl Target {
         }
     }
 
-    fn of_key(k: &str) -> Option<Self> {
+    pub(crate) fn of_key(k: &str) -> Option<Self> {
         let id = |s: &str| s.parse::<Id>().ok().filter(|i| i.plain() == s);
         Some(match (k.get(..1)?, k.get(1..)?) {
             ("b", "") => Self::Book,
@@ -202,14 +218,18 @@ pub enum Level {
 }
 
 /// The table, made in a workbook that has none.
-pub fn tables() -> [String; 2] {
+pub fn tables() -> Vec<String> {
     let all: String = PROPERTIES.iter().map(|p| format!(", {p} text")).collect();
-    [
+    let mut out = vec![
         format!(
             "CREATE TABLE IF NOT EXISTS wb_style (at text PRIMARY KEY, sheet uuid, col uuid, line uuid{all})"
         ),
         "CREATE INDEX IF NOT EXISTS wb_style_line ON wb_style (line)".into(),
-    ]
+    ];
+    // These came after the first files were made.
+    let later = SWITCHES[1..].iter().chain(&["named"]);
+    out.extend(later.map(|p| format!("ALTER TABLE wb_style ADD COLUMN IF NOT EXISTS {p} text")));
+    out
 }
 
 /// Cells that can be given a look one by one at a time.
@@ -314,7 +334,7 @@ impl Workbook {
         let mut s = Style::default();
         for t in [Target::Book, Target::Sheet(sheet), Target::Column(column)] {
             if let Some(o) = self.wide_styles().get(&t) {
-                s.under(o);
+                s.under(o, &self.named);
             }
         }
         s
@@ -326,6 +346,14 @@ impl Workbook {
         let columns = self.columns_seen(view)?;
         let above: Vec<Style> = columns.iter().map(|c| self.above(sheet, c.id)).collect();
         let own = of_rows(self.engine_mut(), rows)?;
+        // By row, what conditions give its cells: the first one's last, over the others.
+        let mut held: HashMap<Id, Vec<(Vec<Id>, Style)>> = HashMap::new();
+        for (columns, style, rows) in self.holding_in(sheet, rows)?.into_iter().rev() {
+            for r in rows {
+                held.entry(r).or_default().push((columns.clone(), style.clone()));
+            }
+        }
+        let named = &self.named;
         let mut each = vec![Style::default()];
         let mut place = |s: Style| {
             each.iter().position(|e| *e == s).unwrap_or_else(|| {
@@ -335,7 +363,7 @@ impl Workbook {
         };
         // Most rows have nothing of their own.
         let plain: Vec<usize> = above.iter().map(|s| place(s.clone())).collect();
-        let styled: HashSet<Id> = own.keys().filter_map(|t| t.row()).collect();
+        let styled: HashSet<Id> = own.keys().filter_map(|t| t.row()).chain(held.keys().copied()).collect();
         let cells = rows
             .iter()
             .map(|r| {
@@ -343,11 +371,16 @@ impl Workbook {
                     let row = own.get(&Target::Row(*r));
                     let of = |(c, (above, plain)): (&step::Column, (&Style, &usize))| {
                         let cell = own.get(&Target::Cell(*r, c.id));
-                        if row.is_none() && cell.is_none() {
+                        let held = held.get(r).into_iter().flatten();
+                        let held: Vec<&Style> = held
+                            .filter(|(of, _)| of.is_empty() || of.contains(&c.id))
+                            .map(|(_, s)| s)
+                            .collect();
+                        if row.is_none() && cell.is_none() && held.is_empty() {
                             return *plain;
                         }
                         let mut s = above.clone();
-                        row.into_iter().chain(cell).for_each(|o| s.under(o));
+                        row.into_iter().chain(held).chain(cell).for_each(|o| s.under(o, named));
                         place(s)
                     };
                     columns.iter().zip(above.iter().zip(&plain)).map(of).collect()
@@ -374,6 +407,12 @@ impl Workbook {
         let row = self.ids(view, row, row + 1)?.pop();
         let own = of_rows(self.engine_mut(), row.as_slice())?;
         let (mut s, mut from) = (Style::default(), BTreeMap::new());
+        let mut held = Style::default();
+        for (of, style, rows) in self.holding_in(sheet, row.as_slice())?.into_iter().rev() {
+            if !rows.is_empty() && (of.is_empty() || column.is_some_and(|c| of.contains(&c))) {
+                held.under(&style, &[]);
+            }
+        }
         let levels = [
             ("book", Some(Target::Book)),
             ("sheet", Some(Target::Sheet(sheet))),
@@ -382,11 +421,18 @@ impl Workbook {
             ("cell", row.zip(column).map(|(r, c)| Target::Cell(r, c))),
         ];
         for (name, t) in levels {
+            // Above what is inherited, below what the cell has.
+            if name == "cell" {
+                s.under(&held, &[]);
+                from.extend(held.0.keys().map(|k| (k.clone(), "condition")));
+            }
             let Some(o) = t.and_then(|t| self.wide_styles().get(&t).or_else(|| own.get(&t))) else {
                 continue;
             };
-            s.under(o);
-            from.extend(o.0.keys().map(|k| (k.clone(), name)));
+            let mut all = Style::default();
+            all.under(o, &self.named);
+            from.extend(all.0.keys().map(|k| (k.clone(), name)));
+            s.under(&all, &[]);
         }
         Ok(json!({"style": s, "from": from}))
     }
@@ -439,6 +485,10 @@ impl Workbook {
     ) -> Result<(), Fault> {
         for (k, v) in what {
             match v {
+                Some(v) if k == "named" => {
+                    check(k, v)?;
+                    self.named_look(v.parse()?)?;
+                }
                 Some(v) => check(k, v)?,
                 None if PROPERTIES.contains(&&k[..]) => {}
                 None => return Err(Fault::new("no_such_look", format!("no `{k}`"))),
@@ -487,7 +537,7 @@ impl Workbook {
             Level::Book => read(self.engine_mut(), "", &[])?.into_iter().collect(),
         };
         for s in all.values_mut() {
-            s.0.retain(|k, _| k == "locked");
+            s.0.retain(|k, _| SWITCHES.contains(&&k[..]));
         }
         self.done("clear_style", vec![Step::Styles { sheet, styles: all.into_iter().collect() }])
     }

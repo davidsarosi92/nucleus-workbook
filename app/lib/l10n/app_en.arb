@@ -1015,5 +1015,83 @@
         "type": "String"
       }
     }
-  }
+  },
+  "lookHeader": "Header",
+  "lookTotal": "Total",
+  "lookWarning": "Warning",
+  "styles": "Styles",
+  "styleNone": "No style",
+  "styleNew": "Save this look as a style…",
+  "styleName": "Name of the style",
+  "styleChange": "Make “{name}” look like this",
+  "@styleChange": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "styleDelete": "Delete “{name}”",
+  "@styleDelete": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "levelCondition": "from a condition",
+  "protection": "Protection and calculation",
+  "switchHidden": "Value hidden",
+  "switchFormulaHidden": "Formula hidden",
+  "switchLeftOut": "Left out of calculations",
+  "switchNote": "It only takes them off the screen: whoever has the file can read all of it.",
+  "conditions": "Conditional formatting",
+  "condNone": "There is no condition on this sheet yet.",
+  "condRow": "The whole row",
+  "condEdit": "Change",
+  "condDelete": "Delete",
+  "condOrder": "Where several hold, the one higher up wins.",
+  "condKeep": "Keep",
+  "condNew": "New condition",
+  "condWhere": "Where it shows",
+  "condWhen": "When",
+  "condLess": "less than",
+  "condMore": "greater than",
+  "condIs": "equal to",
+  "condNot": "not equal to",
+  "condEmpty": "empty",
+  "condFormula": "a formula holds",
+  "condFormulaIs": "A formula that gives true or false",
+  "condValue": "Value",
+  "condLook": "What it looks like",
+  "condRedText": "red text",
+  "condRed": "red",
+  "condYellow": "yellow",
+  "condGreen": "green",
+  "condBlue": "blue",
+  "condBold": "bold",
+  "leftFar": "Through another formula",
+  "leftEmpty": "empty",
+  "leftIn": "Count it in",
+  "leftMore": "…and {count} more",
+  "@leftMore": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "leftWith": "With them: {value}",
+  "@leftWith": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "leftHidden": "What it would be with them is not shown: a hidden value could be worked out from it.",
+  "errNoCondition": "This is no condition: it has to give true or false.",
+  "leftOut": "{count, plural, =1{1 cell left out of this calculation} other{{count} cells left out of this calculation}}",
+  "@leftOut": {"placeholders": {"count": {"type": "int"}}},
+  "leftSome": "Something is left out"
 }

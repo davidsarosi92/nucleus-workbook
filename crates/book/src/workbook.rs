@@ -16,12 +16,14 @@ use crate::computed::{computed, settle};
 use crate::engine::{Engine, Key, Row, encrypt};
 use crate::fault::Fault;
 use crate::kind::{Kind, Rules};
+use crate::leave::{self, Outs};
 use crate::look::Look;
 use crate::own;
 use crate::place::Place;
 use crate::step::{self, Cell, Column, Kept, Saved, Sheet, Step};
 use crate::style::{self, Style, Target};
 use crate::typed::Language;
+use crate::when::{self, Condition, Named};
 
 /// What a user can change. All of it is done, or nothing.
 #[allow(missing_docs)] // The names say it.
@@ -119,6 +121,31 @@ pub enum Change {
     DeleteView {
         view: Id,
     },
+    /// A look with a name; without an id a new one.
+    SetNamed {
+        #[serde(default)]
+        id: Option<Id>,
+        name: String,
+        style: BTreeMap<String, String>,
+    },
+    DeleteNamed {
+        id: Id,
+    },
+    /// How columns, or whole rows if none is named, look where what a user
+    /// wrote gives yes; without an id a new one, after the others.
+    SetCondition {
+        #[serde(default)]
+        id: Option<Id>,
+        sheet: Id,
+        #[serde(default)]
+        columns: Vec<Id>,
+        text: String,
+        style: BTreeMap<String, String>,
+        language: Language,
+    },
+    DeleteCondition {
+        id: Id,
+    },
 }
 
 /// A cell and what is to be in it.
@@ -154,6 +181,10 @@ impl Change {
             Self::SetCells { .. } => "set_cells",
             Self::SaveView { .. } => "save_view",
             Self::DeleteView { .. } => "delete_view",
+            Self::SetNamed { .. } => "set_named",
+            Self::DeleteNamed { .. } => "delete_named",
+            Self::SetCondition { .. } => "set_condition",
+            Self::DeleteCondition { .. } => "delete_condition",
         }
     }
 }
@@ -269,6 +300,9 @@ pub struct Workbook {
     pub(crate) language: Language,
     /// For whose words and what minute the cells' formulas were last computed.
     pub(crate) settled: Option<(Language, String)>,
+    pub(crate) outs: Outs,
+    pub(crate) named: Vec<Named>,
+    pub(crate) conditions: Vec<Condition>,
 }
 
 impl Workbook {
@@ -320,6 +354,8 @@ impl Workbook {
         let saved = step::saved(&mut engine)?;
         let styles = style::wide(&mut engine)?;
         let sources = step::sources(&mut engine)?;
+        let outs = leave::read(&mut engine, &columns)?;
+        let (named, conditions) = (when::named(&mut engine)?, when::conditions(&mut engine)?);
         Ok(Self {
             engine,
             sheets,
@@ -334,6 +370,9 @@ impl Workbook {
             next_view: 1,
             language: Language::En,
             settled: None,
+            outs,
+            named,
+            conditions,
         })
     }
 
@@ -418,7 +457,11 @@ impl Workbook {
         };
         json!({
             "sheets": self.sheets()
-                .map(|s| json!({"id": s.id, "name": s.name, "columns": columns(s), "views": views(s)}))
+                .map(|s| json!({"id": s.id, "name": s.name, "columns": columns(s), "views": views(s),
+                                "conditions": self.describe_conditions(s.id)}))
+                .collect::<Vec<_>>(),
+            "named": self.named.iter().filter(|n| !n.deleted)
+                .map(|n| json!({"id": n.id, "name": n.name, "style": n.style}))
                 .collect::<Vec<_>>(),
             "undo": self.undo.last().map(|d| d.what),
             "redo": self.redo.last().map(|d| d.what),
@@ -491,6 +534,8 @@ impl Workbook {
 
     /// Does all the steps or none; what undoes them.
     pub(crate) fn go(&mut self, steps: Vec<Step>) -> Result<Vec<Step>, Fault> {
+        let dressed = steps.iter().any(|s| matches!(s, Step::Named(_) | Step::Condition(_)));
+        let mut left = leave::changed(&steps);
         let described = steps
             .iter()
             .any(|s| matches!(s, Step::Sheet(_) | Step::Column(_) | Step::View(_) | Step::Source { .. }));
@@ -506,8 +551,9 @@ impl Workbook {
                 _ => None,
             })
             .collect();
-        let touched = own::touched(&steps, &self.columns);
+        let mut touched = own::touched(&steps, &self.columns);
         let (columns, language) = (&self.columns, self.language);
+        let mut outs = self.outs.clone();
         let back = self.engine.together(|e| {
             let mut back = vec![];
             for s in steps {
@@ -523,7 +569,14 @@ impl Workbook {
             } else {
                 columns
             };
-            back.extend(own::compute(e, columns, &touched, language)?);
+            left |= leave::changed(&back);
+            if left || described && !outs.is_empty() {
+                outs = leave::read(e, columns)?;
+            }
+            if left {
+                touched.extend(columns.iter().map(|c| (c.sheet, None)));
+            }
+            back.extend(own::compute(e, columns, &outs, &touched, language)?);
             back.retain(|b| match b {
                 Step::Cells { cells, .. } => !cells.is_empty(),
                 Step::Insert { rows, .. } => !rows.is_empty(),
@@ -544,6 +597,11 @@ impl Workbook {
             settle(&mut self.columns);
             self.saved = step::saved(&mut self.engine)?;
             self.sources = step::sources(&mut self.engine)?;
+        }
+        self.outs = outs;
+        if dressed {
+            self.named = when::named(&mut self.engine)?;
+            self.conditions = when::conditions(&mut self.engine)?;
         }
         if styled {
             self.styles = style::wide(&mut self.engine)?;
@@ -716,6 +774,20 @@ impl Workbook {
                 let id = self.saved.iter().find(same).map_or_else(Id::new, |v| v.id);
                 let v = Saved { id, sheet: *sheet, name, look: look.clone(), deleted: false };
                 (vec![Step::View(v)], vec![id])
+            }
+            Change::SetNamed { id, name, style } => return self.plan_named(*id, name, style),
+            Change::DeleteNamed { id } => {
+                let n = self.named_look(*id)?.clone();
+                (vec![Step::Named(Named { deleted: true, ..n })], vec![])
+            }
+            Change::SetCondition { id, sheet, columns, text, style, language } => {
+                self.sheet(*sheet)?;
+                return self.plan_condition(*id, *sheet, columns, text, style, *language);
+            }
+            Change::DeleteCondition { id } => {
+                let c = self.conditions.iter().find(|c| c.id == *id && !c.deleted).cloned();
+                let c = c.ok_or_else(|| Fault::new("no_such_condition", "no such condition".into()))?;
+                (vec![Step::Condition(Condition { deleted: true, ..c })], vec![])
             }
             Change::DeleteView { view } => {
                 let v = self.saved.iter().find(|v| v.id == *view && v.id != v.sheet && !v.deleted);
@@ -1004,7 +1076,7 @@ fn no_column(id: Id) -> Fault {
 }
 
 /// A name without spaces around, if none of `others` is the same but for case.
-fn named<'a>(name: &str, mut others: impl Iterator<Item = &'a str>) -> Result<String, Fault> {
+pub(crate) fn named<'a>(name: &str, mut others: impl Iterator<Item = &'a str>) -> Result<String, Fault> {
     let name = name.trim();
     if name.is_empty() || name.chars().any(char::is_control) {
         return Err(Fault::new("no_name", "a name has to be given".into()));

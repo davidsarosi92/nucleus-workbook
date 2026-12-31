@@ -62,6 +62,14 @@ class CellLook {
   final Edge? top, right, bottom, left;
 
   bool is_(String name) => set[name] == 'true';
+
+  /// For a text elsewhere that shows it.
+  TextStyle text({required bool dark}) => TextStyle(
+    color: color(dark: dark),
+    backgroundColor: fill(dark: dark),
+    fontWeight: is_('bold') ? FontWeight.w700 : null,
+    fontStyle: is_('italic') ? FontStyle.italic : null,
+  );
   double get size => double.tryParse(set['size'] ?? '') ?? 13;
   double get indent => 10 * (double.tryParse(set['indent'] ?? '') ?? 0);
   Color? fill({required bool dark}) => colorOf(set['fill'], fill: true, dark: dark);

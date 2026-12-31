@@ -72,6 +72,8 @@ fn is_ours(t: &str) -> bool {
             | "wb_style"
             | "wb_source"
             | "wb_formula"
+            | "wb_named"
+            | "wb_when"
     ) || is_named(t, "s_")
 }
 

@@ -17,6 +17,7 @@ use crate::kind::{Kind, Rules};
 use crate::look::Look;
 use crate::place::Place;
 use crate::style::{self, Style, Target};
+use crate::when::{self, Condition, Named};
 
 /// The format of the tables below. A higher one was made by a newer program.
 pub const VERSION: u32 = 1;
@@ -56,6 +57,7 @@ pub fn prepare(e: &mut Engine) -> Result<(), Fault> {
             TABLES
                 .iter()
                 .chain([&VIEWS, &SOURCES, &FORMULAS])
+                .chain(&when::TABLES)
                 .try_for_each(|sql| e.rows(sql, &[]).map(drop))?;
             style::tables().iter().try_for_each(|sql| e.rows(sql, &[]).map(drop))
         });
@@ -69,6 +71,7 @@ pub fn prepare(e: &mut Engine) -> Result<(), Fault> {
     e.rows(VIEWS, &[])?;
     e.rows(SOURCES, &[])?;
     e.rows(FORMULAS, &[])?;
+    when::TABLES.iter().try_for_each(|sql| e.rows(sql, &[]).map(drop))?;
     e.rows("ALTER TABLE wb_formula ADD COLUMN IF NOT EXISTS marks text", &[])?;
     style::tables().iter().try_for_each(|sql| e.rows(sql, &[]).map(drop))?;
     for n in is..VERSION {
@@ -194,6 +197,10 @@ pub enum Step {
     Delete { sheet: Id, rows: Vec<Id> },
     /// Looks of some places in a sheet, each all of what is set there.
     Styles { sheet: Id, styles: Vec<(Target, Style)> },
+    /// A look with a name is so.
+    Named(Named),
+    /// A condition is so.
+    Condition(Condition),
     /// What a sheet remembers of the file it came from.
     Source { sheet: Id, source: Option<Source> },
     /// Rows put elsewhere.
@@ -448,6 +455,8 @@ impl Step {
                 )?;
                 Ok(Some(Self::View(old.unwrap_or(Saved { deleted: true, ..v }))))
             }
+            Self::Named(n) => Ok(Some(Self::Named(when::go_named(e, n)?))),
+            Self::Condition(c) => Ok(Some(Self::Condition(when::go_condition(e, c)?))),
             Self::Source { sheet, source } => {
                 let old = sources(e)?.remove(&sheet);
                 let id = sheet.to_string();

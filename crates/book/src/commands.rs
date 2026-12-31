@@ -283,6 +283,7 @@ pub fn register(r: &mut Registry) -> Result<(), Taken> {
     on("view.insert_rows", |b, q| {
         b.insert_rows(arg(q, "view")?, arg(q, "at")?, arg(q, "count")?).map(|()| Value::Null)
     })?;
+    on("view.left_out", |b, q| b.left_out(arg(q, "view")?, arg(q, "row")?, arg(q, "column")?))?;
     on("view.style_of", |b, q| b.look_of(arg(q, "view")?, arg(q, "row")?, arg(q, "column")?))?;
     on("view.style", |b, q| {
         b.set_style(arg(q, "view")?, arg(q, "at")?, arg(q, "level")?, &arg(q, "set")?).map(|()| Value::Null)
@@ -346,6 +347,7 @@ pub fn register(r: &mut Registry) -> Result<(), Taken> {
             let ids = b.ids(view, from, from + count)?;
             is["reasons"] = json!(b.reasons(view, &ids)?);
             is["own"] = json!(b.own_cells(view, &ids)?);
+            is["left"] = json!(b.leaving(view, &ids)?);
         }
         if let Some(l) = looks {
             (is["styles"], is["looks"]) = (json!(l.each), json!(l.cells));

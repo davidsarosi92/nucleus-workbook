@@ -75,6 +75,9 @@ class Book extends ChangeNotifier {
   bool get saving => _saving;
   List<Map<String, dynamic>> get sheets => (_is['sheets'] as List).cast();
 
+  /// Looks with a name.
+  List<Map<String, dynamic>> get named => (_is['named'] as List).cast();
+
   /// What would be undone and redone, by the change's name.
   String? get undoes => _is['undo'] as String?;
   String? get redoes => _is['redo'] as String?;

@@ -861,6 +861,97 @@ void main() {
     });
   }
 
+  for (final (name, brightness) in const [('left-out', Brightness.light), ('left-out-dark', Brightness.dark)]) {
+    testWidgets('a cell is left out of the sums, and that is told: $name', (t) async {
+      final s = await goods(t, brightness: brightness);
+      s.grid.go(0, 3);
+      await type(t, '=Price*Quantity');
+      s.book.change({'what': 'set_below', 'column': s.columns[3]['id'], 'by': 'sum', 'every': true, 'language': 'en'});
+      await settle(t);
+      expect((s.below[3]!['shown'], s.below[3]!['left']), ('7660', 0));
+      // One that is seen, and one that is only behind another formula.
+      s.grid.go(1, 3);
+      await settle(t);
+      await t.tap(find.byTooltip('Protection and calculation'));
+      await settle(t);
+      await tap(t, 'Left out of calculations');
+      s.grid.go(0, 1);
+      await settle(t);
+      await t.tap(find.byTooltip('Protection and calculation'));
+      await settle(t);
+      await see(t, 'It only takes them off the screen: whoever has the file can read all of it.');
+      await tap(t, 'Left out of calculations');
+      expect((s.below[3]!['shown'], s.below[3]!['left']), ('2160', 2));
+      s.grid.go(0, 3);
+      await see(t, 'Something is left out');
+      await picture(t, name);
+      final foot = t.getBottomLeft(find.byType(DataGrid));
+      await t.tapAt(foot + Offset(s.grid.headRight(3) - 40, -24), buttons: kSecondaryButton);
+      await settle(t);
+      await tap(t, '2 cells left out of this calculation');
+      await see(t, 'With them: 7660');
+      await see(t, 'Through another formula');
+      if (name == 'left-out') await picture(t, 'left-out-list');
+      await t.tap(find.text('Count it in').first);
+      await see(t, '1 cell left out of this calculation');
+      await t.tap(find.descendant(of: find.byType(AlertDialog), matching: find.byType(ListTile)));
+      await settle(t);
+      expect(find.byType(AlertDialog), findsNothing);
+      // What is hidden is neither seen nor opened by F2.
+      s.grid.go(3, 1);
+      await settle(t);
+      await t.tap(find.byTooltip('Protection and calculation'));
+      await settle(t);
+      await tap(t, 'Value hidden');
+      expect(all(s).split('\n')[3].split('\t')[1], '•••');
+      expect(s.line.value.text, '•••');
+      await press(t, LogicalKeyboardKey.f2);
+      expect(written(t), '');
+      await press(t, LogicalKeyboardKey.enter);
+      expect(s.book.undoes, 'set_style', reason: 'nothing was written');
+      expect(t.takeException(), isNull);
+    });
+  }
+
+  testWidgets('cells look as conditions and named looks say', (t) async {
+    final s = await goods(t);
+    s.grid.go(0, 2);
+    await settle(t);
+    await t.tap(find.byTooltip('Conditional formatting'));
+    await see(t, 'There is no condition on this sheet yet.');
+    await tap(t, 'New condition');
+    await t.enterText(find.widgetWithText(TextField, 'Value'), 'many');
+    await tap(t, 'Keep');
+    await see(t, 'This column holds numbers.');
+    await t.tap(find.widgetWithText(TextField, 'Value'));
+    await settle(t);
+    await t.enterText(find.widgetWithText(TextField, 'Value'), '100');
+    await tap(t, 'yellow');
+    await picture(t, 'condition');
+    await tap(t, 'Keep');
+    await see(t, '=Quantity < 100');
+    await tap(t, 'Close');
+    s.grid.go(3, 2);
+    await settle(t);
+    expect(s.selected.value.$1['fill'], 'yellow');
+    expect(s.selected.value.$2['fill'], 'condition');
+    // A look by its name, for a whole row, and changed for all.
+    s.grid.select(CellRange((0, 0), (0, 2)));
+    await settle(t);
+    await t.tap(find.byTooltip('Styles'));
+    await settle(t);
+    await tap(t, 'Header');
+    expect(s.selected.value.$1['bold'], 'true');
+    await picture(t, 'styles');
+    await t.tap(find.byTooltip('Italic'));
+    await settle(t);
+    await t.tap(find.byTooltip('Styles'));
+    await settle(t);
+    await tap(t, 'Make “Header” look like this');
+    expect((s.book.named.single['style'] as Map)['italic'], 'true');
+    expect(t.takeException(), isNull);
+  });
+
   testWidgets('what is locked is not written over', (t) async {
     final s = await listed(t);
     s.grid.select(CellRange((1, 0), (2, 1)));

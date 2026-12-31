@@ -21,6 +21,7 @@ import 'format.dart';
 import 'formula.dart' hide Json;
 import 'grid.dart';
 import 'looks.dart';
+import 'rules.dart' hide Json;
 import 'search.dart';
 
 class SheetsPage extends StatefulWidget {
@@ -307,9 +308,9 @@ class SheetViewState extends State<SheetView> implements GridSource {
   DataGridState get grid => _grid.currentState!;
   String get _id => widget.sheet['id'] as String;
 
-  /// As they are now: the widget is told only when it is built again.
-  List<Json> get _every =>
-      (book.sheets.firstWhere((s) => s['id'] == _id, orElse: () => widget.sheet)['columns'] as List).cast();
+  /// As it is now: the widget is told only when it is built again.
+  Json get now => book.sheets.firstWhere((s) => s['id'] == _id, orElse: () => widget.sheet);
+  List<Json> get _every => (now['columns'] as List).cast();
   List<Object?> get _hidden => look['hidden'] as List? ?? const [];
 
   /// Those seen.
@@ -433,7 +434,10 @@ class SheetViewState extends State<SheetView> implements GridSource {
 
   List<Below?> get _foot => [
     for (final b in below)
-      if (b == null) null else (text: (b['shown'] ?? b['why'] ?? '') as String, wrong: b['why'] != null),
+      if (b == null)
+        null
+      else
+        (text: (b['shown'] ?? b['why'] ?? '') as String, wrong: b['why'] != null, left: b['left'] != 0),
   ];
 
   void _wide() => _widths
@@ -474,22 +478,28 @@ class SheetViewState extends State<SheetView> implements GridSource {
     if (at == null || book.working) return;
     final is_ = book.ask('view.style_of', {'view': _view, 'row': at.top, 'column': at.left}) as Json;
     selected.value = (is_['style'] as Json, is_['from'] as Json);
-    final text = whole(at.top, at.left) ?? '';
+    final hidden = selected.value.$1['hidden'] == 'true';
+    final text = hidden ? '•••' : whole(at.top, at.left) ?? '';
     final computed = at.left < columns.length && columns[at.left]['formula'] != null;
     String? why;
-    var formula = computed, own = false;
+    var formula = computed, own = false, left = false;
     if (at.top < rows && at.left < columns.length) {
       final row = book.ask('view.rows', {'view': _view, 'from': at.top, 'count': 1, 'language': book.language}) as Map;
       why = (row['reasons'] as List).cast<List>().where((r) => r[1] == at.left).firstOrNull?[3] as String?;
       if ((row['own'] as List).cast<List>().where((r) => r[1] == at.left).firstOrNull case final o?) {
         (own, formula) = (true, o[2] != null);
       }
+      left = (row['left'] as List).cast<List>().any((r) => r[1] == at.left);
     }
+    if (hidden || selected.value.$1['formula_hidden'] == 'true') formula = false;
     line.value = (
       text: text,
       marks: formula ? _marks(at.top, at.left, text) : const [],
       why: why,
-      offer: book.readOnly ? null : _offer(at.top, at.left, text, own: own, computed: computed, formula: formula),
+      offers: [
+        if (left) (words.leftSome, () => showLeftOut(context, this, row: at.top, column: at.left)),
+        if (!book.readOnly) ?_offer(at.top, at.left, text, own: own, computed: computed, formula: formula),
+      ],
     );
   }
 
@@ -522,11 +532,11 @@ class SheetViewState extends State<SheetView> implements GridSource {
   }
 
   /// What the line above the grid tells.
-  final line = ValueNotifier<({String text, List<Json> marks, String? why, (String, VoidCallback)? offer})>((
+  final line = ValueNotifier<({String text, List<Json> marks, String? why, List<(String, VoidCallback)> offers})>((
     text: '',
     marks: const [],
     why: null,
-    offer: null,
+    offers: const [],
   ));
 
   List<Json> _marks(int row, int column, String text) =>
@@ -545,7 +555,7 @@ class SheetViewState extends State<SheetView> implements GridSource {
   Json? help(int row, int column, String text, int at) {
     if (book.working) return null;
     final h = _help(row, column, text, at);
-    line.value = (text: text, marks: (h['marks'] as List).cast(), why: null, offer: null);
+    line.value = (text: text, marks: (h['marks'] as List).cast(), why: null, offers: const []);
     return h;
   }
 
@@ -672,19 +682,31 @@ class SheetViewState extends State<SheetView> implements GridSource {
     for (final [row as int, column as int, _] in (got['own'] as List).cast<List>()) {
       (own[row] ??= {}).add(column);
     }
+    final left = <int, Set<int>>{};
+    for (final [row as int, column as int] in (got['left'] as List).cast<List>()) {
+      (left[row] ??= {}).add(column);
+    }
     List<String?> cells(int i, List<String?> had) => [for (var c = 0; c < had.length; c++) why[i]?[c] ?? had[c]];
     List<CellLook>? looked(int i) {
       final of = looks[i] == null ? null : [for (final l in looks[i] as List) each[l as int]];
       final wrong = why[i];
-      final its = own[i];
-      if ((wrong == null || wrong.isEmpty) && its == null) return of;
+      final its = own[i], lacks = left[i];
+      final out = of != null && of.any((l) => l.is_('left_out') && l.set['color'] == null);
+      if ((wrong == null || wrong.isEmpty) && its == null && lacks == null && !out) return of;
+      bool dim(int c) => out && of[c].is_('left_out') && of[c].set['color'] == null;
       return [
         for (var c = 0; c < wide; c++)
-          if ((wrong?.containsKey(c) ?? false) || (its?.contains(c) ?? false))
+          if (dim(c) ||
+              (wrong?.containsKey(c) ?? false) ||
+              (its?.contains(c) ?? false) ||
+              (lacks?.contains(c) ?? false))
             CellLook({
               ...?of?[c].set,
+              // What does not count is paler.
+              if (dim(c)) 'color': 'gray',
               if (wrong?.containsKey(c) ?? false) ...const {'color': 'red', 'align': 'left', 'italic': 'true'},
               if (its?.contains(c) ?? false) 'own': 'true',
+              if (lacks?.contains(c) ?? false) 'left': 'true',
             })
           else
             of?[c] ?? CellLook(const {}),
@@ -703,12 +725,16 @@ class SheetViewState extends State<SheetView> implements GridSource {
   @override
   String? whole(int row, int column) {
     if (column >= columns.length || book.working) return null;
-    final formula = columns[column]['formula'] as String?;
+    final style = (book.ask('view.style_of', {'view': _view, 'row': row, 'column': column}) as Json)['style'] as Json;
+    // What is hidden is not opened by writing over it either.
+    if (style['hidden'] == 'true') return null;
+    final secret = style['formula_hidden'] == 'true';
+    final formula = secret ? null : columns[column]['formula'] as String?;
     if (row >= rows) return formula;
     final got = book.ask('view.rows', {'view': _view, 'from': row, 'count': 1, 'language': book.language}) as Map;
     final value = ((got['rows'] as List).first as List)[column + 1] as String?;
     final own = (got['own'] as List).cast<List>().where((o) => o[1] == column).firstOrNull;
-    return own == null ? formula ?? value : own[2] as String? ?? value;
+    return own == null || secret ? formula ?? value : own[2] as String? ?? value;
   }
 
   @override
@@ -891,7 +917,9 @@ class SheetViewState extends State<SheetView> implements GridSource {
     (String, _Act) by(String label, String function) => (label, () => set({'by': function}));
     final kind = c['kind'];
     final ordered = kind == 'number' || kind == 'date' || kind == 'moment';
+    final left = (below.elementAtOrNull(column)?['left'] as int?) ?? 0;
     final what = await popup<_Act>(context, where, [
+      if (left > 0) ...[(words.leftOut(left), () => showLeftOut(context, this, column: column)), null],
       if (kind == 'number') ...[by(words.belowSum, 'sum'), by(words.belowAverage, 'average')],
       if (ordered) ...[by(words.belowMin, 'min'), by(words.belowMax, 'max')],
       if (kind == 'number') by(words.belowMedian, 'median'),
@@ -1050,7 +1078,7 @@ class SheetViewState extends State<SheetView> implements GridSource {
             text: l.text,
             marks: l.marks,
             why: l.why,
-            offer: l.offer,
+            offers: l.offers,
             edit: book.readOnly ? null : () => grid.editing ? null : grid.edit(),
             library: book.readOnly ? null : () => grid.library(),
           ),

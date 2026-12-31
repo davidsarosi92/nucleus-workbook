@@ -2166,6 +2166,300 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'The formula gives another kind of value than the column “{name}” holds.'**
   String errFormulaKind(String name);
+
+  /// No description provided for @lookHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'Header'**
+  String get lookHeader;
+
+  /// No description provided for @lookTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Total'**
+  String get lookTotal;
+
+  /// No description provided for @lookWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Warning'**
+  String get lookWarning;
+
+  /// No description provided for @styles.
+  ///
+  /// In en, this message translates to:
+  /// **'Styles'**
+  String get styles;
+
+  /// No description provided for @styleNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No style'**
+  String get styleNone;
+
+  /// No description provided for @styleNew.
+  ///
+  /// In en, this message translates to:
+  /// **'Save this look as a style…'**
+  String get styleNew;
+
+  /// No description provided for @styleName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name of the style'**
+  String get styleName;
+
+  /// No description provided for @styleChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Make “{name}” look like this'**
+  String styleChange(String name);
+
+  /// No description provided for @styleDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete “{name}”'**
+  String styleDelete(String name);
+
+  /// No description provided for @levelCondition.
+  ///
+  /// In en, this message translates to:
+  /// **'from a condition'**
+  String get levelCondition;
+
+  /// No description provided for @protection.
+  ///
+  /// In en, this message translates to:
+  /// **'Protection and calculation'**
+  String get protection;
+
+  /// No description provided for @switchHidden.
+  ///
+  /// In en, this message translates to:
+  /// **'Value hidden'**
+  String get switchHidden;
+
+  /// No description provided for @switchFormulaHidden.
+  ///
+  /// In en, this message translates to:
+  /// **'Formula hidden'**
+  String get switchFormulaHidden;
+
+  /// No description provided for @switchLeftOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Left out of calculations'**
+  String get switchLeftOut;
+
+  /// No description provided for @switchNote.
+  ///
+  /// In en, this message translates to:
+  /// **'It only takes them off the screen: whoever has the file can read all of it.'**
+  String get switchNote;
+
+  /// No description provided for @conditions.
+  ///
+  /// In en, this message translates to:
+  /// **'Conditional formatting'**
+  String get conditions;
+
+  /// No description provided for @condNone.
+  ///
+  /// In en, this message translates to:
+  /// **'There is no condition on this sheet yet.'**
+  String get condNone;
+
+  /// No description provided for @condRow.
+  ///
+  /// In en, this message translates to:
+  /// **'The whole row'**
+  String get condRow;
+
+  /// No description provided for @condEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Change'**
+  String get condEdit;
+
+  /// No description provided for @condDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get condDelete;
+
+  /// No description provided for @condOrder.
+  ///
+  /// In en, this message translates to:
+  /// **'Where several hold, the one higher up wins.'**
+  String get condOrder;
+
+  /// No description provided for @condKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep'**
+  String get condKeep;
+
+  /// No description provided for @condNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New condition'**
+  String get condNew;
+
+  /// No description provided for @condWhere.
+  ///
+  /// In en, this message translates to:
+  /// **'Where it shows'**
+  String get condWhere;
+
+  /// No description provided for @condWhen.
+  ///
+  /// In en, this message translates to:
+  /// **'When'**
+  String get condWhen;
+
+  /// No description provided for @condLess.
+  ///
+  /// In en, this message translates to:
+  /// **'less than'**
+  String get condLess;
+
+  /// No description provided for @condMore.
+  ///
+  /// In en, this message translates to:
+  /// **'greater than'**
+  String get condMore;
+
+  /// No description provided for @condIs.
+  ///
+  /// In en, this message translates to:
+  /// **'equal to'**
+  String get condIs;
+
+  /// No description provided for @condNot.
+  ///
+  /// In en, this message translates to:
+  /// **'not equal to'**
+  String get condNot;
+
+  /// No description provided for @condEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'empty'**
+  String get condEmpty;
+
+  /// No description provided for @condFormula.
+  ///
+  /// In en, this message translates to:
+  /// **'a formula holds'**
+  String get condFormula;
+
+  /// No description provided for @condFormulaIs.
+  ///
+  /// In en, this message translates to:
+  /// **'A formula that gives true or false'**
+  String get condFormulaIs;
+
+  /// No description provided for @condValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Value'**
+  String get condValue;
+
+  /// No description provided for @condLook.
+  ///
+  /// In en, this message translates to:
+  /// **'What it looks like'**
+  String get condLook;
+
+  /// No description provided for @condRedText.
+  ///
+  /// In en, this message translates to:
+  /// **'red text'**
+  String get condRedText;
+
+  /// No description provided for @condRed.
+  ///
+  /// In en, this message translates to:
+  /// **'red'**
+  String get condRed;
+
+  /// No description provided for @condYellow.
+  ///
+  /// In en, this message translates to:
+  /// **'yellow'**
+  String get condYellow;
+
+  /// No description provided for @condGreen.
+  ///
+  /// In en, this message translates to:
+  /// **'green'**
+  String get condGreen;
+
+  /// No description provided for @condBlue.
+  ///
+  /// In en, this message translates to:
+  /// **'blue'**
+  String get condBlue;
+
+  /// No description provided for @condBold.
+  ///
+  /// In en, this message translates to:
+  /// **'bold'**
+  String get condBold;
+
+  /// No description provided for @leftFar.
+  ///
+  /// In en, this message translates to:
+  /// **'Through another formula'**
+  String get leftFar;
+
+  /// No description provided for @leftEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'empty'**
+  String get leftEmpty;
+
+  /// No description provided for @leftIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Count it in'**
+  String get leftIn;
+
+  /// No description provided for @leftMore.
+  ///
+  /// In en, this message translates to:
+  /// **'…and {count} more'**
+  String leftMore(int count);
+
+  /// No description provided for @leftWith.
+  ///
+  /// In en, this message translates to:
+  /// **'With them: {value}'**
+  String leftWith(String value);
+
+  /// No description provided for @leftHidden.
+  ///
+  /// In en, this message translates to:
+  /// **'What it would be with them is not shown: a hidden value could be worked out from it.'**
+  String get leftHidden;
+
+  /// No description provided for @errNoCondition.
+  ///
+  /// In en, this message translates to:
+  /// **'This is no condition: it has to give true or false.'**
+  String get errNoCondition;
+
+  /// No description provided for @leftOut.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 cell left out of this calculation} other{{count} cells left out of this calculation}}'**
+  String leftOut(int count);
+
+  /// No description provided for @leftSome.
+  ///
+  /// In en, this message translates to:
+  /// **'Something is left out'**
+  String get leftSome;
 }
 
 class _WordsDelegate extends LocalizationsDelegate<Words> {

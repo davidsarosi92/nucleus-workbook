@@ -20,6 +20,7 @@ use crate::engine::Engine;
 use crate::fault::Fault;
 use crate::formula::{self, Build, Known, Place, Sql, Type};
 use crate::kind::Kind;
+use crate::leave::Outs;
 use crate::place;
 use crate::step::{self, Cell, Column, Kept, Step};
 use crate::typed::Language;
@@ -158,6 +159,7 @@ impl Levels<'_> {
 pub(crate) fn compute(
     e: &mut Engine,
     columns: &[Column],
+    outs: &Outs,
     touched: &Touched,
     language: Language,
 ) -> Result<Vec<Step>, Fault> {
@@ -168,7 +170,8 @@ pub(crate) fn compute(
         if marked.is_empty() || rows.as_ref().is_some_and(HashSet::is_empty) {
             continue;
         }
-        let known: Vec<Known> = columns.iter().filter(|c| c.sheet == *sheet).map(Known::of).collect();
+        let known: Vec<Known> =
+            columns.iter().filter(|c| c.sheet == *sheet).map(|c| Known::of(c, outs)).collect();
         let table = step::table(*sheet);
         let fields: Vec<&str> = marked.iter().filter_map(|c| c.marks.as_deref()).collect();
         let what: String = fields.iter().map(|m| format!(", t.{m}")).collect();
@@ -265,7 +268,7 @@ fn fitting(c: &Column, gives: Type, v: String, l: Language) -> Result<String, &'
 
 impl Known {
     /// What formulas know of a column.
-    pub(crate) fn of(c: &Column) -> Self {
+    pub(crate) fn of(c: &Column, outs: &Outs) -> Self {
         Self {
             id: c.id,
             name: c.name.clone(),
@@ -273,6 +276,7 @@ impl Known {
             field: c.field.clone(),
             formula: c.formula.clone(),
             marks: c.marks.clone(),
+            out: outs.get(&c.id).cloned(),
             deleted: c.deleted,
         }
     }
@@ -435,7 +439,8 @@ impl Workbook {
             return Ok(());
         }
         let (columns, language) = (self.all_columns(), self.language);
-        let mut back = self.engine.together(|e| compute(e, &columns, &touched, language))?;
+        let outs = &self.outs;
+        let mut back = self.engine.together(|e| compute(e, &columns, outs, &touched, language))?;
         back.reverse();
         self.passed_over(back);
         Ok(())

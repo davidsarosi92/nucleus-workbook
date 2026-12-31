@@ -9,7 +9,9 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/words.dart';
+import 'dialogs.dart';
 import 'looks.dart';
+import 'rules.dart';
 import 'sheets.dart';
 
 class FormatBar extends StatelessWidget {
@@ -31,6 +33,7 @@ class FormatBar extends StatelessWidget {
       'sheet' => words.lookFrom(label, words.levelSheet),
       'column' => words.lookFrom(label, words.levelColumn),
       'row' => words.lookFrom(label, words.levelRow),
+      'condition' => words.lookFrom(label, words.levelCondition),
       _ => label,
     };
     Widget icon(IconData i, String tip, VoidCallback? press, {bool on = false, Color? under}) => IconButton(
@@ -75,6 +78,21 @@ class FormatBar extends StatelessWidget {
     ], under: colorOf(style[name], fill: name == 'fill', dark: dark) ?? colors.outlineVariant);
     const sides = ['border_top', 'border_right', 'border_bottom', 'border_left'];
     Map<String, String?> borders(String? v) => {for (final s in sides) s: v};
+    final book = sheet.book;
+    final named = book.named;
+    final now = named.where((n) => n['id'] == style['named']).firstOrNull;
+    // The look alone, without what can be done with the cell.
+    Map<String, Object?> only() => {
+      for (final e in style.entries)
+        if (!const {'locked', 'hidden', 'formula_hidden', 'left_out', 'named'}.contains(e.key)) e.key: e.value,
+    };
+    Future<void> give(String name, Map<String, Object?> look) async {
+      final id = (book.change({'what': 'set_named', 'name': name, 'style': look}) as List).first as String;
+      await sheet.format({'named': id});
+    }
+
+    Widget act(String label, VoidCallback press) =>
+        MenuItemButton(leadingIcon: const SizedBox(width: 18), onPressed: press, child: Text(label));
     final decimals = int.tryParse(style['decimals'] ?? '');
     final line = VerticalDivider(width: 12, indent: 8, endIndent: 8, color: colors.outlineVariant);
     return Material(
@@ -87,6 +105,45 @@ class FormatBar extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 8),
           child: Row(
             children: [
+              menu(Icons.style_outlined, told('named', words.styles), on: now != null, [
+                for (final n in named)
+                  item(
+                    n['name'] as String,
+                    {'named': n['id'] as String},
+                    on: n == now,
+                    as: CellLook((n['style'] as Map).cast()).text(dark: dark),
+                  ),
+                for (final (name, look) in readyLooks(words))
+                  if (!named.any((n) => (n['name'] as String).toLowerCase() == name.toLowerCase()))
+                    MenuItemButton(
+                      leadingIcon: const SizedBox(width: 18),
+                      onPressed: () => give(name, look),
+                      child: Text(name, style: CellLook(look).text(dark: dark)),
+                    ),
+                const Divider(height: 8),
+                if (now != null) item(words.styleNone, const {'named': null}),
+                act(
+                  words.styleNew,
+                  () => askName(context, title: words.styleName, had: '', take: (name) => give(name, only())),
+                ),
+                if (now != null) ...[
+                  act(
+                    words.styleChange(now['name'] as String),
+                    () => book.change({'what': 'set_named', 'id': now['id'], 'name': now['name'], 'style': only()}),
+                  ),
+                  act(
+                    words.styleDelete(now['name'] as String),
+                    () => book.change({'what': 'delete_named', 'id': now['id']}),
+                  ),
+                ],
+              ]),
+              icon(
+                Icons.rule,
+                words.conditions,
+                () => askConditions(context, sheet),
+                on: (sheet.now['conditions'] as List).isNotEmpty,
+              ),
+              line,
               toggle('bold', Icons.format_bold, words.bold),
               toggle('italic', Icons.format_italic, words.italic),
               toggle('underline', Icons.format_underlined, words.underline),
@@ -165,6 +222,26 @@ class FormatBar extends StatelessWidget {
               ]),
               line,
               toggle('locked', style['locked'] == 'true' ? Icons.lock : Icons.lock_open, words.locked),
+              menu(
+                Icons.shield_outlined,
+                words.protection,
+                on: const ['hidden', 'formula_hidden', 'left_out'].any((s) => style[s] == 'true'),
+                [
+                  for (final (name, label) in [
+                    ('left_out', words.switchLeftOut),
+                    ('hidden', words.switchHidden),
+                    ('formula_hidden', words.switchFormulaHidden),
+                  ])
+                    item(label, {name: style[name] == 'true' ? 'false' : 'true'}, on: style[name] == 'true'),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
+                    child: SizedBox(
+                      width: 280,
+                      child: Text(words.switchNote, style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant)),
+                    ),
+                  ),
+                ],
+              ),
               icon(Icons.format_clear, words.clearLooks, sheet.clearLooks),
             ],
           ),

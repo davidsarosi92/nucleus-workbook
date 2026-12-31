@@ -59,6 +59,8 @@ pub struct Known {
     pub formula: Option<String>,
     /// The table's column that tells which cells have something of their own.
     pub marks: Option<String>,
+    /// Those of its cells that formulas take as empty.
+    pub out: Option<std::sync::Arc<crate::leave::Out>>,
     /// Not shown any more; it can come back.
     pub deleted: bool,
 }
