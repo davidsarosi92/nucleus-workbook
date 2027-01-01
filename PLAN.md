@@ -792,7 +792,7 @@ The number before the point is the step of §12. **Size** is relative (S, M, L),
 - **Parts can be added from outside.** A program may take this one as a library and add crates, commands and pages through one registry,
   as nucleus takes its modules. What is here never depends on what is added.
 - **The data model of §§5–8 is whole from 1.1**, also where nothing uses it yet, and has a version number with migrations from the first file.
-- **nucleus is the newest release** (D10), pinned to its tag, `v0.5.7` now; raised soon after each release, with all tests run again. Something missing in it becomes an issue there, not a workaround here.
+- **nucleus is the newest release** (D10), pinned to its tag, `v0.5.8` now; raised soon after each release, with all tests run again. Something missing in it becomes an issue there, not a workaround here.
 - Both languages from the first screen; no text in the code. Keyboard use and screen readers from the first grid.
 - Small commits, each building; the working program is tried at the end of every milestone from step 1 on.
 

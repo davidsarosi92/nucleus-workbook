@@ -2,6 +2,10 @@
 
 What a user or a program built on this one will notice.
 
+## Unreleased
+
+- nucleus 0.5.8 is built in. What it mends is in clusters, which a workbook does not use.
+
 ## 0.1.0 — 2027-01-01
 
 The first one, a preview.
