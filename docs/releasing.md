@@ -36,6 +36,9 @@ An environment `release`, which only tags `v*` may use, with these in it:
 | `SPACES_KEY`, `SPACES_SECRET` | secret: the storage's key |
 | `SPACES_BUCKET`, `SPACES_REGION`, `SPACES_URL` | variables: the Space's name, its region (`fra1`), and the address people download from |
 
+Outside that environment, a secret of the repository: `WEB_DISPATCH_TOKEN`, a fine-grained token of `davidsarosi92/nucleus-web` alone, *Actions: write*. It starts the
+website's workflow, which then shows the new version, and cannot push. Without it the website finds the release on its own daily run.
+
 `SPACES_URL` is also in `Channel.own` (`app/lib/src/updates.dart`), `packaging/install.sh` and `packaging/install.ps1`: changed together. Where it does not answer, they ask GitHub.
 
 ### Checked before a release for production

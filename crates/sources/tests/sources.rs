@@ -568,11 +568,15 @@ fn postgres_programs() -> Option<PathBuf> {
     all.into_iter().find(|p| p.join("initdb").exists() && p.join("postgres").exists())
 }
 
-struct Server(std::process::Child);
+/// PostgreSQL, with what stops it. Killed, it would leave its shared memory
+/// behind, and macOS has room for 32 of them.
+struct Server(std::process::Child, Command);
 
 impl Drop for Server {
     fn drop(&mut self) {
-        let _ = self.0.kill();
+        if !self.1.output().is_ok_and(|o| o.status.success()) {
+            let _ = self.0.kill();
+        }
         let _ = self.0.wait();
     }
 }
@@ -602,7 +606,9 @@ fn on_postgres(w: &Window, folder: &Folder) {
         .stderr(Stdio::null())
         .spawn()
         .unwrap();
-    let _server = Server(server);
+    let mut stop = Command::new(programs.join("pg_ctl"));
+    stop.args(["stop", "-m", "immediate", "-D"]).arg(&data);
+    let _server = Server(server, stop);
     let config = nucleus_pg_fdw::Config {
         port,
         user: "reader".into(),
