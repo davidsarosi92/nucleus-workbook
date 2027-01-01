@@ -2012,7 +2012,7 @@ dependencies = [
 
 [[package]]
 name = "workbook-ai"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "getrandom 0.4.4",
  "nucleus-http",
@@ -2024,7 +2024,7 @@ dependencies = [
 
 [[package]]
 name = "workbook-book"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "getrandom 0.4.4",
  "nucleus-client",
@@ -2041,7 +2041,7 @@ dependencies = [
 
 [[package]]
 name = "workbook-exchange"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "encoding_rs",
  "quick-xml",
@@ -2054,7 +2054,7 @@ dependencies = [
 
 [[package]]
 name = "workbook-ffi"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "serde_json",
  "workbook-book",
@@ -2062,7 +2062,7 @@ dependencies = [
 
 [[package]]
 name = "workbook-hub"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "getrandom 0.4.4",
  "nucleus-client",
@@ -2083,7 +2083,7 @@ dependencies = [
 
 [[package]]
 name = "workbook-keys"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "keyring",
  "workbook-book",
@@ -2091,7 +2091,7 @@ dependencies = [
 
 [[package]]
 name = "workbook-library"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "workbook-ai",
  "workbook-book",
@@ -2105,7 +2105,7 @@ dependencies = [
 
 [[package]]
 name = "workbook-share"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "nucleus-client",
  "nucleus-embedded",
@@ -2118,7 +2118,7 @@ dependencies = [
 
 [[package]]
 name = "workbook-sources"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "iana-time-zone",
  "nucleus-client",
@@ -2134,7 +2134,7 @@ dependencies = [
 
 [[package]]
 name = "workbook-update"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "nucleus-crypto",
  "ring",
