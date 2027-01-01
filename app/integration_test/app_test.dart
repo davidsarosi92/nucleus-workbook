@@ -1225,16 +1225,24 @@ void main() {
     expect(find.text('Look at it'), findsNWidgets(2));
     await picture(t, 'earlier');
     await t.tap(find.text('Look at it').last);
-    await until(t, () => find.textContaining('This is an earlier state').evaluate().isNotEmpty, 'the state');
+    // The notice may come before the sheet is there.
+    await until(
+      t,
+      () =>
+          find.textContaining('This is an earlier state').evaluate().isNotEmpty &&
+          find.byType(SheetView).evaluate().isNotEmpty,
+      'the state',
+    );
     SheetViewState now() => t.state(find.byType(SheetView).last);
-    await settle(t);
     expect((now().book.readOnly, all(now()).split('\n').first), (true, 'Bolt M8\t25\t100'));
     await picture(t, 'earlier-state');
     await tap(t, 'Back to the present');
-    // The notice may go before the sheet is there.
+    // The notice goes before the sheet is there, and on the way back to the file the present
+    // is seen for a moment: done is when nothing is being done.
     Future<void> back(String what) => until(
       t,
       () =>
+          find.byType(LinearProgressIndicator).evaluate().isEmpty &&
           find.textContaining('This is an earlier state').evaluate().isEmpty &&
           find.byType(SheetView).evaluate().isNotEmpty,
       what,
