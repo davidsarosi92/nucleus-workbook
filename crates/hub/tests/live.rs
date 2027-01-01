@@ -693,7 +693,8 @@ fn five_see_where_the_others_are_and_type_as_before() {
     people[2].live().pause(&people[2].open.as_ref().unwrap().0, true).unwrap();
     until("the two", || seen(3).iter().map(|s| s.0.as_str()).eq(["Anna", "Edit"]));
     until("being alone", || seen(2).is_empty());
-    assert_eq!(seen(1).len(), 3, "who does not tell still sees");
+    // Who does not tell still sees: all but the one who paused, once that came there too.
+    until("the one who does not tell", || seen(1).iter().map(|s| s.0.as_str()).eq(["Anna", "Dani", "Edit"]));
     host.close();
     until("nobody", || (0..5).all(|i| seen(i).is_empty()));
     people[0].with(|b| b.change(&set(sheet, rows[0], c[0], "alone")));

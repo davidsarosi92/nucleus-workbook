@@ -117,6 +117,11 @@ class _DeskPageState extends State<DeskPage> {
   }
 
   void take(Book? b, {bool keep = false}) {
+    if (!mounted) {
+      // The window was closed meanwhile. What would be lost stays among what was left.
+      if (b != null) unawaited(b.close().then((_) {}, onError: (_) {}).whenComplete(b.dispose));
+      return;
+    }
     book?.removeListener(redraw);
     if (!keep) book?.dispose();
     b?.addListener(redraw);
@@ -187,8 +192,11 @@ class _DeskPageState extends State<DeskPage> {
         await Sharing.hub({'do': 'set', 'open': true});
         link = await Sharing.hub({'do': 'link', 'own': true}) as String;
       }
+      // Closed before it began: then it is not shared.
+      if (!mounted) return;
       final now = await b.share(link, name: how.name, person: how.person, machine: Sharing.machine);
       take(now, keep: true);
+      if (!mounted) return;
       await WidgetsBinding.instance.endOfFrame;
       await b.close(lose: true);
       b.dispose();

@@ -125,7 +125,8 @@ void main() {
 
   /// Until it is there: the core works beside the window.
   Future<void> until(WidgetTester t, bool Function() is_, String what) async {
-    for (var i = 0; i < 200; i++) {
+    // Long enough for a machine that compiles meanwhile.
+    for (final start = Stopwatch()..start(); start.elapsed < const Duration(seconds: 40);) {
       if (is_()) {
         await settle(t);
         return;
@@ -2246,6 +2247,32 @@ void main() {
     await see(t, 'Shared workbooks');
     expect(find.text('Stock'), findsWidgets);
     await picture(t, 'shared');
+  });
+
+  testWidgets('a window closed while its workbook is being shared takes nothing any more', (t) async {
+    final free = await ServerSocket.bind('127.0.0.1', 0);
+    final port = free.port;
+    await free.close();
+    await Sharing.hub({'do': 'set', 'port': port});
+    addTearDown(() => Sharing.hub({'do': 'set', 'open': false}));
+    final before = Sharing.all.length;
+    await show(t, args: [await made('Left.ncwb')]);
+    await see(t, 'Saved');
+    await tap(t, 'File');
+    await tap(t, 'Share…');
+    await fill(t, 'Your name, as others see it', 'Anna');
+    await settle(t);
+    await t.tap(find.text('Share').last);
+    // At the first sight of it: here it is done in a moment.
+    for (var i = 0; i < 1000 && find.byType(LinearProgressIndicator).evaluate().isEmpty; i++) {
+      await t.pump(const Duration(milliseconds: 1));
+    }
+    await t.pumpWidget(const SizedBox());
+    // Shared, or not yet begun and given up: what comes too late is no error.
+    for (var i = 0; i < 30 && Sharing.all.length == before; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    await t.pump(const Duration(seconds: 1));
   });
 
   testWidgets('two work in one workbook, and what met is asked about', (t) async {

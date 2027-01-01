@@ -4,6 +4,7 @@ What a user or a program built on this one will notice.
 
 ## Unreleased
 
+- A window that is closed while its workbook is being shared no longer runs into an error.
 - nucleus 0.5.8 is built in. What it mends is in clusters, which a workbook does not use.
 
 ## 0.1.0 — 2027-01-01
