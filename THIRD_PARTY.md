@@ -196,9 +196,9 @@ What came from elsewhere:
 | [windows_x86_64_msvc](https://crates.io/crates/windows_x86_64_msvc) | 0.52.6 | MIT OR Apache-2.0 |
 | [winnow](https://crates.io/crates/winnow) | 1.0.5 | MIT |
 | [yasna](https://crates.io/crates/yasna) | 0.6.0 | MIT OR Apache-2.0 |
-| [zbus](https://crates.io/crates/zbus) | 5.19.2 | MIT |
+| [zbus](https://crates.io/crates/zbus) | 5.19.3 | MIT |
 | [zbus-secret-service-keyring-store](https://crates.io/crates/zbus-secret-service-keyring-store) | 1.0.1 | MIT OR Apache-2.0 |
-| [zbus_macros](https://crates.io/crates/zbus_macros) | 5.19.2 | MIT |
+| [zbus_macros](https://crates.io/crates/zbus_macros) | 5.19.3 | MIT |
 | [zbus_names](https://crates.io/crates/zbus_names) | 4.3.5 | MIT |
 | [zcheapstr](https://crates.io/crates/zcheapstr) | 1.4.0 | MIT |
 | [zeroize](https://crates.io/crates/zeroize) | 1.9.2 | Apache-2.0 OR MIT |
