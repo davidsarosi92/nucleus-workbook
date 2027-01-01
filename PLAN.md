@@ -792,7 +792,7 @@ The number before the point is the step of §12. **Size** is relative (S, M, L),
 - **Parts can be added from outside.** A program may take this one as a library and add crates, commands and pages through one registry,
   as nucleus takes its modules. What is here never depends on what is added.
 - **The data model of §§5–8 is whole from 1.1**, also where nothing uses it yet, and has a version number with migrations from the first file.
-- **nucleus is the newest release** (D10), pinned to its tag, `v0.5.5` now; raised soon after each release, with all tests run again. Something missing in it becomes an issue there, not a workaround here.
+- **nucleus is the newest release** (D10), pinned to its tag, `v0.5.6` now; raised soon after each release, with all tests run again. Something missing in it becomes an issue there, not a workaround here.
 - Both languages from the first screen; no text in the code. Keyboard use and screen readers from the first grid.
 - Small commits, each building; the working program is tried at the end of every milestone from step 1 on.
 
@@ -1134,7 +1134,7 @@ holds the texts of the licences and the notices of what is built in, also of the
 
 
 **6.2 Release** — encryption and access looked at by someone from outside, a guide, templates, a name and icon clearly unlike the workbench's. Before it: a nucleus in which a connection that breaks
-during a sync is no refusal of what was written ([#89](https://github.com/davidsarosi92/nucleus/issues/89)).
+during a sync is no refusal of what was written ([#89](https://github.com/davidsarosi92/nucleus/issues/89)). Since 0.5.6 it is not.
 
 - **Done** (2026-12-31): the guide in two languages, its words compared with the program's by a tool; five templates that compute; a page for the reviewer ([docs/review.md](docs/review.md)).
 - **Still to come:** the review itself, the final name and icon, the storage and the keys of 6.1. None of these is code.

@@ -55,7 +55,7 @@ What a user or a program built on this one will notice. There is no release yet.
 - A workbook saves itself after a short pause. What was not saved when the program ended by force is offered the next time.
 - A file can have a password. What is kept of it while it is open is then encrypted as well.
 - A file open in another window is read only; one changed by somebody else is not written over without a question; one that holds more than data is not opened.
-- nucleus 0.5.5 is built in.
+- nucleus 0.5.6 is built in.
 - For programs built on this one: `workbook_book::Workbook`, a workbook with sheets, typed columns, rules, and undo; and the commands to it. A command's error is a `Fault`, with a code.
 - For programs built on this one: `workbook_book::file`, a workbook saved as one file and opened again, with a password if wanted.
 - For programs built on this one: `workbook_hub::Host`, a hub with several workbooks behind one port, their users, devices, invitations and backups; `workbook_share::reach::join`, joining by a link.
