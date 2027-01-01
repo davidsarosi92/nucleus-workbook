@@ -19,8 +19,8 @@ $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
 $repo = 'davidsarosi92/nucleus-workbook'
-# Our own server, SPACES_URL of docs/releasing.md; empty: there is none yet, GitHub alone.
-$mirror = ''
+# Our own server, SPACES_URL of docs/releasing.md.
+$mirror = 'https://download.workbook.nucleusdb.org'
 $suffix = '-windows-x86_64.msi'
 
 # Windows on Arm runs it too, emulated.

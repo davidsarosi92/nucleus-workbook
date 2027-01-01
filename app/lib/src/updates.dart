@@ -35,7 +35,7 @@ class Channel {
   final String? github;
 
   static const own = Channel(
-    server: String.fromEnvironment('UPDATES'),
+    server: String.fromEnvironment('UPDATES', defaultValue: 'https://download.workbook.nucleusdb.org'),
     key: bool.hasEnvironment('UPDATES_KEY') ? String.fromEnvironment('UPDATES_KEY') : null,
     github: 'davidsarosi92/nucleus-workbook',
   );

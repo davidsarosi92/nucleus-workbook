@@ -1128,7 +1128,8 @@ The trial's code is in `trial/` and is thrown away. What 0.2 made stays, in `cra
 holds the texts of the licences and the notices of what is built in, also of the fonts (OFL-1.1), and the program shows them.
 
 - **Built** (2026-12-31), by the workbench's pattern: packages for three systems, the hub and the assistants' program in them, and updates signed with a key of our own.
-- **To do before it is done:** the storage, the release key, and the certificates of Apple and Microsoft, all for the holder to get ([docs/releasing.md](docs/releasing.md)).
+- **There** (2027-01-01): the storage, its settings in GitHub, and a key to try things out with. **D:** the key of the first release is a new one, made once the name is final; nobody has a release before that, so nothing breaks.
+- **To do before it is done:** the storage's own address, the final key, and the certificates of Apple and Microsoft, all for the holder to get ([docs/releasing.md](docs/releasing.md)).
 - **The hub that starts by itself runs from its own copy**, so that the app can be replaced under it.
 
 

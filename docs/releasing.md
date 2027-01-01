@@ -7,7 +7,8 @@ own computer. By the pattern of nucleus workbench.
 
 1. The name, the application's id (`org.nucleusdb.workbook`), the data folder, the file type and the link's scheme are final: afterwards a change of them
    reaches people who have it installed.
-2. The key below is made, and its public half is in `crates/update/src/update.pub`. While that file is empty, the program does not look for newer versions.
+2. The key below is made anew, once the name is final, and its public half is in `crates/update/src/update.pub`. The one there now is for trying things out: only packages made
+   before the first release know it, and those are installed again by hand.
 3. The storage and the secrets below are there.
 
 ### The key
@@ -35,7 +36,7 @@ An environment `release`, which only tags `v*` may use, with these in it:
 | `SPACES_KEY`, `SPACES_SECRET` | secret: the storage's key |
 | `SPACES_BUCKET`, `SPACES_REGION`, `SPACES_URL` | variables: the Space's name, its region (`fra1`), and the address people download from |
 
-Then `SPACES_URL` goes into `Channel.own` (`app/lib/src/updates.dart`), `packaging/install.sh` and `packaging/install.ps1`. Until then they ask GitHub alone.
+`SPACES_URL` is also in `Channel.own` (`app/lib/src/updates.dart`), `packaging/install.sh` and `packaging/install.ps1`: changed together. Where it does not answer, they ask GitHub.
 
 ### Checked before a release for production
 

@@ -19,8 +19,8 @@
 set -eu
 
 repo=davidsarosi92/nucleus-workbook
-# Our own server, SPACES_URL of docs/releasing.md; empty: there is none yet, GitHub alone.
-mirror=
+# Our own server, SPACES_URL of docs/releasing.md.
+mirror=https://download.workbook.nucleusdb.org
 
 say() { printf '%s\n' "$*" >&2; }
 fail() { say "install.sh: $*"; exit 1; }
