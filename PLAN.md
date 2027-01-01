@@ -792,7 +792,7 @@ The number before the point is the step of §12. **Size** is relative (S, M, L),
 - **Parts can be added from outside.** A program may take this one as a library and add crates, commands and pages through one registry,
   as nucleus takes its modules. What is here never depends on what is added.
 - **The data model of §§5–8 is whole from 1.1**, also where nothing uses it yet, and has a version number with migrations from the first file.
-- **nucleus is the newest release** (D10), pinned to its tag, `v0.5.6` now; raised soon after each release, with all tests run again. Something missing in it becomes an issue there, not a workaround here.
+- **nucleus is the newest release** (D10), pinned to its tag, `v0.5.7` now; raised soon after each release, with all tests run again. Something missing in it becomes an issue there, not a workaround here.
 - Both languages from the first screen; no text in the code. Keyboard use and screen readers from the first grid.
 - Small commits, each building; the working program is tried at the end of every milestone from step 1 on.
 
@@ -1128,8 +1128,8 @@ The trial's code is in `trial/` and is thrown away. What 0.2 made stays, in `cra
 holds the texts of the licences and the notices of what is built in, also of the fonts (OFL-1.1), and the program shows them.
 
 - **Built** (2026-12-31), by the workbench's pattern: packages for three systems, the hub and the assistants' program in them, and updates signed with a key of our own.
-- **There** (2027-01-01): the storage, its settings in GitHub, and a key to try things out with. **D:** the key of the first release is a new one, made once the name is final; nobody has a release before that, so nothing breaks.
-- **To do before it is done:** the storage's own address, the final key, and the certificates of Apple and Microsoft, all for the holder to get ([docs/releasing.md](docs/releasing.md)).
+- **There** (2027-01-01): the storage, its settings in GitHub, and the release key. **D:** 0.1.0 goes out as Nucleus Workbook, a preview, with this key. Until the first stable release the name and the key may still change, and an update to it may have to be installed by hand.
+- **To do before it is done:** the certificates of Apple and Microsoft, for the holder to get ([docs/releasing.md](docs/releasing.md)).
 - **The hub that starts by itself runs from its own copy**, so that the app can be replaced under it.
 
 

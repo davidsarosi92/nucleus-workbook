@@ -123,7 +123,7 @@ jobs:
             gh release upload "$GITHUB_REF_NAME" dist/* --clobber -R "$GITHUB_REPOSITORY"
           else
             gh release create "$GITHUB_REF_NAME" dist/* "${pre[@]}" --verify-tag -R "$GITHUB_REPOSITORY" \
-              --title "nucleus workbook ${GITHUB_REF_NAME#v}" --notes-file "$RUNNER_TEMP/notes.md"
+              --title "Nucleus Workbook ${GITHUB_REF_NAME#v}" --notes-file "$RUNNER_TEMP/notes.md"
           fi
 
   # Apart, so that it can run again alone.

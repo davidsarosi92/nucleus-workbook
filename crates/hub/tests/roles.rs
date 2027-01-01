@@ -92,6 +92,14 @@ fn the_hub_refuses_what_a_role_may_not_do() {
             (format!("DROP TABLE {table}"), false),
             (format!("ALTER TABLE {table} DISABLE TRIGGER ALL"), false),
             ("CREATE TABLE of_mine (id uuid PRIMARY KEY)".into(), false),
+            // These run in transactions of their own.
+            (format!("ALTER TABLE {table} SET (sync_conflict = 'last_writer_wins')"), false),
+            (format!("ALTER TABLE {table} SET (engine = 'lsm')"), false),
+            (format!("ALTER TABLE {table} SET STORAGE COLUMN"), false),
+            (format!("ALTER TABLE {table} ALTER COLUMN {field} TYPE varchar CONCURRENTLY"), false),
+            (format!("CREATE INDEX CONCURRENTLY of_mine ON {table} ({field})"), false),
+            (format!("CREATE UNIQUE INDEX CONCURRENTLY only_mine ON {table} ({field})"), false),
+            (format!("VACUUM {table}"), false),
             ("CREATE OR REPLACE FUNCTION wb_typed(k text, o json, n json) RETURNS boolean LANGUAGE sql AS 'SELECT false'".into(), false),
         ] {
             assert_eq!(may(c, &sql), expected, "{role:?}: {sql}");

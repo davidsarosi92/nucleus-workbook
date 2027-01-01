@@ -572,7 +572,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
 dependencies = [
  "libc",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -908,8 +908,8 @@ dependencies = [
 
 [[package]]
 name = "nucleus-client"
-version = "0.5.6"
-source = "git+https://github.com/davidsarosi92/nucleus?tag=v0.5.6#07c8d333d6344a1eabfdacd7ccf79572e8386406"
+version = "0.5.7"
+source = "git+https://github.com/davidsarosi92/nucleus?tag=v0.5.7#935c7380232f6a7c8769d4194742afcbf6a65430"
 dependencies = [
  "nucleus-crypto",
  "nucleus-wire",
@@ -917,13 +917,13 @@ dependencies = [
 
 [[package]]
 name = "nucleus-crypto"
-version = "0.5.6"
-source = "git+https://github.com/davidsarosi92/nucleus?tag=v0.5.6#07c8d333d6344a1eabfdacd7ccf79572e8386406"
+version = "0.5.7"
+source = "git+https://github.com/davidsarosi92/nucleus?tag=v0.5.7#935c7380232f6a7c8769d4194742afcbf6a65430"
 
 [[package]]
 name = "nucleus-embedded"
-version = "0.5.6"
-source = "git+https://github.com/davidsarosi92/nucleus?tag=v0.5.6#07c8d333d6344a1eabfdacd7ccf79572e8386406"
+version = "0.5.7"
+source = "git+https://github.com/davidsarosi92/nucleus?tag=v0.5.7#935c7380232f6a7c8769d4194742afcbf6a65430"
 dependencies = [
  "nucleus-kv",
  "nucleus-platform",
@@ -934,7 +934,7 @@ dependencies = [
 [[package]]
 name = "nucleus-http"
 version = "0.1.3"
-source = "git+https://github.com/davidsarosi92/nucleus?tag=v0.5.6#07c8d333d6344a1eabfdacd7ccf79572e8386406"
+source = "git+https://github.com/davidsarosi92/nucleus?tag=v0.5.7#935c7380232f6a7c8769d4194742afcbf6a65430"
 dependencies = [
  "rustls",
  "webpki-roots",
@@ -942,13 +942,13 @@ dependencies = [
 
 [[package]]
 name = "nucleus-kernels"
-version = "0.5.6"
-source = "git+https://github.com/davidsarosi92/nucleus?tag=v0.5.6#07c8d333d6344a1eabfdacd7ccf79572e8386406"
+version = "0.5.7"
+source = "git+https://github.com/davidsarosi92/nucleus?tag=v0.5.7#935c7380232f6a7c8769d4194742afcbf6a65430"
 
 [[package]]
 name = "nucleus-kv"
-version = "0.5.6"
-source = "git+https://github.com/davidsarosi92/nucleus?tag=v0.5.6#07c8d333d6344a1eabfdacd7ccf79572e8386406"
+version = "0.5.7"
+source = "git+https://github.com/davidsarosi92/nucleus?tag=v0.5.7#935c7380232f6a7c8769d4194742afcbf6a65430"
 dependencies = [
  "nucleus-platform",
  "nucleus-storage",
@@ -958,7 +958,7 @@ dependencies = [
 [[package]]
 name = "nucleus-pg-fdw"
 version = "0.2.1"
-source = "git+https://github.com/davidsarosi92/nucleus?tag=v0.5.6#07c8d333d6344a1eabfdacd7ccf79572e8386406"
+source = "git+https://github.com/davidsarosi92/nucleus?tag=v0.5.7#935c7380232f6a7c8769d4194742afcbf6a65430"
 dependencies = [
  "getrandom 0.4.4",
  "nucleus-client",
@@ -969,16 +969,16 @@ dependencies = [
 
 [[package]]
 name = "nucleus-platform"
-version = "0.5.6"
-source = "git+https://github.com/davidsarosi92/nucleus?tag=v0.5.6#07c8d333d6344a1eabfdacd7ccf79572e8386406"
+version = "0.5.7"
+source = "git+https://github.com/davidsarosi92/nucleus?tag=v0.5.7#935c7380232f6a7c8769d4194742afcbf6a65430"
 dependencies = [
  "getrandom 0.4.4",
 ]
 
 [[package]]
 name = "nucleus-raft"
-version = "0.5.6"
-source = "git+https://github.com/davidsarosi92/nucleus?tag=v0.5.6#07c8d333d6344a1eabfdacd7ccf79572e8386406"
+version = "0.5.7"
+source = "git+https://github.com/davidsarosi92/nucleus?tag=v0.5.7#935c7380232f6a7c8769d4194742afcbf6a65430"
 dependencies = [
  "nucleus-kernels",
  "nucleus-kv",
@@ -989,8 +989,8 @@ dependencies = [
 
 [[package]]
 name = "nucleus-range"
-version = "0.5.6"
-source = "git+https://github.com/davidsarosi92/nucleus?tag=v0.5.6#07c8d333d6344a1eabfdacd7ccf79572e8386406"
+version = "0.5.7"
+source = "git+https://github.com/davidsarosi92/nucleus?tag=v0.5.7#935c7380232f6a7c8769d4194742afcbf6a65430"
 dependencies = [
  "nucleus-kv",
  "nucleus-platform",
@@ -998,8 +998,8 @@ dependencies = [
 
 [[package]]
 name = "nucleus-server"
-version = "0.5.6"
-source = "git+https://github.com/davidsarosi92/nucleus?tag=v0.5.6#07c8d333d6344a1eabfdacd7ccf79572e8386406"
+version = "0.5.7"
+source = "git+https://github.com/davidsarosi92/nucleus?tag=v0.5.7#935c7380232f6a7c8769d4194742afcbf6a65430"
 dependencies = [
  "nucleus-client",
  "nucleus-crypto",
@@ -1014,8 +1014,8 @@ dependencies = [
 
 [[package]]
 name = "nucleus-sql"
-version = "0.5.6"
-source = "git+https://github.com/davidsarosi92/nucleus?tag=v0.5.6#07c8d333d6344a1eabfdacd7ccf79572e8386406"
+version = "0.5.7"
+source = "git+https://github.com/davidsarosi92/nucleus?tag=v0.5.7#935c7380232f6a7c8769d4194742afcbf6a65430"
 dependencies = [
  "nucleus-crypto",
  "nucleus-kernels",
@@ -1026,8 +1026,8 @@ dependencies = [
 
 [[package]]
 name = "nucleus-storage"
-version = "0.5.6"
-source = "git+https://github.com/davidsarosi92/nucleus?tag=v0.5.6#07c8d333d6344a1eabfdacd7ccf79572e8386406"
+version = "0.5.7"
+source = "git+https://github.com/davidsarosi92/nucleus?tag=v0.5.7#935c7380232f6a7c8769d4194742afcbf6a65430"
 dependencies = [
  "nucleus-crypto",
  "nucleus-kernels",
@@ -1037,7 +1037,7 @@ dependencies = [
 [[package]]
 name = "nucleus-tls"
 version = "0.2.0"
-source = "git+https://github.com/davidsarosi92/nucleus?tag=v0.5.6#07c8d333d6344a1eabfdacd7ccf79572e8386406"
+source = "git+https://github.com/davidsarosi92/nucleus?tag=v0.5.7#935c7380232f6a7c8769d4194742afcbf6a65430"
 dependencies = [
  "nucleus-client",
  "nucleus-server",
@@ -1048,7 +1048,7 @@ dependencies = [
 [[package]]
 name = "nucleus-tls-client"
 version = "0.2.0"
-source = "git+https://github.com/davidsarosi92/nucleus?tag=v0.5.6#07c8d333d6344a1eabfdacd7ccf79572e8386406"
+source = "git+https://github.com/davidsarosi92/nucleus?tag=v0.5.7#935c7380232f6a7c8769d4194742afcbf6a65430"
 dependencies = [
  "aws-lc-rs",
  "nucleus-client",
@@ -1058,8 +1058,8 @@ dependencies = [
 
 [[package]]
 name = "nucleus-txn"
-version = "0.5.6"
-source = "git+https://github.com/davidsarosi92/nucleus?tag=v0.5.6#07c8d333d6344a1eabfdacd7ccf79572e8386406"
+version = "0.5.7"
+source = "git+https://github.com/davidsarosi92/nucleus?tag=v0.5.7#935c7380232f6a7c8769d4194742afcbf6a65430"
 dependencies = [
  "nucleus-platform",
  "nucleus-storage",
@@ -1067,8 +1067,8 @@ dependencies = [
 
 [[package]]
 name = "nucleus-wire"
-version = "0.5.6"
-source = "git+https://github.com/davidsarosi92/nucleus?tag=v0.5.6#07c8d333d6344a1eabfdacd7ccf79572e8386406"
+version = "0.5.7"
+source = "git+https://github.com/davidsarosi92/nucleus?tag=v0.5.7#935c7380232f6a7c8769d4194742afcbf6a65430"
 
 [[package]]
 name = "num"
@@ -1360,7 +1360,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -1600,7 +1600,7 @@ dependencies = [
  "getrandom 0.4.4",
  "once_cell",
  "rustix",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -2012,7 +2012,7 @@ dependencies = [
 
 [[package]]
 name = "workbook-ai"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "getrandom 0.4.4",
  "nucleus-http",
@@ -2024,7 +2024,7 @@ dependencies = [
 
 [[package]]
 name = "workbook-book"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "getrandom 0.4.4",
  "nucleus-client",
@@ -2041,7 +2041,7 @@ dependencies = [
 
 [[package]]
 name = "workbook-exchange"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "encoding_rs",
  "quick-xml",
@@ -2054,7 +2054,7 @@ dependencies = [
 
 [[package]]
 name = "workbook-ffi"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "serde_json",
  "workbook-book",
@@ -2062,7 +2062,7 @@ dependencies = [
 
 [[package]]
 name = "workbook-hub"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "getrandom 0.4.4",
  "nucleus-client",
@@ -2083,7 +2083,7 @@ dependencies = [
 
 [[package]]
 name = "workbook-keys"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "keyring",
  "workbook-book",
@@ -2091,7 +2091,7 @@ dependencies = [
 
 [[package]]
 name = "workbook-library"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "workbook-ai",
  "workbook-book",
@@ -2105,7 +2105,7 @@ dependencies = [
 
 [[package]]
 name = "workbook-share"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "nucleus-client",
  "nucleus-embedded",
@@ -2118,7 +2118,7 @@ dependencies = [
 
 [[package]]
 name = "workbook-sources"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "iana-time-zone",
  "nucleus-client",
@@ -2134,7 +2134,7 @@ dependencies = [
 
 [[package]]
 name = "workbook-update"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "nucleus-crypto",
  "ring",

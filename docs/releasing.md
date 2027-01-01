@@ -5,10 +5,10 @@ own computer. By the pattern of nucleus workbench.
 
 ## Before the first one
 
-1. The name, the application's id (`org.nucleusdb.workbook`), the data folder, the file type and the link's scheme are final: afterwards a change of them
+1. Before the first stable release, the name, the application's id (`org.nucleusdb.workbook`), the data folder, the file type and the link's scheme are final: afterwards a change of them
    reaches people who have it installed.
-2. The key below is made anew, once the name is final, and its public half is in `crates/update/src/update.pub`. The one there now is for trying things out: only packages made
-   before the first release know it, and those are installed again by hand.
+2. The release key's public half is in `crates/update/src/update.pub`. Installed copies accept updates signed with its other half only. During the previews it may still be
+   replaced, and those copies are then installed again by hand; from the first stable release on it stays.
 3. The storage and the secrets below are there.
 
 ### The key

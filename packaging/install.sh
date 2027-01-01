@@ -4,7 +4,7 @@
 
 # Installs nucleus workbook on Linux or macOS, for the user alone:
 #
-#   sh install.sh
+#   curl -fsSL https://download.workbook.nucleusdb.org/install.sh | sh
 #
 # The release's archive, its SHA-256 checked against the release's SHA256SUMS,
 # goes to ~/Applications on macOS; on Linux to ~/.local/opt/nucleus-workbook,

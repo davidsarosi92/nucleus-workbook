@@ -3,7 +3,7 @@
 A spreadsheet with a real database beneath it, for people whose work lives in
 Excel files.
 
-> **It is being built, and there is no release yet.** What is still to come, and in
+> **It is a preview.** Keep backups of what matters. Until the first stable release, an update may not work, and has to be installed by hand. “Nucleus” is a code name: the program will have another name. What is still to come, and in
 > which order, is in [PLAN.md](PLAN.md); how what is there works, in [DOCS.md](DOCS.md).
 > For who uses it there is a [guide](docs/guide.md), also [in Hungarian](docs/guide.hu.md).
 
@@ -27,9 +27,28 @@ Excel files.
 
 ## Installing it
 
-There is nothing to download yet. When there is, there will be packages for macOS, Windows and
-Linux, needing no administrator, and the program will tell of newer versions itself. How they
-are made: [docs/releasing.md](docs/releasing.md).
+macOS and Linux:
+
+```sh
+curl -fsSL https://download.workbook.nucleusdb.org/install.sh | sh
+```
+
+Windows, in PowerShell:
+
+```powershell
+irm https://download.workbook.nucleusdb.org/install.ps1 | iex
+```
+
+Neither needs an administrator. Or download a package from
+[the releases](https://github.com/davidsarosi92/nucleus-workbook/releases):
+`.dmg` for macOS, `.msi` for Windows, `.deb` or `.rpm` for Linux.
+
+The packages are not signed by Apple or Microsoft yet, so what a browser
+downloaded is warned of at its first start. On macOS: **System Settings →
+Privacy & Security → Open Anyway**; on Windows: **More info → Run anyway**.
+
+It tells when there is a newer version, and replaces itself when you say so.
+Each update is checked against a key built into the program.
 
 ## Building it
 

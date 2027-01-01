@@ -3,7 +3,7 @@
 
 # Installs nucleus workbook on Windows, for the user alone:
 #
-#   powershell -ExecutionPolicy Bypass -File install.ps1
+#   irm https://download.workbook.nucleusdb.org/install.ps1 | iex
 #
 # The release's installer (.msi), its SHA-256 checked against the release's
 # SHA256SUMS, is run: the app goes to %LOCALAPPDATA%\Programs\Nucleus Workbook

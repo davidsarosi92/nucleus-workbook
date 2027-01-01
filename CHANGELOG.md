@@ -1,8 +1,10 @@
 # Changelog
 
-What a user or a program built on this one will notice. There is no release yet.
+What a user or a program built on this one will notice.
 
-## Unreleased
+## 0.1.0 — 2027-01-01
+
+The first one, a preview.
 
 - A workbook can be shared from this computer, or from one that is always on, and others join it by a link: nothing else has to be typed in. Its owner sees who has it on which devices, and can shut out any of them.
 - In a shared workbook everybody sees at once what the others change: values, rows, columns, sheets and looks. Without the network the work goes on, and the window tells how many changes wait; they go when it is back.
@@ -10,8 +12,8 @@ What a user or a program built on this one will notice. There is no release yet.
 - Everybody in a shared workbook has a role: an owner decides who has access, an editor changes anything, a contributor adds rows by the form, a reader looks. A role can be changed at any time, and holds at once.
 - Who changed what: owners and editors see who changed which value, row, column or sheet and when, what it was before, and who was let in or shut out. A cell's own changes are in its menu. Where two changed the same cell, the question tells who was first.
 - Locked cells of a shared workbook stay as they are whoever tries to change them.
-- Packages for macOS, Windows and Linux are made, with the hub in them; none is out yet. Double-clicked workbooks and invitations open in the program on all three.
-- The program can replace itself with a newer version, which it takes only with our signature, and never unasked. It looks for one once a day, which can be switched off; there is no release yet.
+- Packages for macOS, Windows and Linux, with the hub in them. Double-clicked workbooks and invitations open in the program on all three.
+- The program can replace itself with a newer version, which it takes only with our signature, and never unasked. It looks for one once a day, which can be switched off.
 - On the first page, About and licences: which version this is, and the licences of what is built in.
 - The program has an icon of its own.
 - A guide in English and Hungarian, opened from the first page.
@@ -55,7 +57,7 @@ What a user or a program built on this one will notice. There is no release yet.
 - A workbook saves itself after a short pause. What was not saved when the program ended by force is offered the next time.
 - A file can have a password. What is kept of it while it is open is then encrypted as well.
 - A file open in another window is read only; one changed by somebody else is not written over without a question; one that holds more than data is not opened.
-- nucleus 0.5.6 is built in.
+- nucleus 0.5.7 is built in.
 - For programs built on this one: `workbook_book::Workbook`, a workbook with sheets, typed columns, rules, and undo; and the commands to it. A command's error is a `Fault`, with a code.
 - For programs built on this one: `workbook_book::file`, a workbook saved as one file and opened again, with a password if wanted.
 - For programs built on this one: `workbook_hub::Host`, a hub with several workbooks behind one port, their users, devices, invitations and backups; `workbook_share::reach::join`, joining by a link.
