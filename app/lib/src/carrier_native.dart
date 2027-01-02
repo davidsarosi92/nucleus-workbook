@@ -66,7 +66,9 @@ bool exists(String path) => File(path).existsSync();
 
 /// The files in a folder, and when each was written.
 List<(String path, DateTime at)> inside(String folder) => [
-  for (final f in Directory(folder).listSync().whereType<File>()) (f.path, f.lastModifiedSync()),
+  // Named as the program names them: by it a file in the folder is known, and Windows would put a \ before the name.
+  for (final f in Directory(folder).listSync().whereType<File>())
+    ('$folder/${f.path.split(Platform.pathSeparator).last}', f.lastModifiedSync()),
 ];
 
 void remove(String path) => File(path).deleteSync();

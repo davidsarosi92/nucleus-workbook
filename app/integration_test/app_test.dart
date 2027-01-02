@@ -1332,6 +1332,7 @@ void main() {
     await see(t, 'Saved');
     await file('Close');
     await see(t, 'On this device');
+    expect(folder.listSync().length, 1, reason: 'opened from there, it is not copied');
     await touch(t, find.byIcon(Icons.more_vert));
     await settle(t);
     await tap(t, 'Delete the file');
