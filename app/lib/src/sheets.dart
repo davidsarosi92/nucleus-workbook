@@ -6,7 +6,6 @@ library;
 
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -21,6 +20,7 @@ import 'changes.dart';
 import 'columns.dart';
 import 'core.dart';
 import 'dialogs.dart';
+import 'files.dart';
 import 'format.dart';
 import 'formula.dart' hide Json;
 import 'grid.dart';
@@ -29,6 +29,7 @@ import 'pages.dart';
 import 'rules.dart' hide Json;
 import 'form.dart' hide Json;
 import 'search.dart';
+import 'slice.dart';
 import 'sources.dart' hide Json;
 import 'summary.dart';
 import 'unsent.dart';
@@ -122,6 +123,12 @@ class SheetsPageState extends State<SheetsPage> {
         if (!book.readOnly) ...[
           const Divider(height: 8),
           MenuItemButton(onPressed: () => _saveView(s), child: Text(words.saveView)),
+          MenuItemButton(onPressed: () => _slice(s), child: Text(words.sliceNew)),
+          if (s.now['slice'] != null)
+            MenuItemButton(
+              onPressed: () => s.book.working || !s.grid.finish() ? null : editSlice(context, s),
+              child: Text(words.sliceEdit),
+            ),
           if (saved.isNotEmpty)
             SubmenuButton(
               menuChildren: [
@@ -207,6 +214,14 @@ class SheetsPageState extends State<SheetsPage> {
     );
   }
 
+  /// A sheet of what is seen, after this one.
+  Future<void> _slice(SheetViewState s) async {
+    if (s.book.working || !s.grid.finish()) return;
+    final all = book.sheets, at = all.indexWhere((s) => s['id'] == _now) + 1;
+    await askSlice(context, s, before: at < all.length ? all[at]['id'] as String : null);
+    if (mounted) setState(() {});
+  }
+
   /// A summary of what is seen, by the columns selected, with a chart.
   void _summary(SheetViewState s) => _try(() {
     if (s.book.working || !s.grid.finish()) return;
@@ -269,7 +284,8 @@ class SheetsPageState extends State<SheetsPage> {
       if (i > 0) (words.moveLeft, () => _move(i, i - 1)),
       if (i < all.length - 1) (words.moveRight, () => _move(i, i + 1)),
       // Undo brings it back, so it is not asked about.
-      if (all.length > 1)
+      // What shows rows of it goes with it; one has to stay.
+      if (all.any((s) => s['id'] != all[i]['id'] && (s['slice'] as Json?)?['of'] != all[i]['id']))
         (words.deleteSheet, () => _try(() => book.change({'what': 'delete_sheet', 'sheet': all[i]['id']}))),
     ]);
     what?.call();
@@ -301,7 +317,7 @@ class SheetsPageState extends State<SheetsPage> {
         if (mounted) setState(() {});
       });
     }
-    final find = SingleActivator(LogicalKeyboardKey.keyF, meta: Platform.isMacOS, control: !Platform.isMacOS);
+    final find = SingleActivator(LogicalKeyboardKey.keyF, meta: withCommand, control: !withCommand);
     return CallbackShortcuts(
       bindings: {find: _find},
       child: Row(
@@ -324,6 +340,110 @@ class SheetsPageState extends State<SheetsPage> {
 
   Widget _all(BuildContext context, List<Json> all, List<Json> shown) {
     final colors = ColorScheme.of(context);
+    final tabs = SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          for (final (i, s) in all.indexed)
+            GestureDetector(
+              onSecondaryTapUp: book.readOnly ? null : (d) => _menu(d.globalPosition, i),
+              onLongPressStart: book.readOnly ? null : (d) => _menu(d.globalPosition, i),
+              child: InkWell(
+                onTap: () => _to(s['id'] as String),
+                onDoubleTap: book.readOnly || s['id'] != _now ? null : () => _rename(s),
+                child: Container(
+                  alignment: Alignment.center,
+                  height: 34,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  decoration: s['id'] == _now
+                      ? BoxDecoration(
+                          color: colors.surface,
+                          border: Border(top: BorderSide(color: colors.primary, width: 2)),
+                        )
+                      : null,
+                  child: Row(
+                    spacing: 6,
+                    children: [
+                      if (s['summary'] != null) const Icon(Icons.insert_chart_outlined, size: 15),
+                      if (s['link'] != null) const Icon(Icons.link, size: 15),
+                      if (wholeOf(book, s) case final of?)
+                        Tooltip(
+                          message: words.sliceOf(of['name'] as String),
+                          child: const Icon(Icons.filter_alt_outlined, size: 15),
+                        ),
+                      if (s['free'] == true) const Icon(Icons.calculate_outlined, size: 15),
+                      Text(s['name'] as String),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          if (!book.readOnly) ...[
+            IconButton(
+              onPressed: _add,
+              icon: const Icon(Icons.add, size: 18),
+              tooltip: words.addSheet,
+              visualDensity: VisualDensity.compact,
+            ),
+            IconButton(
+              onPressed: _addFree,
+              icon: const Icon(Icons.calculate_outlined, size: 18),
+              tooltip: words.addCalculation,
+              visualDensity: VisualDensity.compact,
+            ),
+            if (Sources.there)
+              IconButton(
+                onPressed: _addSource,
+                icon: const Icon(Icons.link, size: 18),
+                tooltip: words.srcAdd,
+                visualDensity: VisualDensity.compact,
+              ),
+          ],
+        ],
+      ),
+    );
+    final tools = [
+      if (sheet case final s? when !s.free && s.columns.isNotEmpty && !book.readOnly)
+        IconButton(
+          tooltip: words.sumMake,
+          icon: const Icon(Icons.insert_chart_outlined, size: 18),
+          onPressed: () => _summary(s),
+        ),
+      if (sheet case final s? when !s.free && s.columns.isNotEmpty) _pages(s),
+      if (sheet case final s? when !s.free && s.columns.isNotEmpty)
+        IconButton(
+          tooltip: Words.of(context).formMenu,
+          icon: const Icon(Icons.dynamic_form_outlined, size: 18),
+          onPressed: () => s.book.working || !s.grid.finish() ? null : showForm(context, s),
+        ),
+      if (_helper.there && !book.readOnly)
+        IconButton(
+          onPressed: () => setState(() => _asking = !_asking),
+          icon: const Icon(Icons.auto_awesome_outlined, size: 18),
+          tooltip: words.aiPanel,
+          isSelected: _asking,
+          visualDensity: VisualDensity.compact,
+        ),
+      if (summary == null)
+        IconButton(
+          onPressed: _searching ? _found : _find,
+          icon: const Icon(Icons.search, size: 18),
+          tooltip: words.find,
+          visualDensity: VisualDensity.compact,
+        ),
+      if (sheet case final s?) ...[
+        if (!s.free) _views(s),
+        if (s.filtered)
+          TextButton(onPressed: () => s.setLook({...s.look, 'filters': <Json>[]}), child: Text(words.showAllRows)),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Text(
+            s.filtered ? words.someRows(s.rows, s.all) : words.rowCount(s.rows),
+            style: TextStyle(color: colors.onSurfaceVariant),
+          ),
+        ),
+      ],
+    ];
     return Column(
       children: [
         if (_helper.there) ProposalsBar(helper: _helper),
@@ -350,114 +470,30 @@ class SheetsPageState extends State<SheetsPage> {
         ),
         Material(
           color: colors.surfaceContainer,
-          child: SizedBox(
-            height: 34,
-            child: Row(
-              children: [
-                Expanded(
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        for (final (i, s) in all.indexed)
-                          GestureDetector(
-                            onSecondaryTapUp: book.readOnly ? null : (d) => _menu(d.globalPosition, i),
-                            child: InkWell(
-                              onTap: () => _to(s['id'] as String),
-                              onDoubleTap: book.readOnly || s['id'] != _now ? null : () => _rename(s),
-                              child: Container(
-                                alignment: Alignment.center,
-                                height: 34,
-                                padding: const EdgeInsets.symmetric(horizontal: 16),
-                                decoration: s['id'] == _now
-                                    ? BoxDecoration(
-                                        color: colors.surface,
-                                        border: Border(top: BorderSide(color: colors.primary, width: 2)),
-                                      )
-                                    : null,
-                                child: Row(
-                                  spacing: 6,
-                                  children: [
-                                    if (s['summary'] != null) const Icon(Icons.insert_chart_outlined, size: 15),
-                                    if (s['link'] != null) const Icon(Icons.link, size: 15),
-                                    if (s['free'] == true) const Icon(Icons.calculate_outlined, size: 15),
-                                    Text(s['name'] as String),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        if (!book.readOnly) ...[
-                          IconButton(
-                            onPressed: _add,
-                            icon: const Icon(Icons.add, size: 18),
-                            tooltip: words.addSheet,
-                            visualDensity: VisualDensity.compact,
-                          ),
-                          IconButton(
-                            onPressed: _addFree,
-                            icon: const Icon(Icons.calculate_outlined, size: 18),
-                            tooltip: words.addCalculation,
-                            visualDensity: VisualDensity.compact,
-                          ),
-                          if (Sources.there)
-                            IconButton(
-                              onPressed: _addSource,
-                              icon: const Icon(Icons.link, size: 18),
-                              tooltip: words.srcAdd,
-                              visualDensity: VisualDensity.compact,
-                            ),
-                        ],
-                      ],
+          // On a phone the sheets have a line of their own.
+          child: MediaQuery.sizeOf(context).width < 600
+              ? Column(
+                  children: [
+                    SizedBox(
+                      height: 40,
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        reverse: true,
+                        child: Row(children: tools),
+                      ),
                     ),
+                    SizedBox(height: 40, width: double.infinity, child: tabs),
+                  ],
+                )
+              : SizedBox(
+                  height: 34,
+                  child: Row(
+                    children: [
+                      Expanded(child: tabs),
+                      ...tools,
+                    ],
                   ),
                 ),
-                if (sheet case final s? when !s.free && s.columns.isNotEmpty && !book.readOnly)
-                  IconButton(
-                    tooltip: words.sumMake,
-                    icon: const Icon(Icons.insert_chart_outlined, size: 18),
-                    onPressed: () => _summary(s),
-                  ),
-                if (sheet case final s? when !s.free && s.columns.isNotEmpty) _pages(s),
-                if (sheet case final s? when !s.free && s.columns.isNotEmpty)
-                  IconButton(
-                    tooltip: Words.of(context).formMenu,
-                    icon: const Icon(Icons.dynamic_form_outlined, size: 18),
-                    onPressed: () => s.book.working || !s.grid.finish() ? null : showForm(context, s),
-                  ),
-                if (_helper.there && !book.readOnly)
-                  IconButton(
-                    onPressed: () => setState(() => _asking = !_asking),
-                    icon: const Icon(Icons.auto_awesome_outlined, size: 18),
-                    tooltip: words.aiPanel,
-                    isSelected: _asking,
-                    visualDensity: VisualDensity.compact,
-                  ),
-                if (summary == null)
-                  IconButton(
-                    onPressed: _searching ? _found : _find,
-                    icon: const Icon(Icons.search, size: 18),
-                    tooltip: words.find,
-                    visualDensity: VisualDensity.compact,
-                  ),
-                if (sheet case final s?) ...[
-                  if (!s.free) _views(s),
-                  if (s.filtered)
-                    TextButton(
-                      onPressed: () => s.setLook({...s.look, 'filters': <Json>[]}),
-                      child: Text(words.showAllRows),
-                    ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Text(
-                      s.filtered ? words.someRows(s.rows, s.all) : words.rowCount(s.rows),
-                      style: TextStyle(color: colors.onSurfaceVariant),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
         ),
       ],
     );
@@ -590,10 +626,20 @@ class SheetViewState extends State<SheetView> implements GridSource {
   @override
   void didUpdateWidget(SheetView oldWidget) {
     super.didUpdateWidget(oldWidget);
+    // Which rows are its own may be others since it was seen, or it shows others.
+    final slice = jsonEncode(widget.sheet['slice']);
+    if (widget.shown && widget.sheet['slice'] != null && (!oldWidget.shown || slice != _sliced)) {
+      _sliced = slice;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !book.working) setLook(look);
+      });
+    }
     final now = _read();
     // The same list while they are the same: a grid measures and paints by it.
     if (!_same(now, _columns)) _columns = now;
   }
+
+  late String _sliced = jsonEncode(widget.sheet['slice']);
 
   static bool _same(List<GridColumn> a, List<GridColumn> b) {
     if (a.length != b.length) return false;
@@ -1444,12 +1490,14 @@ class SheetViewState extends State<SheetView> implements GridSource {
         (words.insertColumn, () => _insert(c)),
         if (at > 0) (words.moveLeft, () => move(at - 1)),
         if (at < columns.length - 1) (words.moveRight, () => move(at + 2)),
-        (
-          words.deleteColumn,
-          () => _do('book.change', {
-            'change': {'what': 'delete_column', 'column': id},
-          }, 1),
-        ),
+        // Here it would be taken for leaving it out.
+        if (now['slice'] == null)
+          (
+            words.deleteColumn,
+            () => _do('book.change', {
+              'change': {'what': 'delete_column', 'column': id},
+            }, 1),
+          ),
         null,
       ],
       if (columns.length > 1)

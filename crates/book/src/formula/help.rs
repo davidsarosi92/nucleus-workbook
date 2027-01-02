@@ -7,7 +7,7 @@
 
 use serde_json::{Value, json};
 
-use super::functions::{FUNCTIONS, Function, Takes, by_name};
+use super::functions::{Function, Takes, all as functions, by_name};
 use super::program::needing;
 use super::syntax::{At, Dialect, Node, What, begins, in_word, sheet_at, write};
 use super::{Known, words};
@@ -148,13 +148,13 @@ fn parts(text: &str, l: Language, known: &[Known], cells: bool) -> Vec<Part> {
 fn fits(t: Takes, k: Kind) -> bool {
     let ordered = matches!(k, Kind::Date | Kind::Moment);
     match t {
-        Takes::Number | Takes::Numbers => k == Kind::Number,
+        Takes::Number | Takes::Numbers | Takes::NumberColumn => k == Kind::Number,
         Takes::Ordered => k == Kind::Number || ordered,
         Takes::Day => ordered,
         Takes::Text => matches!(k, Kind::Text | Kind::Choice),
         Takes::Truth => k == Kind::Truth,
         Takes::Column => false,
-        Takes::Any => true,
+        Takes::Any | Takes::Many => true,
     }
 }
 
@@ -241,8 +241,9 @@ pub fn help(
     let call = open.iter().rev().find_map(|(f, n)| Some(((*f)?, *n)));
     let takes = call.and_then(|(f, n)| Some(f.params[parameter(f, n)?].takes));
     // Where all rows of a column may stand, and where only they may.
-    let only_whole = takes == Some(Takes::Column);
-    let whole_too = only_whole || call.is_some_and(|c| c.0.rows.is_some());
+    let only_whole = takes.is_some_and(Takes::is_column);
+    let whole_too =
+        only_whole || takes.is_some_and(Takes::whole_too) || call.is_some_and(|c| c.0.rows.is_some());
 
     // The word at the caret; or nothing, where a value could begin.
     let here = parts.iter().find(|p| p.from < caret && caret <= p.to);
@@ -301,7 +302,7 @@ pub fn help(
         // Nothing typed yet: all the functions would only be in the way.
         if !typed.is_empty() && !text[from..caret].starts_with('[') {
             let bracket = text[to..].trim_start().starts_with('(');
-            for f in FUNCTIONS {
+            for f in functions() {
                 let (own, english) = (f.name.of(l), f.name.of(Language::En));
                 let Some((r, other)) = rank(own).map(|r| (r, 1)).or_else(|| rank(english).map(|r| (r, 2)))
                 else {
@@ -371,9 +372,9 @@ fn nearest<'a>(name: &str, all: impl Iterator<Item = &'a str>) -> Option<&'a str
 
 /// A function's name like this one.
 pub fn function_like(name: &str, l: Language) -> Option<&'static str> {
-    let own = nearest(name, FUNCTIONS.iter().map(|f| f.name.of(l)));
+    let own = nearest(name, functions().map(|f| f.name.of(l)));
     own.or_else(|| {
-        let e = nearest(name, FUNCTIONS.iter().map(|f| f.name.of(Language::En)))?;
+        let e = nearest(name, functions().map(|f| f.name.of(Language::En)))?;
         Some(by_name(Language::En, e)?.name.of(l))
     })
 }

@@ -509,9 +509,10 @@ impl Proposals {
                 }
             };
             let id = p.sheet().id;
-            if p.b.shape(id).is_some() || p.b.is_free(id) || p.b.link(id).is_some() {
+            if p.b.shape(id).is_some() || p.b.slice(id).is_some() || p.b.is_free(id) || p.b.link(id).is_some()
+            {
                 return Err(no(format!(
-                    "{:?} is a summary, a calculation sheet or from another source: nothing can be proposed there.",
+                    "{:?} is a summary, shows rows of another sheet, is a calculation sheet or from another source: nothing can be proposed there.",
                     p.sheet().name
                 )));
             }

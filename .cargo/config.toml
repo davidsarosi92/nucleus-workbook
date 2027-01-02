@@ -1,0 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Dávid Sárosi
+# SPDX-License-Identifier: AGPL-3.0-only
+
+# A browser's page has one thread: a deep statement needs its stack there.
+[target.wasm32-wasip1]
+rustflags = ["-C", "link-arg=-zstack-size=16777216"]

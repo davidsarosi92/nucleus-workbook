@@ -27,11 +27,18 @@ share = ["dep:workbook-share", "dep:workbook-hub"]
 update = ["dep:workbook-update"]
 
 [dependencies]
-workbook-ai = { workspace = true, optional = true }
 workbook-book.workspace = true
 workbook-exchange.workspace = true
 workbook-ffi.workspace = true
-workbook-hub = { workspace = true, optional = true }
+
+# A browser's page reaches no other computer as these do.
+[target.'cfg(not(target_os = "wasi"))'.dependencies]
 workbook-share = { workspace = true, optional = true }
 workbook-sources = { workspace = true, optional = true }
+
+# A phone runs one program at a time and gets its newer version from its shop: it has no
+# hub, no assistant's program beside it, and replaces nothing itself.
+[target.'cfg(not(any(target_os = "wasi", target_os = "android", target_os = "ios")))'.dependencies]
+workbook-ai = { workspace = true, optional = true }
+workbook-hub = { workspace = true, optional = true }
 workbook-update = { workspace = true, optional = true }

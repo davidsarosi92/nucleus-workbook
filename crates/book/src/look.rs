@@ -184,8 +184,17 @@ impl Workbook {
         } else {
             look
         };
-        let rows = self.chosen(sheet, &look, language)?;
-        self.set_look(view, look, rows);
+        let slice = self.slice(self.tab_of(view)?).cloned();
+        let under = slice.as_ref().map(|s| s.under(&look));
+        let rows = self.chosen(sheet, under.as_ref().unwrap_or(&look), language)?;
+        let all = match slice.filter(|_| !look.filters.is_empty()) {
+            Some(s) => match self.chosen(sheet, &Look { sort: vec![], ..s.look }, language)? {
+                Some(rows) => Some(rows.len()),
+                None => Some(self.order(sheet)?.len()),
+            },
+            None => None,
+        };
+        self.set_look(view, look, rows, all);
         self.count(view)
     }
 
@@ -271,10 +280,13 @@ impl Workbook {
         let look = self.how_seen(view)?.clone();
         let c = self.columns(sheet).find(|c| c.id == column).cloned();
         let c = c.ok_or_else(|| Fault::new("no_column", format!("no column {column}")))?;
+        // What makes a slice is not for choosing: it always counts.
+        let slice = self.slice(self.tab_of(view)?).map(|s| &s.look.filters[..]).unwrap_or_default();
         let others: Vec<(Column, Test)> = look
             .filters
             .iter()
             .filter(|f| f.column != column)
+            .chain(slice)
             .filter_map(|f| Some((self.columns(sheet).find(|c| c.id == f.column)?.clone(), f.test.clone())))
             .collect();
         let by: Vec<Column> = std::iter::once(&c).chain(others.iter().map(|o| &o.0)).cloned().collect();

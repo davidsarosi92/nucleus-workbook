@@ -11,6 +11,7 @@ use serde_json::{Value, json};
 
 use crate::Id;
 use crate::again::Source;
+use crate::card::{self, Card};
 use crate::engine::Engine;
 use crate::fault::Fault;
 use crate::kind::{Kind, Rules};
@@ -18,6 +19,7 @@ use crate::look::Look;
 use crate::made;
 use crate::page::{self, Page};
 use crate::place::Place;
+use crate::slice::{self, Slice};
 use crate::style::{self, Style, Target};
 use crate::summary::Shape;
 use crate::when::{self, Condition, Named};
@@ -216,6 +218,10 @@ pub enum Step {
     Source { sheet: Id, source: Option<Source> },
     /// A page of a sheet is so.
     Page(Page),
+    /// The form of a sheet is so, or there is none of its own.
+    Card { sheet: Id, card: Option<Card> },
+    /// A sheet is a part of another, or not.
+    Slice { sheet: Id, slice: Option<Slice> },
     /// A sheet is a summary, or not.
     Shape { sheet: Id, shape: Option<Shape> },
     /// Rows put elsewhere.
@@ -487,6 +493,12 @@ impl Step {
             Self::Named(n) => Ok(Some(Self::Named(when::go_named(e, n)?))),
             Self::Condition(c) => Ok(Some(Self::Condition(when::go_condition(e, c)?))),
             Self::Page(p) => Ok(Some(Self::Page(page::go(e, p)?))),
+            Self::Card { sheet, card } => {
+                Ok(Some(Self::Card { sheet, card: card::go(e, sheet, card.as_ref())? }))
+            }
+            Self::Slice { sheet, slice } => {
+                Ok(Some(Self::Slice { sheet, slice: slice::go(e, sheet, slice.as_ref())? }))
+            }
             Self::Shape { sheet, shape } => {
                 let old = shapes(e)?.remove(&sheet);
                 let id = sheet.to_string();

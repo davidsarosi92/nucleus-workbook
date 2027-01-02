@@ -56,8 +56,11 @@ Rust (the version in `rust-toolchain.toml` comes by itself) and Flutter 3.50.
 
 ```sh
 cd app
-flutter run -d macos    # or linux, windows
+flutter run -d macos    # or linux, windows, an iPhone, an Android phone
 ```
+
+For a browser, `python3 tools/web.py` makes `app/build/web`, which any web server gives out. There are no packages for phones and no page of it yet: see
+[Phones and browsers](DOCS.md#phones-and-browsers).
 
 Changes: [CONTRIBUTING.md](CONTRIBUTING.md). Vulnerabilities are reported
 privately: [SECURITY.md](SECURITY.md).

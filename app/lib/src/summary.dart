@@ -452,6 +452,7 @@ class SummaryViewState extends State<SummaryView> {
     if (path == null) return;
     try {
       await writeWhole(path, await chartPng(drawn.$1, _onPaper));
+      await Files.of.given(path);
     } on FileSystemException catch (e) {
       if (mounted) await tell(context, CoreError(e.osError?.message ?? e.message, 'io'));
     }

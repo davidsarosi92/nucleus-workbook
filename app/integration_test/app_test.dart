@@ -98,8 +98,8 @@ void main() {
     Brightness brightness = Brightness.light,
     List<WorkbookPart> parts = const [],
     List<String> args = const [],
+    Size size = const Size(1200, 760),
   }) async {
-    const size = Size(1200, 760);
     await t.binding.setSurfaceSize(size);
     addTearDown(() => t.binding.setSurfaceSize(null));
     await t.pumpWidget(
@@ -141,6 +141,13 @@ void main() {
   Future<void> tap(WidgetTester t, String text) async {
     await see(t, text);
     await t.tap(find.text(text).last);
+    await t.pump(const Duration(milliseconds: 50));
+  }
+
+  /// Taps what is not found by its text, once it is there.
+  Future<void> touch(WidgetTester t, Finder what) async {
+    await until(t, () => what.evaluate().isNotEmpty, '$what');
+    await t.tap(what);
     await t.pump(const Duration(milliseconds: 50));
   }
 
@@ -555,6 +562,51 @@ void main() {
     expect(s.columns.length, 2);
     await tap(t, 'Show all rows');
     await until(t, () => s.rows == 5, 'all rows again');
+  });
+
+  testWidgets('a sheet shows some rows of another, and writes into it', (t) async {
+    final s = await listed(t);
+    await tap(t, 'Use as column names');
+    await until(t, () => s.rows == 5, 'the names');
+    final product = s.columns[0]['id'];
+    await tap(t, 'Views');
+    await tap(t, 'New sheet from what is seen…');
+    await fill(t, 'Name of the sheet', 'To do');
+    await touch(t, find.byTooltip('Which rows, by “State”'));
+    await see(t, 'Filter: State');
+    await tap(t, 'done');
+    await tap(t, 'OK');
+    await see(t, 'new');
+    await picture(t, 'slice');
+    await tap(t, 'OK');
+    await until(t, () => find.text('To do').evaluate().isNotEmpty, 'the new sheet');
+    SheetViewState now() => t.state<SheetsPageState>(find.byType(SheetsPage)).sheet!;
+    await until(t, () => now().name == 'To do' && now().rows == 3, 'its rows');
+    await picture(t, 'slice-sheet');
+    // A new row is one of its own.
+    now().grid.go(3, 0);
+    await type(t, 'nail');
+    expect(all(now()).split('\n').last, 'nail\t\tnew');
+    now().grid.go(0, 2);
+    await type(t, 'done');
+    expect(now().rows, 4);
+    await tap(t, s.name);
+    await until(t, () => now().name == s.name && now().rows == 6, 'the whole');
+    expect(all(now()), contains('nail\t\tnew'));
+    await tap(t, 'To do');
+    await until(t, () => now().name == 'To do' && now().rows == 3, 'without what is done');
+    // It shows fewer columns, and all rows.
+    await tap(t, 'Views');
+    await tap(t, 'What this sheet shows…');
+    await see(t, 'Its rows are those of “${s.name}”: what is written in one is in both.');
+    await touch(t, find.byType(Checkbox).first);
+    await t.pump();
+    await touch(t, find.byTooltip('Which rows, by “State”'));
+    await see(t, 'Filter: State');
+    await tap(t, 'Clear the filter');
+    await tap(t, 'OK');
+    await until(t, () => now().rows == 6, 'every row');
+    expect([for (final c in now().columns) c['id']], isNot(contains(product)));
   });
 
   testWidgets('a column holds something else, or what is in the way is shown', (t) async {
@@ -1203,6 +1255,153 @@ void main() {
     await tap(t, 'Save');
     await until(t, () => s.rows == 5, 'the new row');
     expect(all(s).split('\n').last, 'Lock\t\t\t\tnew');
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('a finger writes, selects and opens the menu', (t) async {
+    final s = await goods(t);
+    final grid = t.getTopLeft(find.byType(DataGrid));
+    Offset at(int row, int column) => grid + Offset(s.grid.headRight(column) - 30, 30 + 26 * (row + 0.5));
+    await t.tapAt(at(1, 0));
+    await t.pump(const Duration(seconds: 1));
+    expect((s.grid.range.top, s.grid.range.left), (1, 0));
+    expect(cell, findsNothing);
+    await t.tapAt(at(1, 0));
+    await settle(t);
+    expect(written(t), 'Nut M8');
+    expect(s.grid.finish(), true);
+    await settle(t);
+    final finger = await t.startGesture(at(0, 0));
+    await t.pump(const Duration(seconds: 1));
+    await finger.moveTo(at(2, 1));
+    await t.pump();
+    await finger.up();
+    await settle(t);
+    expect(s.grid.range, CellRange((0, 0), (2, 1)));
+    expect(find.text('Copy'), findsNothing);
+    await t.longPressAt(at(1, 1));
+    await see(t, 'Copy');
+    expect(s.grid.range, CellRange((0, 0), (2, 1)));
+    await t.tapAt(at(8, 3));
+    await settle(t);
+  });
+
+  testWidgets('a phone keeps workbooks in the folder of the program', (t) async {
+    final folder = Directory('${dir.path}/own')..createSync(), passing = Directory('${dir.path}/passing')..createSync();
+    final before = Files.of;
+    addTearDown(() => Files.of = before);
+    Files.of = Pocket(folder.path, passing.path);
+    const phone = Size(390, 780);
+    await show(t, size: phone);
+    await tap(t, 'Orders');
+    await see(t, 'Not saved');
+    Future<void> file(String what) async {
+      await tap(t, 'File');
+      // With a finger the menu is longer than the window.
+      await t.ensureVisible(find.text(what).last);
+      await settle(t);
+      await tap(t, what);
+    }
+
+    await touch(t, find.byTooltip('Form'));
+    await see(t, 'New row');
+    for (final (field, v) in [
+      ('Order number', '2027/1'),
+      ('Product', 'Hinge'),
+      ('Amount', '12'),
+      ('Unit price', '50'),
+    ]) {
+      await fill(t, field, v);
+    }
+    await see(t, '600');
+    await picture(t, 'phone-form');
+    await touch(t, find.widgetWithText(FilledButton, 'Save'));
+    await see(t, '1 row');
+    await picture(t, 'phone-sheet');
+    await file('Save');
+    await see(t, 'Save the workbook');
+    await t.enterText(find.byType(TextField).last, 'Orders 2027');
+    await t.pump();
+    await touch(t, find.widgetWithText(FilledButton, 'Save'));
+    await until(t, () => File('${folder.path}/Orders 2027.ncwb').existsSync(), 'the file');
+    await until(t, () => find.text('Saved').evaluate().isNotEmpty, 'it is saved');
+    await file('Close');
+    await see(t, 'On this device');
+    await picture(t, 'phone-start');
+    await tap(t, 'Orders 2027');
+    await see(t, 'Saved');
+    await file('Close');
+    await see(t, 'On this device');
+    await touch(t, find.byIcon(Icons.more_vert));
+    await settle(t);
+    await tap(t, 'Delete the file');
+    await touch(t, find.widgetWithText(FilledButton, 'Delete the file'));
+    await until(t, () => folder.listSync().isEmpty, 'it is deleted');
+  });
+
+  testWidgets('a form is arranged, and tells what will be computed', (t) async {
+    final s = await goods(t);
+    s.grid.go(0, 3);
+    await type(t, '=Price*Quantity');
+    s.book.change({'what': 'add_column', 'sheet': s.now['id'], 'name': 'Arrived', 'kind': 'date'});
+    await settle(t);
+    s.grid.go(0, 0);
+    await settle(t);
+    await touch(t, find.byTooltip('Form'));
+    await see(t, 'Row 1 of 4');
+    await touch(t, find.byTooltip('More'));
+    await settle(t);
+    await tap(t, 'Arrange the form…');
+    await settle(t);
+    // Quantity first, under other words; no product.
+    await touch(t, find.byTooltip('Move up').at(2));
+    await settle(t);
+    await touch(t, find.byTooltip('Move up').at(1));
+    await settle(t);
+    await touch(t, find.byTooltip('Words of “Quantity”'));
+    await settle(t);
+    await fill(t, 'Shown instead of the column’s name', 'How many?');
+    await fill(t, 'Help below the field', 'As counted on the shelf');
+    await fill(t, 'Heading above the field', 'Stock');
+    await touch(t, find.byType(Checkbox).at(1));
+    await settle(t);
+    await picture(t, 'form-arrange');
+    await tap(t, 'OK');
+    await settle(t);
+    final dialog = find.byType(AlertDialog);
+    Finder within(String text) => find.descendant(of: dialog, matching: find.text(text));
+    expect((within('How many?').evaluate().length, within('Product').evaluate().length), (1, 0));
+    // What is typed is counted with at once, and nothing is written yet.
+    final before = all(s);
+    await t.enterText(find.widgetWithText(TextField, 'How many?'), '7');
+    final total = '${int.parse(before.split('\n').first.split('\t')[1]) * 7}';
+    await until(t, () => within(total).evaluate().isNotEmpty, 'the total');
+    expect(all(s), before);
+    await touch(t, find.byTooltip('Choose a date'));
+    await settle(t);
+    await tap(t, 'OK');
+    await settle(t);
+    await picture(t, 'form-own');
+    await tap(t, 'Cancel');
+    await see(t, 'Leave without saving?');
+    await t.tap(find.text('Cancel').last);
+    await settle(t);
+    // A copy of it, and that deleted.
+    await touch(t, find.byTooltip('More'));
+    await settle(t);
+    await tap(t, 'Copy into a new row');
+    await until(t, () => find.text('New row').evaluate().isNotEmpty, 'the copy');
+    await tap(t, 'Save and new row');
+    await until(t, () => s.rows == 5, 'the new row');
+    expect(all(s).split('\n').last.split('\t').sublist(1), all(s).split('\n').first.split('\t').sublist(1));
+    await touch(t, find.byTooltip('Previous row'));
+    await see(t, 'Row 5 of 5');
+    await touch(t, find.byTooltip('More'));
+    await settle(t);
+    await tap(t, 'Delete the row');
+    await see(t, 'Row 5 will be deleted. Undo brings it back.');
+    await tap(t, 'Delete');
+    await see(t, 'Row 4 of 4');
     expect(t.takeException(), isNull);
   });
 

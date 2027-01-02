@@ -32,6 +32,8 @@ pub enum Category {
     Time,
     /// Other rows and sheets.
     Lookup,
+    /// Loans and investments.
+    Finance,
 }
 
 impl Category {
@@ -44,6 +46,7 @@ impl Category {
             Self::Text => "text",
             Self::Time => "time",
             Self::Lookup => "lookup",
+            Self::Finance => "finance",
         }
     }
 }
@@ -65,8 +68,24 @@ pub enum Takes {
     Truth,
     /// All rows of a column.
     Column,
+    /// All rows of a column of numbers.
+    NumberColumn,
     /// Anything.
     Any,
+    /// Anything, and whole columns too.
+    Many,
+}
+
+impl Takes {
+    /// Whether nothing but a whole column may stand there.
+    pub fn is_column(self) -> bool {
+        matches!(self, Self::Column | Self::NumberColumn)
+    }
+
+    /// Whether a whole column may stand there.
+    pub fn whole_too(self) -> bool {
+        self.is_column() || matches!(self, Self::Numbers | Self::Ordered | Self::Many)
+    }
 }
 
 /// A parameter.
@@ -159,29 +178,29 @@ impl Function {
 
 /// By its lasting name.
 pub fn by_id(id: &str) -> Option<&'static Function> {
-    FUNCTIONS.iter().find(|f| f.id == id)
+    all().find(|f| f.id == id)
 }
 
 /// By a name as it is typed: the language's or the English one, whatever its
 /// capitals and accents.
 pub fn by_name(l: Language, name: &str) -> Option<&'static Function> {
     let plain = crate::alphabet::plain(name);
-    let is = |l: Language| FUNCTIONS.iter().find(|f| crate::alphabet::plain(f.name.of(l)) == plain);
+    let is = |l: Language| all().find(|f| crate::alphabet::plain(f.name.of(l)) == plain);
     is(l).or_else(|| is(Language::En))
 }
 
-const fn p(hu: &'static str, en: &'static str, takes: Takes) -> Param {
+pub(super) const fn p(hu: &'static str, en: &'static str, takes: Takes) -> Param {
     Param { name: Say(hu, en), takes, optional: false }
 }
 
-const fn maybe(hu: &'static str, en: &'static str, takes: Takes) -> Param {
+pub(super) const fn maybe(hu: &'static str, en: &'static str, takes: Takes) -> Param {
     Param { name: Say(hu, en), takes, optional: true }
 }
 
-const NUMBER: Gives = Gives::One(Type::Number);
-const TEXT: Gives = Gives::One(Type::Text);
-const TRUTH: Gives = Gives::One(Type::Truth);
-const DATE: Gives = Gives::One(Type::Date);
+pub(super) const NUMBER: Gives = Gives::One(Type::Number);
+pub(super) const TEXT: Gives = Gives::One(Type::Text);
+pub(super) const TRUTH: Gives = Gives::One(Type::Truth);
+pub(super) const DATE: Gives = Gives::One(Type::Date);
 
 /// The columns in the examples of functions that look things up.
 pub fn example_columns(l: Language) -> Vec<Known> {
@@ -209,7 +228,7 @@ pub fn example_columns(l: Language) -> Vec<Known> {
 
 /// The rows of a column that a condition holds in: a value, or as a text
 /// `>5`, `<>Anna`, `Bolt*`.
-fn holding(cx: &Cx, list: &List, by: &Val) -> Result<Vec<u32>, Why> {
+pub(super) fn holding(cx: &Cx, list: &List, by: &Val) -> Result<Vec<u32>, Why> {
     let Val::Text(t) = by else { return Ok(list.rows(by).to_vec()) };
     let signs = [">=", "<=", "<>", ">", "<", "="];
     let sign = signs.into_iter().find(|s| t.starts_with(s)).unwrap_or("");
@@ -260,7 +279,7 @@ fn holding(cx: &Cx, list: &List, by: &Val) -> Result<Vec<u32>, Why> {
 }
 
 /// Whether a text is as a pattern says: `*` is anything, `?` one sign.
-fn wild(like: &[char], t: &[char]) -> bool {
+pub(super) fn wild(like: &[char], t: &[char]) -> bool {
     let (mut p, mut i, mut back) = (0, 0, None);
     while i < t.len() {
         match like.get(p) {
@@ -300,12 +319,17 @@ fn chosen(cx: &Cx, a: &[Node], by: &Val) -> Result<Vec<Number>, Why> {
 }
 
 /// A condition's value: without it there is no result.
-fn by(cx: &Cx, n: &Node) -> Result<Val, Why> {
+pub(super) fn by(cx: &Cx, n: &Node) -> Result<Val, Why> {
     cx.there(n)
 }
 
-/// All there are.
-pub static FUNCTIONS: &[Function] = &[
+/// All there are, in the order of the library.
+pub fn all() -> impl Iterator<Item = &'static Function> + Clone {
+    FUNCTIONS.iter().chain(super::more::MORE)
+}
+
+/// The first ones; the others are in `more`.
+static FUNCTIONS: &[Function] = &[
     Function {
         id: "sum",
         name: Say("SZUM", "SUM"),
@@ -1028,7 +1052,7 @@ fn rounded(cx: &Cx, a: &[Node], how: Round) -> Result<Val, Why> {
 }
 
 /// A length given, or 1.
-fn length(cx: &Cx, n: Option<&Node>) -> Result<usize, Why> {
+pub(super) fn length(cx: &Cx, n: Option<&Node>) -> Result<usize, Why> {
     let n = n.map(|n| cx.number(n)).transpose()?.map_or(1, Number::trunc);
     usize::try_from(n).map_err(|_| Why::new("bad_length"))
 }
@@ -1067,7 +1091,7 @@ mod tests {
     fn no_name_means_two_functions() {
         for l in [Language::Hu, Language::En] {
             let mut names: HashMap<String, &str> = HashMap::new();
-            for f in FUNCTIONS {
+            for f in all() {
                 for n in [f.name.of(l), f.name.of(Language::En)] {
                     let was = names.insert(crate::alphabet::plain(n), f.id);
                     assert!(was.is_none_or(|w| w == f.id), "{n}: {was:?} and {}", f.id);
@@ -1077,8 +1101,8 @@ mod tests {
         }
         assert_eq!(by_name(Language::Hu, "atlag").unwrap().id, "average");
         assert!(by_name(Language::En, "ATLAG").is_none());
-        let ids: std::collections::HashSet<_> = FUNCTIONS.iter().map(|f| f.id).collect();
-        assert_eq!(ids.len(), FUNCTIONS.len());
+        let ids: std::collections::HashSet<_> = all().map(|f| f.id).collect();
+        assert_eq!(ids.len(), all().count());
     }
 
     #[test]

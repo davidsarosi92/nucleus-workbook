@@ -30,6 +30,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::Id;
+use crate::base::{self, Hold};
 use crate::engine::{self, Key};
 use crate::fault::Fault;
 use crate::file::{self, Lock, Mark, Whole};
@@ -121,12 +122,12 @@ pub(crate) fn private(folder: &Path) -> io::Result<()> {
 
 /// The same file has one name, whatever way led to it.
 pub(crate) fn canonical(path: &Path) -> Result<PathBuf, Fault> {
-    if let Ok(p) = path.canonicalize() {
+    if let Ok(p) = base::one_name(path) {
         return Ok(readable(p));
     }
     let name = path.file_name().ok_or_else(|| Fault::new("not_found", "the file has no name".into()))?;
     let folder = path.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."));
-    Ok(readable(folder.canonicalize().map_err(io)?.join(name)))
+    Ok(readable(base::one_name(folder).map_err(io)?.join(name)))
 }
 
 /// Without the `\\?\` Windows puts before it, which users would see.
@@ -172,12 +173,12 @@ pub struct Desk {
 }
 
 /// Someone at the desk: one at a time, over all programs.
-pub(crate) struct Turn(#[allow(dead_code)] File);
+pub(crate) struct Turn(#[allow(dead_code)] Hold);
 
 /// A folder of the desk, by whether somebody works in it.
 enum Found {
     InUse,
-    Left(File),
+    Left(Hold),
 }
 
 impl Desk {
@@ -189,9 +190,7 @@ impl Desk {
     }
 
     pub(crate) fn turn(&self) -> Result<Turn, Fault> {
-        let f = File::create(self.root.join("desk.lock")).map_err(io)?;
-        f.lock().map_err(io)?;
-        Ok(Turn(f))
+        Ok(Turn(Hold::wait(&self.root.join("desk.lock")).map_err(io)?))
     }
 
     /// Its folder.
@@ -218,13 +217,16 @@ impl Desk {
             let folder = e.map_err(io)?.path();
             let id = folder.file_name().and_then(|n| n.to_str()).and_then(|n| n.parse().ok());
             let Some(id) = id else { continue };
-            let found = match File::create(folder.join("lock")) {
-                Ok(f) => match f.try_lock() {
-                    Ok(()) => Found::Left(f),
-                    Err(TryLockError::WouldBlock) => Found::InUse,
-                    Err(TryLockError::Error(e)) => return Err(io(e)),
-                },
-                Err(_) => continue,
+            let found = match Hold::now(&folder.join("lock")) {
+                Ok(held) => Found::Left(held),
+                Err(TryLockError::WouldBlock) => Found::InUse,
+                // Gone meanwhile, or not to be written by this user.
+                Err(TryLockError::Error(e))
+                    if matches!(e.kind(), io::ErrorKind::NotFound | io::ErrorKind::PermissionDenied) =>
+                {
+                    continue;
+                }
+                Err(TryLockError::Error(e)) => return Err(io(e)),
             };
             match (About::read(&folder), found) {
                 (Some(about), found) => all.push((id, about, found)),
@@ -240,12 +242,11 @@ impl Desk {
     }
 
     /// A folder for a workbook, and the hold on it.
-    fn make(&self) -> Result<(Id, PathBuf, File), Fault> {
+    fn make(&self) -> Result<(Id, PathBuf, Hold), Fault> {
         let id = Id::new();
         let folder = self.folder(id);
         private(&folder).map_err(io)?;
-        let held = File::create(folder.join("lock")).map_err(io)?;
-        held.lock().map_err(io)?;
+        let held = Hold::wait(&folder.join("lock")).map_err(io)?;
         Ok((id, folder, held))
     }
 
@@ -269,7 +270,7 @@ impl Desk {
     fn paper(
         &self,
         id: Id,
-        held: File,
+        held: Hold,
         book: Workbook,
         about: About,
         (lock, key): (Option<Lock>, Option<Key>),
@@ -415,7 +416,7 @@ impl Desk {
         &self,
         id: Id,
         about: About,
-        held: File,
+        held: Hold,
         password: Option<&str>,
     ) -> Result<Option<Paper>, Fault> {
         let folder = self.folder(id);
@@ -479,7 +480,7 @@ impl Desk {
         Ok(all)
     }
 
-    fn one_left(&self, turn: &Turn, id: Id) -> Result<(About, File), Fault> {
+    fn one_left(&self, turn: &Turn, id: Id) -> Result<(About, Hold), Fault> {
         let all = self.folders(turn)?.into_iter().find(|f| f.0 == id);
         match all {
             Some((_, about, Found::Left(held))) => Ok((about, held)),
@@ -586,7 +587,7 @@ pub struct Paper {
     pub(crate) state: Mutex<State>,
     /// None once it is closed.
     pub(crate) book: Mutex<Option<Workbook>>,
-    pub(crate) held: Option<File>,
+    pub(crate) held: Option<Hold>,
 }
 
 impl Paper {

@@ -41,6 +41,8 @@ impl Workbook {
             let views = self.every_saved().filter(|v| v.sheet == s.id && !v.deleted);
             steps.extend(views.map(|v| Step::View(Saved { look: look(&v.look), ..v.clone() })));
             steps.extend(self.pages_of(s.id).cloned().map(Step::Page));
+            steps.extend(self.card(s.id).map(|c| Step::Card { sheet: s.id, card: Some(c) }));
+            steps.extend(self.slice_without_texts(s.id).map(|p| Step::Slice { sheet: s.id, slice: Some(p) }));
             if let Some(shape) = self.shape(s.id) {
                 // What is filtered or computed can tell of the rows.
                 let mut shape = shape.clone();

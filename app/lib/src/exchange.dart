@@ -257,7 +257,7 @@ class _ImportState extends State<_Import> {
                 _choice<String>(words.importInto, (_of(i)['into'] as Json?)?['sheet'] as String? ?? '', [
                   ('', words.importNewSheet),
                   for (final s in book.sheets)
-                    if (s['summary'] == null) (s['id'] as String, s['name'] as String),
+                    if (s['summary'] == null && s['slice'] == null) (s['id'] as String, s['name'] as String),
                 ], (id) => _of(i)['into'] = id.isEmpty ? null : <String, dynamic>{'sheet': id}),
                 if (_differ[i] case final d?)
                   _choice<String>(words.importKey, d['key'] is Map ? (d['key'] as Map)['column'] as String : '', [

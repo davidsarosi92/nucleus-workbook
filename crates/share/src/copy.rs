@@ -52,6 +52,8 @@ pub fn tables(c: &mut Client) -> Result<Vec<String>, Fault> {
 pub fn make_ready(admin: &mut Client) -> Result<(), Fault> {
     run(admin, &make_lost())?;
     run(admin, &make_who())?;
+    run(admin, workbook_book::CARDS)?;
+    run(admin, workbook_book::SLICES)?;
     guard::make().iter().try_for_each(|sql| run(admin, sql))?;
     run(admin, "CREATE TABLE IF NOT EXISTS wb_ready (name text PRIMARY KEY)")?;
     for t in tables(admin)? {

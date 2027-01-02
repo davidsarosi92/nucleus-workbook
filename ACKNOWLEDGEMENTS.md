@@ -15,6 +15,9 @@ Ideas taken from others, written here in our own code. Files that came from else
 - **Microsoft Excel** — the names of functions and what they mean, in English and Hungarian, and which sign binds stronger. From its documentation. `crates/book/src/formula`; 2.1.
 - **Microsoft Excel** and **Google Sheets** — names completed while a formula is typed, the parameter one is at, a colour for each thing it refers to, a click that names it. From using them. `crates/book/src/formula/help.rs`, `app/lib/src/formula.dart`; 2.3.
 
+- **Microsoft Excel** — what each of the 65 functions of 6.3 does, and their names. From its documentation. `crates/book/src/formula/more.rs`; 6.3.
+- **nucleus** 0.5.8, `drivers/js/src/wasm.ts` — our own work: how a page carries a request to WebAssembly, its clock and console. `app/web/workbook.js`; 6.3.
+
 ## In the plan
 
 Nothing at the moment.

@@ -2515,6 +2515,138 @@ abstract class Words {
   /// **'computed by a formula'**
   String get formComputed;
 
+  /// No description provided for @formMore.
+  ///
+  /// In en, this message translates to:
+  /// **'More'**
+  String get formMore;
+
+  /// No description provided for @formCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy into a new row'**
+  String get formCopy;
+
+  /// No description provided for @formDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the row'**
+  String get formDelete;
+
+  /// No description provided for @formDeleteText.
+  ///
+  /// In en, this message translates to:
+  /// **'Row {row} will be deleted. Undo brings it back.'**
+  String formDeleteText(int row);
+
+  /// No description provided for @formDeleteIt.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get formDeleteIt;
+
+  /// No description provided for @formLose.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave without saving?'**
+  String get formLose;
+
+  /// No description provided for @formLoseText.
+  ///
+  /// In en, this message translates to:
+  /// **'What you typed into this row will be lost.'**
+  String get formLoseText;
+
+  /// No description provided for @formLoseIt.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave'**
+  String get formLoseIt;
+
+  /// No description provided for @formPick.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a date'**
+  String get formPick;
+
+  /// No description provided for @formLeast.
+  ///
+  /// In en, this message translates to:
+  /// **'at least {least}'**
+  String formLeast(String least);
+
+  /// No description provided for @formMost.
+  ///
+  /// In en, this message translates to:
+  /// **'at most {most}'**
+  String formMost(String most);
+
+  /// No description provided for @formBetween.
+  ///
+  /// In en, this message translates to:
+  /// **'from {least} to {most}'**
+  String formBetween(String least, String most);
+
+  /// No description provided for @formArrange.
+  ///
+  /// In en, this message translates to:
+  /// **'Arrange the form…'**
+  String get formArrange;
+
+  /// No description provided for @formArrangeText.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose what is in the form, and put it in order. Everybody who uses this workbook sees it so.'**
+  String get formArrangeText;
+
+  /// No description provided for @formUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Move up'**
+  String get formUp;
+
+  /// No description provided for @formDown.
+  ///
+  /// In en, this message translates to:
+  /// **'Move down'**
+  String get formDown;
+
+  /// No description provided for @formWords.
+  ///
+  /// In en, this message translates to:
+  /// **'Words of “{name}”'**
+  String formWords(String name);
+
+  /// No description provided for @formLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Shown instead of the column’s name'**
+  String get formLabel;
+
+  /// No description provided for @formHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Help below the field'**
+  String get formHelp;
+
+  /// No description provided for @formHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Heading above the field'**
+  String get formHeading;
+
+  /// No description provided for @formUsual.
+  ///
+  /// In en, this message translates to:
+  /// **'As the columns stand'**
+  String get formUsual;
+
+  /// No description provided for @catFinance.
+  ///
+  /// In en, this message translates to:
+  /// **'Finance'**
+  String get catFinance;
+
   /// No description provided for @statesMenu.
   ///
   /// In en, this message translates to:
@@ -5292,6 +5424,168 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'Guide'**
   String get guide;
+
+  /// No description provided for @filesHere.
+  ///
+  /// In en, this message translates to:
+  /// **'On this device'**
+  String get filesHere;
+
+  /// No description provided for @filesInBrowser.
+  ///
+  /// In en, this message translates to:
+  /// **'In this browser'**
+  String get filesInBrowser;
+
+  /// No description provided for @filesInBrowserText.
+  ///
+  /// In en, this message translates to:
+  /// **'These workbooks are in this browser, on this computer, and nowhere else. Download what you would not want to lose.'**
+  String get filesInBrowserText;
+
+  /// No description provided for @giveSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Send or save a copy…'**
+  String get giveSend;
+
+  /// No description provided for @giveDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Download a copy'**
+  String get giveDownload;
+
+  /// No description provided for @fileDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the file'**
+  String get fileDelete;
+
+  /// No description provided for @fileDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete “{name}”?'**
+  String fileDeleteTitle(String name);
+
+  /// No description provided for @fileDeleteText.
+  ///
+  /// In en, this message translates to:
+  /// **'The workbook is deleted from here for good. Copies you have sent or saved elsewhere stay.'**
+  String get fileDeleteText;
+
+  /// No description provided for @saveNameTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Save the workbook'**
+  String get saveNameTitle;
+
+  /// No description provided for @saveNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get saveNameLabel;
+
+  /// No description provided for @saveNameTaken.
+  ///
+  /// In en, this message translates to:
+  /// **'There is one with this name already.'**
+  String get saveNameTaken;
+
+  /// No description provided for @errNotKnown.
+  ///
+  /// In en, this message translates to:
+  /// **'The program cannot read this kind of file.'**
+  String get errNotKnown;
+
+  /// No description provided for @errPageOver.
+  ///
+  /// In en, this message translates to:
+  /// **'The program has stopped because of an error. Load the page again: what you did until then is there.'**
+  String get errPageOver;
+
+  /// No description provided for @beginBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'Nucleus Workbook is open in another tab of this browser. Go on there, or close it and try again here.'**
+  String get beginBusy;
+
+  /// No description provided for @beginFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The program could not start: {why}'**
+  String beginFailed(String why);
+
+  /// No description provided for @beginAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get beginAgain;
+
+  /// No description provided for @notKept.
+  ///
+  /// In en, this message translates to:
+  /// **'The browser cannot keep what you do ({why}). Download a copy before you close the page.'**
+  String notKept(String why);
+
+  /// No description provided for @sliceNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New sheet from what is seen…'**
+  String get sliceNew;
+
+  /// No description provided for @sliceNewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'A sheet of some rows'**
+  String get sliceNewTitle;
+
+  /// No description provided for @sliceName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name of the sheet'**
+  String get sliceName;
+
+  /// No description provided for @sliceEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'What this sheet shows…'**
+  String get sliceEdit;
+
+  /// No description provided for @sliceText.
+  ///
+  /// In en, this message translates to:
+  /// **'Its rows are those of “{name}”: what is written in one is in both.'**
+  String sliceText(String name);
+
+  /// No description provided for @sliceRows.
+  ///
+  /// In en, this message translates to:
+  /// **'Which rows, by “{name}”'**
+  String sliceRows(String name);
+
+  /// No description provided for @sliceOf.
+  ///
+  /// In en, this message translates to:
+  /// **'Some rows of “{name}”'**
+  String sliceOf(String name);
+
+  /// No description provided for @sliceHas.
+  ///
+  /// In en, this message translates to:
+  /// **'contains “{text}”'**
+  String sliceHas(String text);
+
+  /// No description provided for @errSharedBefore.
+  ///
+  /// In en, this message translates to:
+  /// **'This workbook was shared by an older version, which cannot pass this on to the others. Stop sharing it, and share it again.'**
+  String get errSharedBefore;
+
+  /// No description provided for @errShowsNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'At least one column has to be shown.'**
+  String get errShowsNothing;
 }
 
 class _WordsDelegate extends LocalizationsDelegate<Words> {

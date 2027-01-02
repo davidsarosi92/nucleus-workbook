@@ -28,13 +28,13 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use nucleus_crypto::{aead, pbkdf2_sha256, sha256};
-use nucleus_embedded::Database;
 use nucleus_kv::Kv;
 use nucleus_sql::backup::{BRANCH_PREFIX, Target, backup, register_target, restore};
 use nucleus_sql::keys::{Custody, KeyInfo, KeyProvider, set_custody};
 use serde::{Deserialize, Serialize};
 
 use crate::Id;
+use crate::base::Database;
 use crate::engine::Key;
 
 /// How every workbook file begins.
@@ -586,7 +586,7 @@ impl Beside {
         let name = path.file_name().ok_or_else(|| io::Error::other("give a file's name"))?;
         let mut beside = std::ffi::OsString::from(".");
         beside.push(name);
-        beside.push(format!(".saving-{}", std::process::id()));
+        beside.push(format!(".saving-{}", crate::base::run()));
         Ok(Self(path.with_file_name(beside)))
     }
 }
@@ -604,6 +604,13 @@ impl Drop for Beside {
 pub fn save(db: &Database, path: &Path, with: Option<&Lock>, mark: Mark) -> Result<u64, Error> {
     let beside = Beside::of(path)?;
     let file = File::create(&beside.0)?;
+    // A browser's page has no second hold of a file, and nothing to wait for on the disk.
+    #[cfg(target_os = "wasi")]
+    let (bytes, file) = (
+        write(db, Box::new(io::BufWriter::new(file)), with, mark)?,
+        File::options().write(true).open(&beside.0)?,
+    );
+    #[cfg(not(target_os = "wasi"))]
     let bytes = write(db, Box::new(io::BufWriter::new(file.try_clone()?)), with, mark)?;
     // On the disk, not only on its way there; then read back.
     file.sync_all()?;

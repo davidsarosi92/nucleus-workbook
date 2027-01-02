@@ -15,7 +15,7 @@ What is built. What is to be built is in `PLAN.md`.
 | `crates/hub` | the hub (`Host`): the workbooks shared, with whom, its port (`Door`), certificates (`Identity`) and backups; run by a window or as a service (`run`, the program `nucleus-workbook-hub`) |
 | `crates/ffi` | the C interface, and `library!`, which makes a program's library |
 | `crates/library` | this program's library: the parts above. `--no-default-features` leaves working together, assistants and data sources out |
-| `app` | the window, in Flutter. `hook/build.dart` builds the library and puts it into the app |
+| `app` | the window, in Flutter. `hook/build.dart` builds the library and puts it into the app; in a browser `web/workbook.js` holds the core instead (Phones and browsers) |
 
 ## Asking the core
 
@@ -25,7 +25,7 @@ in `with`, what the window needs besides to say it in the user's language.
 | Command | Answer |
 |---|---|
 | `parts` | the parts the core was put together from |
-| `engine.version` | the version of the nucleus built in |
+| `program.version`, `engine.version` | the version of the core, and of the nucleus built in |
 | `book.new` | a new workbook's number, `book` in all below; with a first sheet if `sheet` names one, or as the file at a `path` begins, or as the program's own `template` in a `language` |
 | `book.save_template` to a `path` | the workbook without its rows |
 | `book.open` a `path`, with a `password` or null | the same: what a killed program left of it, or the file. Codes `locked` and `wrong_password` ask for a password |
@@ -59,6 +59,7 @@ in `with`, what the window needs besides to say it in the user's language.
 | `view.rows` with a `language` (`hu`, `en`) and a `limit` | the same as they are shown, cut after so many characters; `reasons` why formulas have no value, and `own`: the cells with something of their own, each row, column and formula, `null` for a value typed over a formula, and `left`: the cells whose formula something is left out of, each row and column. A hidden value is `•••` |
 | the same | also `reasons`: which row and column of those asked has no result, a code, and why in words |
 | `view.enter` of `cells` at a `top`, `left` | writes a block; rows and columns beyond the last are made |
+| `view.try_row` of a `row` (null: a new one), `cells` by column, in a `language` | writes nothing: what each computed column would hold then, `shown`, or `why` it would have no value |
 | `view.write_row` of a `row` (null: a new one), `cells` by column | writes them in one change; code `wrong_fields` with `fields`: what is wrong, by column |
 | `view.paste` of a `text` at an area `at` | the area it went to |
 | `view.fill` of an area `to` from one in it, `from` | numbers and days go on by their steps, the rest is repeated |
@@ -130,8 +131,16 @@ A summary is a sheet of its own kind (`add_summary` with a `shape`, `set_summary
 `shares`) and the `value` it shows. Only the shape is kept, never the numbers. Colours and drawing are in `app/lib/src/chart.dart`: eight colours in a fixed order, checked for the colour-blind;
 what has no room is one together where it adds up, and is told where it does not.
 
+A slice is a sheet of some rows and columns of another (`add_slice` `of` a sheet with a `look`, `set_slice`; `crates/book/src/slice.rs`). Only the look's `filters`, `sort` and `hidden` are kept, never rows:
+a window over it is one over the other's rows, so whatever is done through a `view` is done there. `sheet_of` a window is the sheet that has the rows, `tab_of` the slice. What a user filters and hides in it comes
+on top. A new row gets the value of a filter that lets through a single one. `columns`, `pages` and `conditions` of it in `book.describe` are the other's; its `form`, its views and its last look are its own. A
+summary can be of a slice; formulas read the whole sheet. It is gone while its sheet is, and comes back with it.
+
 Two states are compared by `crates/book/src/compare.rs`. Sheets, columns and rows are the same if their ids are; between files of different origin sheets and columns meet by name, and rows by the first
 column in which no value comes twice. Looks and the order of rows are not compared.
+
+A form (`set_form` of a `sheet`, `form` null for none; `crates/book/src/card.rs`) has `fields`, from top to bottom: each a `column`, and if there is any, a `heading` above it, a `label` instead of the column's name, and `help` below it. A
+column that is not among them is not in the form. `book.describe` has it as the sheet's `form`. A device that joined a workbook before there were forms has no table kept in step for them: a form arranged there is not seen by others until it joins anew.
 
 A page (`set_page` of a `sheet`, `delete_page`; `crates/book/src/page.rs`) has a `form`: the `paper`, `lying` or not, how many are `across` and `down`, `margin_x`, `margin_y`, `gap_x`, `gap_y` and `pad` in millimetres, and
 `blocks`: a `text`, a `line` or a `space`, with a `size`, `bold`, `align`. In a text `{Price}` is the row's value and `{today}` the day; `{{` is a brace. They are kept by the column's id, so a renamed column stays in its place.
@@ -146,7 +155,7 @@ The test needs PostgreSQL's programs for its part and leaves it out without them
 An area is `top`, `left`, `bottom`, `right`, by numbers as seen, the last two not in it. `how` says how values are typed: the `language`, the name of a new `column`,
 and with `lenient` that what does not fit is left out. Without that the error has `count` and the first `cells`, each with its row, column and code.
 
-A change names itself in `what`: `add_sheet`, `add_calculation`, `add_summary`, `set_summary`, `set_page`, `delete_page`, `rename_sheet`, `move_sheet`, `delete_sheet`, `add_column`, `rename_column`, `move_column`, `delete_column`, `set_rules`,
+A change names itself in `what`: `add_sheet`, `add_calculation`, `add_summary`, `set_summary`, `add_slice`, `set_slice`, `set_page`, `delete_page`, `set_form`, `rename_sheet`, `move_sheet`, `delete_sheet`, `add_column`, `rename_column`, `move_column`, `delete_column`, `set_rules`,
 `add_rows`, `delete_rows`, `set_cells`; what each takes is in `Change` (`crates/book/src/workbook.rs`). Values are texts in one form for every language: `-1234.5`, `2026-12-30`,
 `2026-12-30 14:05:00`, `true`.
 
@@ -185,6 +194,8 @@ A column kept from assistants takes with it those computed from it, and those wi
 | `wb_view` | ways of looking at a sheet, by name, and how it was last looked at |
 | `wb_summary` | for a sheet that is a summary, what it asks for |
 | `wb_page` | pages filled by a sheet's rows |
+| `wb_card` | the forms of sheets that have one of their own; made with the first of them, and in a shared workbook from the start |
+| `wb_slice` | for a sheet that shows some rows of another, whose and which; made as `wb_card` is |
 | `wb_source` | for a sheet that was imported or is from a data source, the columns there and which one of its own each became; and the place |
 | `wb_formula` | the formula of a column, and the one below it, in no language. What they give is not kept. `marks` names the field of the sheet's table that tells which cells have something of their own: in it `reason`, a new line, `formula`; both empty for a typed value. What a cell's own formula gives is kept as the cell's value, and computed again in the same change as anything it needs |
 | `wb_made` | cells an assistant filled in: with what, and which one |
@@ -228,6 +239,7 @@ An open workbook is a database in a folder. `file::save(&db, path, lock)` writes
 |---|---|
 | `tests/file.rs` | there and back, a password, damaged files, saving during work, killed while saving (`FILE_KILLS`), a full disk (`FILE_SMALL_DISK` names one of a few MB) |
 | `tests/earlier.rs` | ten days of work, each day's state opened again and compared with what it was; gone back to; sealed with the workbook's password |
+| `tests/slice.rs` | sheets of some rows of another: written into, new rows, sums, undone, in a template, in a file |
 | `tests/summary.rs` | rows in groups, across, by parts of dates: each number against one computed by the test |
 | `ai/tests/gate.rs`, `ai/tests/bridge.rs` | the gate as an assistant speaks to it; a workbook not let, a column kept back, a second window |
 | `tests/desk.rs` | a workbook's life, two at one file, changed outside, left by a killed program, files that hold more than data; killed at any moment: `DESK_KILLS=1000 cargo test --release -p workbook-book --test desk killed` |
@@ -402,6 +414,31 @@ the core's answer to `formula.help` after each letter (`formula.dart` shows it):
 
 How a cell looks comes with its row. The names of the palette have a light and a dark form in `looks.dart`; a colour of one's own is the same in both, and the text on it is
 black or white, whichever can be read. On an edge of two cells the wider border is drawn, of equals that of the left or upper cell.
+
+## Phones and browsers
+
+`lib/src/carrier_native.dart` and `carrier_web.dart` have the same functions: one asks the library through C, the other the page. What else differs is in `files.dart`:
+`Files` is a computer's, with the system's dialogs and a window for each workbook; `Pocket` has one window, keeps workbooks in the program's own folder and hands copies over. `Ground.begin`
+gets it ready before the first page.
+
+| | Computer | Phone | Browser |
+|---|---|---|---|
+| Parts of the core (`crates/library`) | all | exchange, sources, share without the hub | exchange |
+| Workbooks | anywhere | the program's folder; on an iPhone the Files app shows it | the browser's storage, of one page at a time |
+| A copy for elsewhere | save as | the system's sheet (`workbook/files`, in `AppDelegate.swift` and `MainActivity.kt`) | download |
+
+**In a browser** the core is WebAssembly (`wasm32-wasip1`), in the page itself. Its files are in the page's memory (`web/workbook.js`: as much of WASI as the core calls); after each request what
+changed goes into IndexedDB in one transaction, so what is kept is always as it was between two requests. If the core fails midway, nothing of that is kept, and the page is loaded anew. There are no
+threads and no locks of files there: `crates/book/src/base.rs` and `session.rs`. What takes long holds the page up meanwhile.
+
+```sh
+python3 tools/web.py                         # app/build/web, for any web server; `core`: only the core, for `flutter run -d chrome`
+cd app && flutter build ios                  # a Mac with Xcode, rustup target add aarch64-apple-ios aarch64-apple-ios-sim
+cd app && flutter build apk                  # the Android NDK, rustup target add aarch64-linux-android x86_64-linux-android
+```
+
+A package for these has no files beside the program: `python3 tools/notices.py app/assets/notices/NOTICES.txt` puts the notices into it (`tools/web.py` does so by itself). A web server
+has to give out `.wasm` as `application/wasm`, and is best set to compress it. The page's own rules (`index.html`) let it ask no other server for anything.
 
 ## Pictures
 

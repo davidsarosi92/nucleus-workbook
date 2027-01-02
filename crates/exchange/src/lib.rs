@@ -312,7 +312,7 @@ pub fn export(b: &mut Workbook, what: &Export, path: &Path) -> Result<Value, Fau
             }
             Export::Json { view, all } => one(b, *view, *all, |b, v| out::json(b, v, &mut to))?,
             Export::Sql { view, all } => {
-                let sheet = b.sheet_of(*view)?;
+                let sheet = b.tab_of(*view)?;
                 let name = b.sheets().find(|s| s.id == sheet).map(|s| s.name.clone()).unwrap_or_default();
                 one(b, *view, *all, |b, v| out::sql(b, v, &name, &mut to))?
             }
@@ -338,7 +338,7 @@ fn one(
     if !all {
         return f(b, view);
     }
-    let sheet = b.sheet_of(view)?;
+    let sheet = b.tab_of(view)?;
     let (whole, _) = b.view(sheet)?;
     let n = f(b, whole);
     b.close_view(whole);

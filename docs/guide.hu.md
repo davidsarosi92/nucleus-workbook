@@ -55,9 +55,14 @@ Az **Adatforrás…** egy adatbázis tábláját vagy egy másik munkafüzetet m
 ## Az egész egyben
 
 - Az **Összesítés és diagram** csoportokba szedi a sorokat: a rendeléseket hónapok, a készletet helyek szerint. Követi az adatokat.
-- Az **Űrlap** egyszerre egy sort mutat, így könnyebb kitölteni.
+- A **Nézetek › Új lap abból, ami látszik…** egy másik lap néhány sorából és oszlopából készít lapot, például a még ki nem fizetett rendelésekből. A sorok
+  ugyanazok: amit az egyikbe ír, a másikban is ott van. Hogy mi látszik rajta, a **Nézetek › Mit mutasson ez a lap…** alatt változtathatja meg.
+- Az **Űrlap** egyszerre egy sort mutat, így könnyebb kitölteni. A **Továbbiak** alatt ott az **Űrlap szerkesztése…**: mi legyen rajta, milyen
+  sorrendben, saját címekkel és segítő szövegekkel. Aki a munkafüzetet használja, mind így látja.
 - A **Címkék és levelek a sorokból** minden sorból egy címkét vagy levelet készít.
 - A **Fájl › Mentés PDF-ként…** és a **Fájl › Nyomtatás…** papírra teszi a lapot.
+
+![Lap egy másik lap néhány sorából](screenshots/slice.png)
 
 ![Összesítés a diagramjával](screenshots/summary.png)
 
@@ -85,6 +90,17 @@ Szerepkörök: a **Tulajdonos** azt is eldönti, ki csatlakozhat, a **Szerkeszt�
 A lap melletti **Asszisztens** válaszol az adatokról feltett kérdésekre, képletet ír, és módosításokat javasol. Addig ki van kapcsolva, amíg ki nem választja, ki válaszoljon: egy szolgáltató
 a saját API-kulcsával, vagy egy modell a saját gépén. Egy munkafüzetet csak akkor lát, ha ahhoz külön engedélyt ad, és maga semmit sem módosít: minden javaslatot Ön néz át, és Ön fogad el.
 Az oszlop menüjében az **Asszisztensek nem kapják meg** megtartja magának azt az oszlopot. Szolgáltató esetén, amit az asszisztens elolvas, elhagyja a gépét.
+
+## Telefonon és böngészőben
+
+Ott is ugyanúgy működik, két különbséggel. A munkafüzeteket maga a program őrzi: a kezdőlap az **Ezen az eszközön** vagy **Ebben a böngészőben** cím alatt sorolja fel őket. Amit máshol is
+szeretne használni, azt onnan küldheti tovább: böngészőben **Másolat letöltése**, telefonon **Másolat küldése vagy mentése…**.
+
+Telefonon egy koppintás kijelöli a cellát, még egy megnyitja írásra. Tartsa rajta az ujját, és húzza el, ha többet jelölne ki, vagy engedje fel a menühöz.
+
+A böngésző törölheti, amit egy oldal őriz, például ha Ön törli az adatait: ami fontos, arról kell egy **Másolat letöltése**. Egyszerre egy lapon használja.
+
+![Rendelés telefonon, az űrlappal kitöltve](screenshots/phone-form.png)
 
 ## Ha valami baj van
 

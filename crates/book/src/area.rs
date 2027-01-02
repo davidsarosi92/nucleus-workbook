@@ -207,9 +207,24 @@ impl Workbook {
                     r.values.push(r.values[j].is_some().then(|| TYPED.to_string()));
                 }
             }
+            self.give(view, &mut fields, &mut rows)?;
             steps.push(Step::Insert { sheet, fields, rows });
         }
         Ok(steps)
+    }
+
+    /// New rows of a slice hold what makes them its rows, where nothing else
+    /// was written there.
+    fn give(&self, view: u64, fields: &mut Vec<(String, Kind)>, rows: &mut [Kept]) -> Result<(), Fault> {
+        for (c, v) in self.given_by(self.tab_of(view)?) {
+            let at = fields.iter().position(|f| f.0 == c.field).unwrap_or_else(|| {
+                fields.push((c.field.clone(), c.kind));
+                rows.iter_mut().for_each(|r| r.values.push(None));
+                fields.len() - 1
+            });
+            rows.iter_mut().filter(|r| r.values[at].is_none()).for_each(|r| r.values[at] = Some(v.into()));
+        }
+        Ok(())
     }
 
     /// The columns from `left`, `n` of them, and the steps that make those
@@ -465,8 +480,11 @@ impl Workbook {
         let sheet = self.seen(view)?;
         let before = self.ids(view, at, at + 1)?.pop();
         let (mut steps, places) = self.room(sheet, before, n)?;
-        let rows = places.into_iter().map(|place| Kept { id: Id::new(), place, values: vec![] }).collect();
-        steps.push(Step::Insert { sheet, fields: vec![], rows });
+        let mut rows: Vec<Kept> =
+            places.into_iter().map(|place| Kept { id: Id::new(), place, values: vec![] }).collect();
+        let mut fields = vec![];
+        self.give(view, &mut fields, &mut rows)?;
+        steps.push(Step::Insert { sheet, fields, rows });
         self.done("add_rows", steps)?;
         self.last_to(view, n, at);
         Ok(())

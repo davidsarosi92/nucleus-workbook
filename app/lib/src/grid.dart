@@ -593,6 +593,19 @@ class DataGridState extends State<DataGrid> {
   }
 
   KeyEventResult _key(FocusNode _, KeyEvent e) {
+    // The field takes what is typed from the next frame on: until then it is put there.
+    if (_editing != null && !_fieldFocus.hasFocus && e is! KeyUpEvent) {
+      final c = e.character ?? '', keys = HardwareKeyboard.instance;
+      if (c.isEmpty || c.codeUnitAt(0) < 32 || keys.isMetaPressed || keys.isControlPressed) {
+        return KeyEventResult.ignored;
+      }
+      final text = _field.text + c;
+      _field.value = TextEditingValue(
+        text: text,
+        selection: TextSelection.collapsed(offset: text.length),
+      );
+      return KeyEventResult.handled;
+    }
     if (e is KeyUpEvent || _editing != null || widget.columns.isEmpty) return KeyEventResult.ignored;
     final page = _vertical.hasClients ? _vertical.position.viewportDimension ~/ _rowHeight - 1 : 20;
     final k = e.logicalKey;
@@ -698,6 +711,9 @@ class DataGridState extends State<DataGrid> {
     if (await _source.fill(from, to) && mounted) select(to);
   }
 
+  /// Whether the finger that is held has moved.
+  bool _moved = false;
+
   void _tap(TapUpDetails d) {
     final at = d.localPosition, grid = _grid!;
     if (writing) {
@@ -708,6 +724,8 @@ class DataGridState extends State<DataGrid> {
     _focus.requestFocus();
     final shift = HardwareKeyboard.instance.isShiftPressed;
     final now = DateTime.now();
+    // With a finger one tap more on the selected cell writes in it.
+    final again = d.kind == .touch && _selected == grid.cellAt(at) && _corner == null;
     final last = math.max(0, _source.rows - 1);
     final (int, int) place;
     if (grid.belowAt(at) case final column?) {
@@ -726,7 +744,7 @@ class DataGridState extends State<DataGrid> {
     } else {
       return;
     }
-    if (place == _tapped && now.difference(_tappedAt) < kDoubleTapTimeout) {
+    if (place == _tapped && (again || now.difference(_tappedAt) < kDoubleTapTimeout)) {
       _tapped = null;
       if (place.$1 < 0) {
         if (!widget.readOnly) _source.rename(place.$2);
@@ -739,13 +757,13 @@ class DataGridState extends State<DataGrid> {
     _tappedAt = now;
   }
 
-  void _menu(TapUpDetails d) {
+  void _menu(Offset at, Offset global) {
     if (!finish()) return;
-    final grid = _grid!, at = d.localPosition;
+    final grid = _grid!;
     _focus.requestFocus();
     final last = math.max(0, _source.rows - 1), wide = widget.columns.length - 1;
     GridPart part;
-    if (grid.belowAt(at) case final column?) return _source.menuBelow(d.globalPosition, column);
+    if (grid.belowAt(at) case final column?) return _source.menuBelow(global, column);
     if (grid.headAt(at) case final column?) {
       part = GridPart.column;
       setState(() => _pick((0, column), to: (last, column), part: .column));
@@ -760,7 +778,43 @@ class DataGridState extends State<DataGrid> {
     } else {
       return;
     }
-    _source.menu(d.globalPosition, range, part);
+    _source.menu(global, range, part);
+  }
+
+  /// A finger draws over cells once it was held on the first; drawn nowhere,
+  /// there is the menu. Without that it moves the sheet.
+  void _held(LongPressStartDetails d) {
+    final grid = _grid!, at = d.localPosition;
+    HapticFeedback.selectionClick().ignore();
+    _mouse = at;
+    _moved = false;
+    if (writing) {
+      final cell = grid.cellAt(at);
+      if (cell != null && _point(CellRange(cell, cell))) _naming = cell;
+    } else if (!finish()) {
+      return;
+    } else if (grid.headAt(at) != null || grid.belowAt(at) != null) {
+      // A column's menu, at the end.
+    } else if (grid.rowAt(at) case final row?) {
+      if (range.has(row, 0) && range.has(row, widget.columns.length - 1)) return;
+      _selectingRows = true;
+      setState(() => _pick((row, 0), to: (row, widget.columns.length - 1), part: .rows));
+    } else if (grid.cellAt(at) case final cell? when !range.has(cell.$1, cell.$2) || range.single) {
+      _selecting = true;
+      setState(() => _pick(cell));
+    }
+  }
+
+  void _heldTo(LongPressMoveUpdateDetails d) {
+    if (!_moved && d.localOffsetFromOrigin.distance < kTouchSlop) return;
+    _moved = true;
+    _dragTo(DragUpdateDetails(globalPosition: d.globalPosition, localPosition: d.localPosition));
+  }
+
+  void _heldEnd(LongPressEndDetails d) {
+    final menu = !_moved && _naming == null && !writing;
+    _dragEnd();
+    if (menu) _menu(_mouse, d.globalPosition);
   }
 
   void _hover(Offset at) {
@@ -883,50 +937,57 @@ class DataGridState extends State<DataGrid> {
               axisDirection: AxisDirection.right,
               viewportBuilder: (context, horizontal) => GestureDetector(
                 onTapUp: _tap,
-                onSecondaryTapUp: _menu,
-                child: MouseRegion(
-                  cursor: _cursor,
-                  onHover: (e) => _hover(e.localPosition),
-                  child: GestureDetector(
-                    supportedDevices: const {PointerDeviceKind.mouse},
-                    dragStartBehavior: DragStartBehavior.down,
-                    onPanStart: _dragFrom,
-                    onPanUpdate: _dragTo,
-                    onPanEnd: (_) => _dragEnd(),
-                    onPanCancel: () => _dragEnd(keep: false),
-                    child: _GridBody(
-                      key: _body,
-                      vertical: vertical,
-                      horizontal: horizontal,
-                      columns: widget.columns,
-                      widths: [for (var i = 0; i < widget.columns.length; i++) _width(i)],
-                      filled: _source.rows,
-                      rows: _rows,
-                      rowHeight: _rowHeight,
-                      frozen: math.min(widget.frozen, widget.columns.length),
-                      source: _source,
-                      selected: _selected,
-                      range: range,
-                      drawn: _drawn,
-                      corner: !widget.readOnly && _editing == null,
-                      revision: widget.revision,
-                      colors: colors,
-                      below: widget.below,
-                      guests: widget.guests,
-                      came: widget.came,
-                      whose: widget.whose,
-                      named: {
-                        if (writing)
-                          for (final m in _field.marks)
-                            if (m['id'] case final String id) id: m['color'] as int,
-                      },
-                      merged: _source.merged,
-                      cells: [
-                        if (writing)
-                          for (final m in _field.marks)
-                            if (m['id'] case [final int l, final int t, final int r, final int b])
-                              (CellRange((t, l), (b, r)), m['color'] as int),
-                      ],
+                onSecondaryTapUp: (d) => _menu(d.localPosition, d.globalPosition),
+                child: GestureDetector(
+                  supportedDevices: const {PointerDeviceKind.touch, PointerDeviceKind.stylus},
+                  onLongPressStart: _held,
+                  onLongPressMoveUpdate: _heldTo,
+                  onLongPressEnd: _heldEnd,
+                  onLongPressCancel: () => _dragEnd(keep: false),
+                  child: MouseRegion(
+                    cursor: _cursor,
+                    onHover: (e) => _hover(e.localPosition),
+                    child: GestureDetector(
+                      supportedDevices: const {PointerDeviceKind.mouse},
+                      dragStartBehavior: DragStartBehavior.down,
+                      onPanStart: _dragFrom,
+                      onPanUpdate: _dragTo,
+                      onPanEnd: (_) => _dragEnd(),
+                      onPanCancel: () => _dragEnd(keep: false),
+                      child: _GridBody(
+                        key: _body,
+                        vertical: vertical,
+                        horizontal: horizontal,
+                        columns: widget.columns,
+                        widths: [for (var i = 0; i < widget.columns.length; i++) _width(i)],
+                        filled: _source.rows,
+                        rows: _rows,
+                        rowHeight: _rowHeight,
+                        frozen: math.min(widget.frozen, widget.columns.length),
+                        source: _source,
+                        selected: _selected,
+                        range: range,
+                        drawn: _drawn,
+                        corner: !widget.readOnly && _editing == null,
+                        revision: widget.revision,
+                        colors: colors,
+                        below: widget.below,
+                        guests: widget.guests,
+                        came: widget.came,
+                        whose: widget.whose,
+                        named: {
+                          if (writing)
+                            for (final m in _field.marks)
+                              if (m['id'] case final String id) id: m['color'] as int,
+                        },
+                        merged: _source.merged,
+                        cells: [
+                          if (writing)
+                            for (final m in _field.marks)
+                              if (m['id'] case [final int l, final int t, final int r, final int b])
+                                (CellRange((t, l), (b, r)), m['color'] as int),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -1495,6 +1556,7 @@ class _RenderGrid extends RenderBox {
               maxLines: 1,
               ellipsis: '…',
               fontSize: 13,
+              fontFamily: letters,
               fontWeight: strong ? FontWeight.w600 : FontWeight.w400,
               textAlign: right ? TextAlign.right : TextAlign.left,
             ),
@@ -1527,7 +1589,7 @@ class _RenderGrid extends RenderBox {
           ..pushStyle(
             ui.TextStyle(
               color: look.color(dark: _dark) ?? _w.colors.onSurface,
-              fontFamily: look.set['font'],
+              fontFamily: look.set['font'] ?? letters,
               fontWeight: look.is_('bold') ? FontWeight.w700 : FontWeight.w400,
               fontStyle: look.is_('italic') ? FontStyle.italic : FontStyle.normal,
               decoration: TextDecoration.combine([

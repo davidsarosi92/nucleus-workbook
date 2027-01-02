@@ -6,15 +6,15 @@
 //! what it is called and how its hub is reached. How is for whoever syncs; here
 //! it is only kept.
 
-use std::fs::{File, TryLockError};
+use std::fs::TryLockError;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::AtomicBool;
 
-use nucleus_embedded::Database;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::base::{Database, Hold};
 use crate::desk::io;
 use crate::desk::{About, Desk, Paper, State, private, put};
 use crate::engine::{self, Engine};
@@ -127,10 +127,9 @@ impl Desk {
         })
     }
 
-    fn hold(&self, folder: &Path) -> Result<File, Fault> {
-        let held = File::create(folder.join("lock")).map_err(io)?;
-        match held.try_lock() {
-            Ok(()) => Ok(held),
+    fn hold(&self, folder: &Path) -> Result<Hold, Fault> {
+        match Hold::now(&folder.join("lock")) {
+            Ok(held) => Ok(held),
             Err(TryLockError::WouldBlock) => {
                 Err(Fault::new("open_elsewhere", "it is open in another window".into()))
             }

@@ -23,6 +23,11 @@ String triple(CodeConfig c) => switch ((c.targetOS, c.targetArchitecture)) {
   (OS.linux, Architecture.x64) => 'x86_64-unknown-linux-gnu',
   (OS.linux, Architecture.arm64) => 'aarch64-unknown-linux-gnu',
   (OS.windows, Architecture.x64) => 'x86_64-pc-windows-msvc',
+  (OS.iOS, Architecture.arm64) =>
+    c.iOS.targetSdk == IOSSdk.iPhoneSimulator ? 'aarch64-apple-ios-sim' : 'aarch64-apple-ios',
+  (OS.iOS, Architecture.x64) => 'x86_64-apple-ios',
+  (OS.android, Architecture.arm64) => 'aarch64-linux-android',
+  (OS.android, Architecture.x64) => 'x86_64-linux-android',
   (final os, final arch) => throw UnsupportedError('no core for $os on $arch'),
 };
 
@@ -39,6 +44,23 @@ void main(List<String> args) => build(args, (input, output) async {
     // Flutter runs hooks with a bare environment: the C compiler finds no SDK in it.
     final sdk = await Process.run('/usr/bin/xcrun', ['--sdk', 'macosx', '--show-sdk-path']);
     if (sdk.exitCode == 0) env['SDKROOT'] = (sdk.stdout as String).trim();
+  }
+  if (code.targetOS == OS.iOS) {
+    final from = code.iOS.deploymentVersion;
+    env['IPHONEOS_DEPLOYMENT_TARGET'] = '${from.major}.${from.minor}';
+    final sdk = await Process.run('/usr/bin/xcrun', ['--sdk', code.iOS.targetSdk.type, '--show-sdk-path']);
+    if (sdk.exitCode == 0) env['SDKROOT'] = (sdk.stdout as String).trim();
+  }
+  if (code.targetOS == OS.android) {
+    final tools = File.fromUri(code.cCompiler!.compiler).parent.path, name = target.replaceAll('-', '_');
+    final end = Platform.isWindows ? '.cmd' : '';
+    final clang = '$tools/$target${code.android.targetNdkApi}-clang';
+    env['CC_$name'] = '$clang$end';
+    env['CXX_$name'] = '$clang++$end';
+    env['AR_$name'] = code.cCompiler!.archiver.toFilePath();
+    env['CARGO_TARGET_${name.toUpperCase()}_LINKER'] = '$clang$end';
+    // Newer phones load only what is laid out for pages of 16 KB.
+    env['CARGO_TARGET_${name.toUpperCase()}_RUSTFLAGS'] = '-C link-arg=-Wl,-z,max-page-size=16384';
   }
   final cargo = '${Platform.environment['HOME'] ?? Platform.environment['USERPROFILE']}/.cargo/bin/cargo';
   final r = await Process.run(

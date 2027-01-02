@@ -47,8 +47,7 @@ nucleus workbench, on the same engine.
 - The interface never says "table", "key", "SQL" or "sync conflict".
 
 **Not a goal:** a clone of Excel, macros, free cells on data sheets (the
-calculation sheet is for that), a cloud service of our own; in the first
-version, phones and browsers.
+calculation sheet is for that), a cloud service of our own.
 
 **Words used here**
 
@@ -351,13 +350,13 @@ does, its parameters, an example, its errors. Clicking puts it into the formula 
 
 | Category | First ones |
 |---|---|
-| Mathematics | `SUM`, `ROUND`, `ROUNDUP`, `ROUNDDOWN`, `ABS`, `MOD`, `POWER`, `SQRT` |
-| Statistics | `AVERAGE`, `MIN`, `MAX`, `COUNT`, `COUNTA`, `MEDIAN` |
-| Logic | `IF`, `IFS`, `AND`, `OR`, `NOT`, `IFERROR`, `ISBLANK` |
-| Text | `CONCAT`, `LEFT`, `RIGHT`, `MID`, `LEN`, `TRIM`, `UPPER`, `LOWER`, `SUBSTITUTE`, `TEXT` |
-| Date and time | `TODAY`, `NOW`, `YEAR`, `MONTH`, `DAY`, `DATE`, `WEEKDAY`, `DAYS` |
-| Lookup | `XLOOKUP`, `SUMIF`, `COUNTIF`, `AVERAGEIF` (step 3) |
-| Finance | `PMT`, `FV`, `PV` (later) |
+| Mathematics | `SUM`, `ROUND`, `ROUNDUP`, `ROUNDDOWN`, `ABS`, `MOD`, `POWER`, `SQRT`; 6.3: `INT`, `TRUNC`, `CEILING`, `FLOOR`, `MROUND`, `SIGN`, `PRODUCT`, `SUMPRODUCT`, `QUOTIENT`, `EXP`, `LN`, `LOG`, `LOG10`, `PI`, `ISEVEN`, `ISODD` |
+| Statistics | `AVERAGE`, `MIN`, `MAX`, `COUNT`, `COUNTA`, `MEDIAN`; 6.3: `COUNTBLANK`, `LARGE`, `SMALL`, `RANK.EQ`, `PERCENTILE.INC`, `MODE.SNGL`, `STDEV.S`, `STDEV.P` |
+| Logic | `IF`, `IFS`, `AND`, `OR`, `NOT`, `IFERROR`, `ISBLANK`; 6.3: `XOR`, `IFNA`, `CHOOSE`, `ISNUMBER`, `ISTEXT`, `ISERROR` |
+| Text | `CONCAT`, `LEFT`, `RIGHT`, `MID`, `LEN`, `TRIM`, `UPPER`, `LOWER`, `SUBSTITUTE`, `TEXT`; 6.3: `FIND`, `SEARCH`, `REPLACE`, `PROPER`, `REPT`, `TEXTJOIN`, `VALUE`, `EXACT`, `TEXTBEFORE`, `TEXTAFTER` |
+| Date and time | `TODAY`, `NOW`, `YEAR`, `MONTH`, `DAY`, `DATE`, `WEEKDAY`, `DAYS`; 6.3: `EDATE`, `EOMONTH`, `NETWORKDAYS`, `WORKDAY`, `WEEKNUM`, `ISOWEEKNUM`, `HOUR`, `MINUTE`, `SECOND`, `DATEDIF`, `DATEVALUE` |
+| Lookup | `XLOOKUP`, `SUMIF`, `COUNTIF`, `AVERAGEIF` (step 3); 6.3: `SUMIFS`, `COUNTIFS`, `AVERAGEIFS`, `MINIFS`, `MAXIFS` |
+| Finance | `PMT`, `FV`, `PV`, `NPER`, `RATE`, `IPMT`, `PPMT`, `NPV`, `IRR` |
 
 - **One register** describes each: inner id, names by language (Hungarian and English first), category,
   parameters, text, example, what an empty value does, its SQL, where it may
@@ -560,7 +559,7 @@ sync makes the device's rows the hub's.
 
 **6 — Release.** Signed installers for macOS and Windows, Hungarian and English, more templates, a guide.
 
-**Later:** "what if" branches, phones, an Excel add-in, saved functions of one's own.
+**Later:** "what if" branches, an Excel add-in, saved functions of one's own.
 
 Step 3 may change places with 4 and 5.
 
@@ -1028,7 +1027,7 @@ The trial's code is in `trial/` and is thrown away. What 0.2 made stays, in `cra
 - **Done** (2026-12-31): of ten days of random work nine states were kept, and each opened again was what it had been: its description, its rows, their looks and the sums. Going back to one gave the same.
 - *Decided:* a daily backup and an earlier state are the same thing: the whole file, put aside before it is written over. It is made of the file as it lies there, so it costs no work, and on macOS hardly any room.
 - *Decided:* they belong to the file's place, not to the workbook: a copy elsewhere begins its own.
-- *Decided:* the form has the columns that are seen, in their order. One of one's own making waits for a real need.
+- *Decided:* the form has the columns that are seen, in their order. One of one's own making waits for a real need. That came in 6.3.
 - *Decided:* a PDF is drawn cell by cell on `pdf` (Apache-2.0), as in the workbench, with its Noto letters (OFL-1.1). Printing opens it in the system's reader, so no plugin of each system is needed.
 
 **2.7 MCP, reading only** — `crates/ai` begins, with the workbench's gate as the pattern (§16); a port of its own, not the workbench's 20440. *Done when* an assistant answers questions about a workbook, and cannot reach one that was not let.
@@ -1138,6 +1137,19 @@ during a sync is no refusal of what was written ([#89](https://github.com/davids
 
 - **Done** (2026-12-31): the guide in two languages, its words compared with the program's by a tool; five templates that compute; a page for the reviewer ([docs/review.md](docs/review.md)).
 - **Still to come:** the review itself, the final name and icon, the storage and the keys of 6.1. None of these is code.
+
+**6.3 More functions, forms of one's own, sheets of some rows, phones and browsers** — asked for by D on 2027-01-02. *Done when* a workbook is filled in by a form of its own, saved and opened again on all five systems and in a browser.
+
+- **Functions built** (2027-01-02): 65 more, 104 in all. *Left out:* `VAR.S` and `VAR.P`, as Excel's Hungarian `VAR.S` is the English `VAR.P`, so one name would mean two things; `VLOOKUP`, `INDEX` and `MATCH`, which `XLOOKUP` does; `SWITCH`, which `IFS` does; `RAND`, which would differ on each device; trigonometry, until somebody needs it.
+- The Hungarian names `ÓRA`, `PERCEK`, `MPERC`, `SZÓR.S`, `RANG.EGY`, `SZÖVEGELŐTTE`, `SZÖVEGUTÁNA`, `ÉRTÉK`, `PÁRATLANE`, `SZÁM`, `SZÖVEG.E` and `HIBÁS` were not found confirmed, or were written differently, in Microsoft's pages, and are still to be looked at in Excel itself, as those of 2.1.
+- **Forms built** (2027-01-02): arranged in the form itself; what is computed is asked of the core by writing the row and taking it back, so the same engine says it.
+- *Decided:* a form is the sheet's, one for everybody, not a user's: it is made for who fills it in. Its table is made only with the first form, so that a workbook without one opens in 0.1.1.
+- **Sheets of some rows built** (2027-01-02), proposed and accepted that day: a slice keeps what is asked of its sheet and no rows. *Decided:* it is no view in SQL, as a file may hold only data. *Left for later:* formulas that read only a slice's rows (until then `SUMIFS`), and sharing a slice alone, which needs roles by row on the hub: until then whoever has the workbook has all of the sheet.
+- *Decided:* phones have the same window as computers, in Flutter, on the same core. They join shared workbooks but are no hub: the system stops a program that is not looked at.
+- *Decided:* in a browser the core is in the page, not in a worker: the window asks it and waits for the answer, which a worker cannot give. So what is large holds the page up, and nucleus's own storage, which only a worker can use, is replaced by ours.
+- *Decided:* workbooks on a phone and in a browser are in the program's own folder. Nothing is opened where it lies, as neither lets a program write a file whole in its place.
+- *Tried* on 2027-01-02: written, saved, stopped and gone on with in an Android emulator and in Chrome; in an iPhone simulator by the tests of the window that are of a phone. On no real phone yet. In a browser there are only the letters of Noto Sans (Latin, Greek, Cyrillic): others show as boxes, as the page fetches nothing from Google's server.
+- *To do:* real phones, packages and the shops (a signature and an account are the holder's to get), sharing in a browser, which needs a hub that speaks WebSocket.
 
 ### Decisions and when they are due
 

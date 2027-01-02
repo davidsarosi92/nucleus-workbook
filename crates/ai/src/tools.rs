@@ -169,6 +169,10 @@ impl Seen {
                 })?
             }
         };
+        if let Some(of) = b.slice(sheet).map(|s| s.of) {
+            let of = all.iter().find(|s| s.0 == of).map_or("a sheet that is gone", |s| &s.1);
+            return Err(Fault::new("is_a_slice", format!("{name:?} shows some rows of {of:?}: ask that.")));
+        }
         if let Some(of) = b.shape(sheet).map(|s| s.of) {
             let of = all.iter().find(|s| s.0 == of).map_or("a sheet that is gone", |s| &s.1);
             return Err(Fault::new(
@@ -229,6 +233,11 @@ fn describe(b: &mut Workbook, done: &mut Told) -> Result<Value, Fault> {
         if let Some(of) = b.shape(sheet).map(|s| s.of) {
             let of = sheets.iter().find(|s| s.0 == of).map(|s| &s.1);
             out.push(json!({"sheet": name, "summary_of": of}));
+            continue;
+        }
+        if let Some(of) = b.slice(sheet).map(|s| s.of) {
+            let of = sheets.iter().find(|s| s.0 == of).map(|s| &s.1);
+            out.push(json!({"sheet": name, "some_rows_of": of}));
             continue;
         }
         let withheld = b.withheld()?;

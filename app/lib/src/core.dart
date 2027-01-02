@@ -5,18 +5,8 @@
 library;
 
 import 'dart:convert';
-import 'dart:ffi';
-import 'dart:isolate';
 
-import 'package:ffi/ffi.dart';
-
-const _asset = 'package:workbook/core';
-
-@Native<Pointer<Uint8> Function(Pointer<Uint8>, Size, Pointer<Size>)>(assetId: _asset, symbol: 'workbook_call')
-external Pointer<Uint8> _call(Pointer<Uint8> request, int length, Pointer<Size> out);
-
-@Native<Void Function(Pointer<Uint8>, Size)>(assetId: _asset, symbol: 'workbook_free')
-external void _free(Pointer<Uint8> data, int length);
+import 'carrier_native.dart' if (dart.library.js_interop) 'carrier_web.dart' as carrier;
 
 /// Why the core did not do what it was asked.
 class CoreError implements Exception {
@@ -36,27 +26,18 @@ class CoreError implements Exception {
 
 abstract final class Core {
   /// Carries out [command] with [request]'s values; throws a [CoreError].
-  static dynamic ask(String command, [Map<String, Object?> request = const {}]) => using((arena) {
-    final bytes = utf8.encode(jsonEncode({...request, 'do': command}));
-    final q = arena<Uint8>(bytes.length)..asTypedList(bytes.length).setAll(0, bytes);
-    final length = arena<Size>();
-    final a = _call(q, bytes.length, length);
-    final Map<String, dynamic> answer;
-    try {
-      answer = jsonDecode(utf8.decode(a.asTypedList(length.value))) as Map<String, dynamic>;
-    } finally {
-      _free(a, length.value);
-    }
+  static dynamic ask(String command, [Map<String, Object?> request = const {}]) {
+    final answer = jsonDecode(carrier.carry(jsonEncode({...request, 'do': command}))) as Map<String, dynamic>;
     if (answer['error'] case final String e) {
       throw CoreError(e, answer['code'] as String, answer['with'] as Map<String, dynamic>);
     }
     return answer['ok'];
-  });
+  }
 
   /// The same beside the window, which goes on meanwhile: for what may take
   /// long.
   static Future<dynamic> later(String command, [Map<String, Object?> request = const {}]) =>
-      Isolate.run(() => ask(command, request));
+      carrier.apart(() async => ask(command, request));
 
   /// The version of the nucleus built in.
   static String engineVersion() => ask('engine.version') as String;

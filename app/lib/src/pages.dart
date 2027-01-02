@@ -7,7 +7,6 @@ library;
 
 import 'dart:async';
 import 'dart:io';
-import 'dart:isolate';
 import 'dart:math';
 
 import 'package:flutter/services.dart' show ByteData, FontLoader, Uint8List;
@@ -15,12 +14,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pdf/pdf.dart';
 
 import '../l10n/words.dart';
+import 'carrier_native.dart' if (dart.library.js_interop) 'carrier_web.dart' as carrier;
 import 'columns.dart' show Json;
 import 'core.dart';
 import 'dialogs.dart';
 import 'files.dart';
 import 'paper.dart';
-import 'print.dart' show writeWhole;
 import 'sheets.dart';
 
 /// Rows that are printed at once.
@@ -125,7 +124,7 @@ class PageLayout {
 }
 
 /// Apart from the window; and how many labels did not hold everything.
-Future<(Uint8List, int)> pagesPdf(Json form, List<List<String?>> rows, List<ByteData> fonts) => Isolate.run(() async {
+Future<(Uint8List, int)> pagesPdf(Json form, List<List<String?>> rows, List<ByteData> fonts) => carrier.apart(() async {
   final doc = PdfDocument(), pen = Pen(doc, fonts), layout = PageLayout(form, pen);
   final (width, height) = layout.size;
   final ink = PdfColor.fromInt(0xff1f2328);
@@ -371,6 +370,7 @@ class _PageEditorState extends State<PageEditor> {
       final (pdf, cut) = await pagesPdf(_whole, rows, _fonts!);
       if (mounted) setState(() => _cut = cut);
       path == null ? await Files.of.print(name, pdf) : await writeWhole(path, pdf);
+      if (path != null) await Files.of.given(path);
     } on CoreError catch (e) {
       if (mounted) await tell(context, e);
     } on IOException catch (e) {

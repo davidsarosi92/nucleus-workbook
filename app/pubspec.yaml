@@ -1,7 +1,7 @@
 name: workbook
 description: "Nucleus Workbook: a spreadsheet with a real database beneath it"
 publish_to: 'none'
-version: 0.1.1+3
+version: 0.2.0+4
 
 environment:
   sdk: ^3.14.0
@@ -31,3 +31,14 @@ flutter:
   generate: true
   assets:
     - assets/fonts/
+    # Of the core's parts, for packages with no files beside the program (tools/notices.py).
+    - assets/notices/
+  # What a browser shows; elsewhere the system's own letters are used.
+  fonts:
+    - family: Noto Sans
+      fonts:
+        - asset: assets/fonts/NotoSans-Regular.ttf
+        - asset: assets/fonts/NotoSans-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/NotoSans-Italic.ttf
+          style: italic

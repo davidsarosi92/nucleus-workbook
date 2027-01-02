@@ -8,7 +8,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui' show AppExitResponse, AppExitType;
 
-import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/foundation.dart' show ValueListenable, kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -50,6 +50,9 @@ class _DeskPageState extends State<DeskPage> {
   var sheets = GlobalKey<SheetsPageState>();
   bool busy = false;
   List<String> recent = const [], templates = const [];
+
+  /// On a phone and in a browser: the workbooks there are.
+  List<(String, DateTime)> kept = const [];
   List<Map<String, dynamic>> left = const [];
   List<Map<String, dynamic>> shared = const [];
   Timer? hub;
@@ -65,7 +68,9 @@ class _DeskPageState extends State<DeskPage> {
     life = AppLifecycleListener(
       onExitRequested: () async => await leave() ? AppExitResponse.exit : AppExitResponse.cancel,
     );
-    Handed.later((path) => book == null && !busy ? open(path) : Files.of.window(path));
+    Handed.later((path) => book == null && !busy || Files.of.pocket ? open(path) : Files.of.window(path));
+    if (Files.of case final Pocket p) p.ask = (name, taken) => askFileName(context, name, taken);
+    Ground.trouble.addListener(redraw);
     if (Assistants.there) Assistants.begin();
     hub = Sharing.watch();
     look();
@@ -73,7 +78,7 @@ class _DeskPageState extends State<DeskPage> {
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       final files = await Handed.atStart(widget.args);
       if (!mounted || files.isEmpty) return;
-      files.skip(1).forEach(Files.of.window);
+      if (!Files.of.pocket) files.skip(1).forEach(Files.of.window);
       await open(files.first);
     });
   }
@@ -81,6 +86,7 @@ class _DeskPageState extends State<DeskPage> {
   @override
   void dispose() {
     life.dispose();
+    Ground.trouble.removeListener(redraw);
     hub?.cancel();
     updates.dispose();
     book?.dispose();
@@ -109,8 +115,9 @@ class _DeskPageState extends State<DeskPage> {
 
   /// What the first page shows.
   Future<void> look() async {
-    recent = (Core.ask('desk.recent') as List).cast<String>().where((p) => File(p).existsSync()).toList();
-    templates = Book.templates.where((p) => File(p).existsSync()).toList();
+    recent = (Core.ask('desk.recent') as List).cast<String>().where(exists).toList();
+    kept = Files.of.kept();
+    templates = Book.templates.where(exists).toList();
     shared = Sharing.all;
     final all = (await Core.later('desk.left') as List).cast<Map<String, dynamic>>();
     if (mounted) setState(() => left = all);
@@ -150,22 +157,59 @@ class _DeskPageState extends State<DeskPage> {
     }
   }
 
+  /// Whether this window is free for another workbook. Where there is one
+  /// window, the workbook in it is closed first.
+  Future<bool> _free([String? path]) async {
+    if (book == null) return true;
+    if (Files.of.pocket) return await leave() && mounted;
+    await Files.of.window(path);
+    return false;
+  }
+
   Future<void> create() async {
-    if (book != null) return Files.of.window();
+    if (!await _free()) return;
     await run(() async => take(Book.create(words.sheetName(1))));
   }
 
   Future<void> open([String? path]) async {
-    path ??= await Files.of.toOpen(words.workbookFiles);
-    if (path == null || !mounted) return;
-    if (book != null) return Files.of.window(path);
+    path ??= await _toOpen(words.workbookFiles);
+    if (path == null || !mounted || !await _free(path)) return;
     if (Sharing.isLink(path)) return join(path);
+    path = await Files.of.taken(path);
     if (isTemplate(path)) {
       await run(() => withPassword(nameOf(path!), (p) => Book.from(path!, password: p)));
       return;
     }
     if (!isOurs(path)) return bring(path);
     await run(() => withPassword(nameOf(path!), (p) => Book.open(path!, password: p)));
+  }
+
+  Future<String?> _toOpen(String kind, {bool own = true}) async {
+    try {
+      return await Files.of.toOpen(kind, own: own);
+    } on CoreError catch (e) {
+      if (mounted) await tell(context, e);
+      return null;
+    }
+  }
+
+  /// A copy for elsewhere: another program, or the computer's own folders.
+  Future<void> give([String? path]) async {
+    final b = book;
+    if (path == null) {
+      if (b == null || (b.unsaved || b.path == null) && !await save()) return;
+      path = b.path;
+    }
+    if (path != null) await Files.of.given(path);
+  }
+
+  Future<void> delete(String path) async {
+    final sure = await choose(context, words.fileDeleteTitle(nameOf(path)), words.fileDeleteText, [
+      (words.fileDelete, true),
+    ]);
+    if (sure != true) return;
+    (Files.of as Pocket).delete(path);
+    await look();
   }
 
   Future<void> join([String link = '']) async {
@@ -240,7 +284,7 @@ class _DeskPageState extends State<DeskPage> {
   /// Takes another program's file into the workbook, or into a new one. The
   /// file itself is not touched.
   Future<void> bring([String? path]) async {
-    path ??= await Files.of.toOpen(words.otherFiles, own: false);
+    path ??= await _toOpen(words.otherFiles, own: false);
     if (path == null || !mounted) return;
     final how = await askImport(context, path, language, words.columnName, book: book);
     if (how == null || !mounted) return Core.ask('file.forget');
@@ -298,7 +342,7 @@ class _DeskPageState extends State<DeskPage> {
   Future<void> compare() async {
     final b = book!;
     if (sheets.currentState?.sheet?.grid.finish() == false) return;
-    final path = await Files.of.toOpen(words.workbookFiles);
+    final path = await _toOpen(words.workbookFiles);
     if (path == null || !mounted) return;
     await _beside(b, nameOf(path), (p) => Book.open(path, password: p), nameOf(path));
   }
@@ -358,6 +402,7 @@ class _DeskPageState extends State<DeskPage> {
           : await sheetPdf(summary!.paper(plan, title(b)));
       try {
         path == null ? await Files.of.print(name, pdf) : await writeWhole(path, pdf);
+        if (path != null) await Files.of.given(path);
       } on IOException catch (e) {
         throw CoreError(e is FileSystemException ? e.osError?.message ?? e.message : '$e', 'io');
       }
@@ -389,6 +434,7 @@ class _DeskPageState extends State<DeskPage> {
           if (what.kind == 'excel' || what.kind == 'csv') 'language': b.language,
         },
       }) as Map;
+      await Files.of.given(path);
       final notes = done['notes'] as Map;
       final text = [
         if (notes['rounded'] case final int n) words.exportRounded(n),
@@ -527,9 +573,10 @@ class _DeskPageState extends State<DeskPage> {
   Widget build(BuildContext context) {
     final b = book;
     b?.language = language;
-    final command = Platform.isMacOS;
     SingleActivator key(LogicalKeyboardKey k, {bool shift = false}) =>
-        SingleActivator(k, meta: command, control: !command, shift: shift);
+        SingleActivator(k, meta: withCommand, control: !withCommand, shift: shift);
+    // A phone has no keys, and a browser keeps some of them for itself.
+    SingleActivator? shown(SingleActivator a) => Files.of is Pocket ? null : a;
     final can = !busy;
     return CallbackShortcuts(
       bindings: {
@@ -545,142 +592,160 @@ class _DeskPageState extends State<DeskPage> {
       child: Focus(
         autofocus: true,
         child: Scaffold(
-          body: Column(
-            children: [
-              _Bar(
-                title: b == null ? words.appName : title(b),
-                undo: b == null || b.readOnly || b.working
-                    ? null
-                    : (b.undoes == null ? null : b.undo, b.redoes == null ? null : b.redo),
-                state: b == null
-                    ? null
-                    : b.readOnly && b.sharedAs == null
-                    ? words.readOnly
-                    : b.saving
-                    ? words.saving
-                    : b.sharedAs != null
-                    ? null
-                    : b.unsaved || b.path == null
-                    ? words.notSaved
-                    : words.saved,
-                together: b?.sharedAs == null ? null : b!.together,
-                sheets: b?.sheets ?? const [],
-                go: (o) => sheets.currentState?.toCell(o.sheet!, o.row ?? '', o.column),
-                menu: [
-                  MenuItemButton(onPressed: can ? create : null, shortcut: key(.keyN), child: Text(words.create)),
-                  MenuItemButton(onPressed: can ? open : null, shortcut: key(.keyO), child: Text(words.open)),
-                  if (b == null && Sharing.there)
-                    MenuItemButton(onPressed: can ? join : null, child: Text(words.joinMenu)),
-                  if (b != null) ...[
-                    const Divider(height: 8),
+          body: SafeArea(
+            bottom: !kIsWeb,
+            child: Column(
+              children: [
+                _Bar(
+                  title: b == null ? words.appName : title(b),
+                  undo: b == null || b.readOnly || b.working
+                      ? null
+                      : (b.undoes == null ? null : b.undo, b.redoes == null ? null : b.redo),
+                  state: b == null
+                      ? null
+                      : b.readOnly && b.sharedAs == null
+                      ? words.readOnly
+                      : b.saving
+                      ? words.saving
+                      : b.sharedAs != null
+                      ? null
+                      : b.unsaved || b.path == null
+                      ? words.notSaved
+                      : words.saved,
+                  together: b?.sharedAs == null ? null : b!.together,
+                  sheets: b?.sheets ?? const [],
+                  go: (o) => sheets.currentState?.toCell(o.sheet!, o.row ?? '', o.column),
+                  menu: [
                     MenuItemButton(
-                      onPressed: can && !b.readOnly && b.sharedAs == null ? save : null,
-                      shortcut: key(.keyS),
-                      child: Text(words.save),
+                      onPressed: can ? create : null,
+                      shortcut: shown(key(.keyN)),
+                      child: Text(words.create),
                     ),
-                    MenuItemButton(
-                      onPressed: can ? () => save(under: true) : null,
-                      shortcut: key(.keyS, shift: true),
-                      child: Text(words.saveAs),
-                    ),
-                    MenuItemButton(onPressed: can ? saveTemplate : null, child: Text(words.templateSave)),
-                    MenuItemButton(
-                      onPressed: can && b.path != null && !b.readOnly ? earlier : null,
-                      child: Text(words.statesMenu),
-                    ),
-                    if (Sharing.there && b.sharedAs != null) ...[
-                      if (b.over == null && b.role == 'owner')
-                        MenuItemButton(onPressed: can ? people : null, child: Text(words.peopleMenu)),
-                      if (b.over == null && !b.readOnly)
-                        MenuItemButton(onPressed: can ? changes : null, child: Text(words.changesMenu)),
-                      if (b.over == null)
-                        SubmenuButton(
-                          menuChildren: [
-                            CheckboxMenuButton(
-                              value: Book.tellsWhere,
-                              onChanged: can
-                                  ? (on) {
-                                      setState(() => Book.tellsWhere = on!);
-                                      if (on!) {
-                                        sheets.currentState?.sheet?.tellWhere();
-                                      } else {
-                                        b.here(const {});
-                                      }
-                                    }
-                                  : null,
-                              child: Text(words.presenceMenu),
-                            ),
-                            CheckboxMenuButton(
-                              value: b.paused,
-                              onChanged: can ? (on) => b.paused = on! : null,
-                              child: Text(words.pauseMenu),
-                            ),
-                          ],
-                          child: Text(words.liveMenu),
-                        ),
-                    ] else if (Sharing.there)
-                      MenuItemButton(onPressed: can && !b.readOnly ? share : null, child: Text(words.shareMenu)),
-                    MenuItemButton(onPressed: can ? compare : null, child: Text(words.diffMenu)),
-                    CheckboxMenuButton(
-                      value: Book.savesItself,
-                      onChanged: (on) {
-                        Book.savesItself = on!;
-                        b.changed();
-                      },
-                      child: Text(words.saveItself),
-                    ),
-                    MenuItemButton(
-                      onPressed: can && !b.readOnly && b.sharedAs == null ? password : null,
-                      child: Text(words.passwordMenu),
-                    ),
-                    if (Assistants.there && b.earlierOf == null)
+                    MenuItemButton(onPressed: can ? open : null, shortcut: shown(key(.keyO)), child: Text(words.open)),
+                    if (b == null && Sharing.there)
+                      MenuItemButton(onPressed: can ? join : null, child: Text(words.joinMenu)),
+                    if (b != null) ...[
+                      const Divider(height: 8),
                       MenuItemButton(
-                        onPressed: can ? () => showAssistants(context, b) : null,
-                        child: Text(words.aiMenu),
+                        onPressed: can && !b.readOnly && b.sharedAs == null ? save : null,
+                        shortcut: shown(key(.keyS)),
+                        child: Text(words.save),
                       ),
-                    const Divider(height: 8),
-                    MenuItemButton(onPressed: can && !b.readOnly ? bring : null, child: Text(words.importMenu)),
-                    MenuItemButton(onPressed: can ? export : null, child: Text(words.exportMenu)),
-                    MenuItemButton(onPressed: can ? () => paper(print: false) : null, child: Text(words.paperPdf)),
-                    MenuItemButton(
-                      onPressed: can ? () => paper(print: true) : null,
-                      shortcut: key(.keyP),
-                      child: Text(words.paperPrint),
-                    ),
-                    const Divider(height: 8),
-                    MenuItemButton(onPressed: can ? leave : null, shortcut: key(.keyW), child: Text(words.close)),
+                      MenuItemButton(
+                        onPressed: can ? () => save(under: true) : null,
+                        shortcut: shown(key(.keyS, shift: true)),
+                        child: Text(words.saveAs),
+                      ),
+                      if (Files.of.pocket)
+                        MenuItemButton(
+                          onPressed: can && b.sharedAs == null ? give : null,
+                          child: Text(kIsWeb ? words.giveDownload : words.giveSend),
+                        ),
+                      MenuItemButton(onPressed: can ? saveTemplate : null, child: Text(words.templateSave)),
+                      MenuItemButton(
+                        onPressed: can && b.path != null && !b.readOnly ? earlier : null,
+                        child: Text(words.statesMenu),
+                      ),
+                      if (Sharing.there && b.sharedAs != null) ...[
+                        if (b.over == null && b.role == 'owner')
+                          MenuItemButton(onPressed: can ? people : null, child: Text(words.peopleMenu)),
+                        if (b.over == null && !b.readOnly)
+                          MenuItemButton(onPressed: can ? changes : null, child: Text(words.changesMenu)),
+                        if (b.over == null)
+                          SubmenuButton(
+                            menuChildren: [
+                              CheckboxMenuButton(
+                                value: Book.tellsWhere,
+                                onChanged: can
+                                    ? (on) {
+                                        setState(() => Book.tellsWhere = on!);
+                                        if (on!) {
+                                          sheets.currentState?.sheet?.tellWhere();
+                                        } else {
+                                          b.here(const {});
+                                        }
+                                      }
+                                    : null,
+                                child: Text(words.presenceMenu),
+                              ),
+                              CheckboxMenuButton(
+                                value: b.paused,
+                                onChanged: can ? (on) => b.paused = on! : null,
+                                child: Text(words.pauseMenu),
+                              ),
+                            ],
+                            child: Text(words.liveMenu),
+                          ),
+                      ] else if (Sharing.there)
+                        MenuItemButton(onPressed: can && !b.readOnly ? share : null, child: Text(words.shareMenu)),
+                      MenuItemButton(onPressed: can ? compare : null, child: Text(words.diffMenu)),
+                      CheckboxMenuButton(
+                        value: Book.savesItself,
+                        onChanged: (on) {
+                          Book.savesItself = on!;
+                          b.changed();
+                        },
+                        child: Text(words.saveItself),
+                      ),
+                      MenuItemButton(
+                        onPressed: can && !b.readOnly && b.sharedAs == null ? password : null,
+                        child: Text(words.passwordMenu),
+                      ),
+                      if (Assistants.there && b.earlierOf == null)
+                        MenuItemButton(
+                          onPressed: can ? () => showAssistants(context, b) : null,
+                          child: Text(words.aiMenu),
+                        ),
+                      const Divider(height: 8),
+                      MenuItemButton(onPressed: can && !b.readOnly ? bring : null, child: Text(words.importMenu)),
+                      MenuItemButton(onPressed: can ? export : null, child: Text(words.exportMenu)),
+                      MenuItemButton(onPressed: can ? () => paper(print: false) : null, child: Text(words.paperPdf)),
+                      MenuItemButton(
+                        onPressed: can ? () => paper(print: true) : null,
+                        shortcut: shown(key(.keyP)),
+                        child: Text(words.paperPrint),
+                      ),
+                      const Divider(height: 8),
+                      MenuItemButton(
+                        onPressed: can ? leave : null,
+                        shortcut: shown(key(.keyW)),
+                        child: Text(words.close),
+                      ),
+                    ],
                   ],
-                ],
-              ),
-              if (busy || (b?.working ?? false)) const LinearProgressIndicator(minHeight: 2),
-              ListenableBuilder(
-                listenable: updates,
-                builder: (context, _) {
-                  if (!updates.told) return const SizedBox.shrink();
-                  final (label, act) = ways(words, updates, restart).last;
-                  return _Notice(
-                    text: standingOf(words, updates),
-                    action: label,
-                    onAction: act,
-                    more: updates.step == UpdateStep.offered ? (words.updateNotNow, updates.pass) : null,
-                  );
-                },
-              ),
-              if (b?.trouble case final e?)
-                _Notice(text: words.notSavedItself(told(words, e)), action: words.saveNow, onAction: save),
-              if (b?.earlierOf case (_, final at)?)
-                _Notice(
-                  text: words.statesNotice(momentOf(context, at)),
-                  action: words.statesBack,
-                  onAction: busy ? null : goBack,
-                  more: (words.statesNow, busy ? null : () => run(toPresent)),
-                )
-              else if (b != null && b.readOnly)
-                _limits(b),
-              Expanded(
-                child: b == null ? _first() : SheetsPage(key: sheets, book: b),
-              ),
-            ],
+                ),
+                if (busy || (b?.working ?? false)) const LinearProgressIndicator(minHeight: 2),
+                ListenableBuilder(
+                  listenable: updates,
+                  builder: (context, _) {
+                    if (!updates.told) return const SizedBox.shrink();
+                    final (label, act) = ways(words, updates, restart).last;
+                    return _Notice(
+                      text: standingOf(words, updates),
+                      action: label,
+                      onAction: act,
+                      more: updates.step == UpdateStep.offered ? (words.updateNotNow, updates.pass) : null,
+                    );
+                  },
+                ),
+                if (Ground.trouble.value case final why?)
+                  _Notice(text: words.notKept(why), action: words.giveDownload, onAction: b == null ? null : give),
+                if (b?.trouble case final e?)
+                  _Notice(text: words.notSavedItself(told(words, e)), action: words.saveNow, onAction: save),
+                if (b?.earlierOf case (_, final at)?)
+                  _Notice(
+                    text: words.statesNotice(momentOf(context, at)),
+                    action: words.statesBack,
+                    onAction: busy ? null : goBack,
+                    more: (words.statesNow, busy ? null : () => run(toPresent)),
+                  )
+                else if (b != null && b.readOnly)
+                  _limits(b),
+                Expanded(
+                  child: b == null ? _first() : SheetsPage(key: sheets, book: b),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -697,8 +762,9 @@ class _DeskPageState extends State<DeskPage> {
           spacing: 12,
           children: [
             Text(words.appName, style: TextTheme.of(context).headlineMedium),
-            Row(
+            Wrap(
               spacing: 12,
+              runSpacing: 8,
               children: [
                 FilledButton.icon(
                   onPressed: busy ? null : create,
@@ -787,7 +853,33 @@ class _DeskPageState extends State<DeskPage> {
                   ),
                 ),
             ],
-            if (recent.isNotEmpty) ...[
+            if (kept.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Text(kIsWeb ? words.filesInBrowser : words.filesHere, style: TextTheme.of(context).titleMedium),
+              if (kIsWeb) Text(words.filesInBrowserText),
+              for (final (path, at) in kept)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(isTemplate(path) ? Icons.description_outlined : Icons.table_chart_outlined),
+                  title: Text(nameOf(path)),
+                  subtitle: Text(words.leftAt(at)),
+                  onTap: busy ? null : () => open(path),
+                  trailing: MenuAnchor(
+                    menuChildren: [
+                      MenuItemButton(
+                        onPressed: () => give(path),
+                        child: Text(kIsWeb ? words.giveDownload : words.giveSend),
+                      ),
+                      MenuItemButton(onPressed: () => delete(path), child: Text(words.fileDelete)),
+                    ],
+                    builder: (context, menu, _) => IconButton(
+                      onPressed: busy ? null : () => menu.isOpen ? menu.close() : menu.open(),
+                      icon: const Icon(Icons.more_vert),
+                      tooltip: words.formMore,
+                    ),
+                  ),
+                ),
+            ] else if (recent.isNotEmpty && !Files.of.pocket) ...[
               const SizedBox(height: 12),
               Text(words.recent, style: TextTheme.of(context).titleMedium),
               for (final path in recent.take(8))

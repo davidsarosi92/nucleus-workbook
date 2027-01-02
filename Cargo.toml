@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/*"]
 
 [workspace.package]
-version = "0.1.1"
+version = "0.2.0"
 edition = "2024"
 license = "AGPL-3.0-only"
 repository = "https://github.com/davidsarosi92/nucleus-workbook"
@@ -55,3 +55,10 @@ debug = "line-tables-only"
 [profile.dev.package."*"]
 # The engine, unoptimised, dominates the tests.
 opt-level = 1
+
+# The core in a browser's page, which is fetched: as small as it gets without being slow.
+[profile.web]
+inherits = "release"
+lto = "fat"
+codegen-units = 1
+strip = true

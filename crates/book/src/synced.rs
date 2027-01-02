@@ -202,6 +202,20 @@ impl Workbook {
         if self.apart.is_none() {
             return Ok(());
         }
+        // A workbook shared by 0.1.1 has no such tables at its hub: nobody
+        // else would ever get it, and nobody would be told.
+        for (table, _) in [
+            ("wb_card", steps.iter().any(|s| matches!(s, Step::Card { .. }))),
+            ("wb_slice", steps.iter().any(|s| matches!(s, Step::Slice { .. }))),
+        ]
+        .into_iter()
+        .filter(|(_, needed)| *needed)
+        {
+            let sql = "SELECT table_name FROM nc_catalog.sync_shapes WHERE table_name = $1";
+            if self.engine_mut().rows(sql, &[table])?.is_empty() {
+                return Err(Fault::new("shared_before", format!("the hub has no `{table}`")));
+            }
+        }
         if steps.iter().any(|s| matches!(s, Step::Table(_) | Step::Field { .. })) {
             self.when += 1;
         }

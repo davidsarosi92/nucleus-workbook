@@ -129,6 +129,32 @@ fn each_function_reads_the_other_sheet() {
     );
     assert_eq!(is("=Pieces / SUM(orders[pieces]) * 18"), "3|10|5|!empty");
     assert_eq!(is("=COUNT(Goods[Price]) + COUNTA(Goods[Name]) + MAX(Goods[Price])"), "20|20|20|20");
+    let every = |t: &str| [t; 4].join("|");
+    // Pieces are 3, 10, 5 and an empty one.
+    for (text, all) in [
+        ("=SUMIFS(Orders[Pieces], Orders[Customer], Customer, Orders[Pieces], \">3\")", "5|10|5|0"),
+        ("=COUNTIFS(Orders[Customer], Customer, Orders[Pieces], \">3\")", "1|1|1|0"),
+        ("=AVERAGEIFS(Orders[Pieces], Orders[Customer], Customer)", "4|10|4|!no_values"),
+        ("=MAXIFS(Orders[Pieces], Orders[Customer], Customer)", "5|10|5|-"),
+        ("=RANK.EQ(Pieces, Orders[Pieces])", "3|1|2|!empty"),
+        ("=RANK.EQ(Pieces, Orders[Pieces], 1)", "1|3|2|!empty"),
+        ("=IFNA(XLOOKUP(Good, Goods[Name], Goods[Price]), 0)", "7|14|0|!empty"),
+    ] {
+        assert_eq!(is(text).replace("||", "|-|"), all.trim_end_matches('-'), "{text}");
+    }
+    for (text, all) in [
+        ("=MINIFS(Orders[Pieces], Orders[Customer], \"anna\")", "3"),
+        ("=LARGE(Orders[Pieces], 2)", "5"),
+        ("=SMALL(Orders[Pieces], 1)", "3"),
+        ("=SMALL(Orders[Pieces], 4)", "!no_such_place"),
+        ("=PERCENTILE.INC(Orders[Pieces], 0.75)", "7.5"),
+        ("=PRODUCT(Orders[Pieces])", "150"),
+        ("=SUMPRODUCT(Orders[Pieces], Orders[Pieces])", "134"),
+        ("=COUNTBLANK(Orders[Good])", "1"),
+        ("=TEXTJOIN(\", \", TRUE, Goods[Name])", "Good 0, Good 1, Good 2"),
+    ] {
+        assert_eq!(is(text), every(all), "{text}");
+    }
     // Read and written in both languages.
     let known = k.b.known_columns(k.orders);
     let row = workbook_book::formula::Place::Row;
@@ -158,6 +184,9 @@ fn what_makes_no_sense_is_refused() {
         ("=XLOOKUP(Good, Goods[Name], Orders[Pieces])", "other_sheet"),
         ("=XLOOKUP(Pieces, Goods[Name], Goods[Price])", "mixed_types"),
         ("=SUMIF(Goods[Name], Good)", "wrong_type"),
+        ("=LARGE(Goods[Name], 1)", "wrong_type"),
+        ("=MAXIFS(Goods[Name], Goods[Price], 1)", "wrong_type"),
+        ("=SUMIFS(Goods[Price], Orders[Good], Good)", "other_sheet"),
         ("=SUM(Orders[Price])", "circle"),
     ] {
         assert_eq!(k.wrong(c, text), code, "{text}");

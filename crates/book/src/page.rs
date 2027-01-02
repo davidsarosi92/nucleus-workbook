@@ -353,7 +353,7 @@ impl Workbook {
         let ids = self.ids(view, from, from.saturating_add(count))?;
         // A window of its own: the user's may hide columns.
         let (whole, _) = self.view(sheet)?;
-        self.set_look(whole, Look::default(), Some(ids.clone()));
+        self.set_look(whole, Look::default(), Some(ids.clone()), None);
         let rows = (|| {
             let looks = self.looks(whole, &ids)?;
             self.shown(whole, 0, ids.len(), l, usize::MAX, Some(&looks))

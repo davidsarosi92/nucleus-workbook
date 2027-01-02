@@ -8,16 +8,15 @@ use workbook_ffi::{Registry, Taken};
 fn parts() -> Result<Registry, Taken> {
     let mut r = Registry::new()?;
     r.add(&workbook_exchange::Exchange)?;
-    #[cfg(feature = "sources")]
+    #[cfg(all(feature = "sources", not(target_os = "wasi")))]
     r.add(&workbook_sources::Sources)?;
-    #[cfg(feature = "ai")]
+    #[cfg(all(feature = "ai", not(any(target_os = "wasi", target_os = "android", target_os = "ios"))))]
     r.add(&workbook_ai::Ai)?;
-    #[cfg(feature = "share")]
-    {
-        r.add(&workbook_share::Share)?;
-        r.add(&workbook_hub::Hub)?;
-    }
-    #[cfg(feature = "update")]
+    #[cfg(all(feature = "share", not(target_os = "wasi")))]
+    r.add(&workbook_share::Share)?;
+    #[cfg(all(feature = "share", not(any(target_os = "wasi", target_os = "android", target_os = "ios"))))]
+    r.add(&workbook_hub::Hub)?;
+    #[cfg(all(feature = "update", not(any(target_os = "wasi", target_os = "android", target_os = "ios"))))]
     r.add(&workbook_update::Update)?;
     Ok(r)
 }

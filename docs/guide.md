@@ -55,9 +55,14 @@ again next month, only what differs changes. **File › Export…** writes Excel
 ## Seeing the whole
 
 - **Summary and chart** groups the rows: orders by month, stock by place. It follows the data.
-- **Form** shows one row at a time, easier to fill in.
+- **Views › New sheet from what is seen…** makes a sheet of some rows and columns of another, such as the orders not paid yet. The rows are the same ones:
+  what you write in one is in both. **Views › What this sheet shows…** changes which they are.
+- **Form** shows one row at a time, easier to fill in. Under **More** it has **Arrange the form…**: what is in it, in which order, with headings and
+  help of your own. Everybody who uses the workbook sees it so.
 - **Labels and letters from rows** makes a label or a letter of each row.
 - **File › Save as PDF…** and **File › Print…** put the sheet on paper.
+
+![A sheet of some rows of another](screenshots/slice.png)
 
 ![A summary with its chart](screenshots/summary.png)
 
@@ -85,6 +90,17 @@ Roles: an **Owner** also decides who comes in, an **Editor** changes anything, a
 **Assistant** beside the sheet answers questions about the data, writes formulas and proposes changes. It is off until you choose who answers: a provider with an API key of yours, or a
 model on your own computer. It sees a workbook only if you allow it for that one, and never changes anything itself: you look at each proposal and accept it or not.
 **Keep from assistants** in a column's menu keeps that column to yourself. With a provider, what it reads leaves your computer.
+
+## On a phone and in a browser
+
+It works the same there, with two differences. The workbooks are kept in the program itself: the first page lists them under **On this device** or **In this browser**. And what you
+want elsewhere you send from there: **Download a copy** in a browser, **Send or save a copy…** on a phone.
+
+On a phone, tap a cell to choose it, and once more to write into it. Hold a finger on it and move it to choose more, or let go for the menu.
+
+A browser may clear what a page keeps, for instance when you delete its data: **Download a copy** of what matters. Use one tab at a time.
+
+![An order on a phone, filled in by the form](screenshots/phone-form.png)
 
 ## When something goes wrong
 

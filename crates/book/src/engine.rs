@@ -7,16 +7,22 @@ use std::path::Path;
 use std::sync::Arc;
 
 use nucleus_client::{Client, Config, Value};
-use nucleus_embedded::{Database, MEMORY, PageCipher};
+use nucleus_embedded::{MEMORY, PageCipher};
 
 use crate::Id;
+use crate::base::Database;
 use crate::fault::Fault;
 use crate::place::Place;
 use crate::session::Session;
 
 /// How a workbook's database is opened. A million rows opened from a file take
 /// a third of the memory they take without (`PLAN.md`, 0.4).
+#[cfg(not(any(target_os = "wasi", target_os = "android", target_os = "ios")))]
 pub const OPTIONS: &str = "cache=256MB; checkpoint=64MB";
+
+/// Where a program is given less memory, and ended if it takes more.
+#[cfg(any(target_os = "wasi", target_os = "android", target_os = "ios"))]
+pub const OPTIONS: &str = "cache=64MB; checkpoint=16MB";
 
 /// What a workbook's folder is encrypted with, if its file has a password.
 #[derive(Clone, PartialEq, Eq)]

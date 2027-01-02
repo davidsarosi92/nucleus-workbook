@@ -5,7 +5,6 @@
 /// together where no window waits for it.
 library;
 
-import 'dart:isolate';
 import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui' show Color, Offset, Rect, Size;
@@ -13,6 +12,7 @@ import 'dart:ui' show Color, Offset, Rect, Size;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:pdf/pdf.dart';
 
+import 'carrier_native.dart' if (dart.library.js_interop) 'carrier_web.dart' as carrier;
 import 'chart.dart';
 import 'grid.dart' show CellRange;
 import 'looks.dart';
@@ -178,7 +178,7 @@ Future<Uint8List> sheetPdf(SheetPaper p) async {
 }
 
 /// Apart from what called it: nothing of the window is to go along.
-Future<Uint8List> _apart(SheetPaper p, List<ByteData> fonts) => Isolate.run(() => SheetDrawing(p, fonts).make());
+Future<Uint8List> _apart(SheetPaper p, List<ByteData> fonts) => carrier.apart(() => SheetDrawing(p, fonts).make());
 
 PdfColor _color(Color c) => PdfColor.fromInt(c.toARGB32() | 0xff000000);
 

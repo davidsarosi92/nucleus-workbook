@@ -13,7 +13,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 HOLDER = "Dávid Sárosi"
 CODE = {".rs", ".dart", ".py"}
 # Listed in THIRD_PARTY.md by their folder.
-FOREIGN = ("app/linux/", "app/macos/", "app/windows/", "app/assets/fonts/")
+FOREIGN = ("app/android/", "app/ios/", "app/linux/", "app/macos/", "app/web/", "app/windows/", "app/assets/fonts/")
 MADE = re.compile(r"app/lib/l10n/words\w*\.dart$")
 # Speak of licences without being under another's.
 ABOUT = {"LICENSE", "REUSE.toml", "THIRD_PARTY.md", "CLA.md", "tools/provenance.py"}

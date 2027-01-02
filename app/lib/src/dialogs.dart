@@ -18,6 +18,8 @@ String toldBy(Words words, String code, Map<String, dynamic> values, String mess
   'wrong_password' => words.errWrongPassword,
   'damaged' => words.errDamaged,
   'not_found' => words.errNotFound,
+  'not_known' => words.errNotKnown,
+  'page_over' => words.errPageOver,
   'not_allowed' => words.errNotAllowed,
   'disk_full' => words.errDiskFull,
   'disk' => words.errDisk(message),
@@ -98,6 +100,8 @@ String toldBy(Words words, String code, Map<String, dynamic> values, String mess
   'too_many_groups' => words.errTooManyGroups(values['limit'] as int),
   'too_many_across' => words.errTooManyAcross(values['count'] as int, values['limit'] as int),
   'is_a_summary' => words.errIsASummary,
+  'shared_before' => words.errSharedBefore,
+  'shows_nothing' => words.errShowsNothing,
   'no_cells_here' => words.errNoCellsHere(words.localeName == 'hu' ? '=Ár * Mennyiség' : '=Price * Quantity'),
   'no_cell' => words.errNoCell,
   'is_free' => words.errIsFree,
@@ -345,4 +349,64 @@ Future<T?> popup<T>(BuildContext context, Offset at, List<(String, T)?> items) {
           const PopupMenuDivider(height: 8),
     ],
   );
+}
+
+/// Asks what a file is to be called; [taken]: whether there is one of a name.
+Future<String?> askFileName(BuildContext context, String name, bool Function(String) taken) => showDialog<String>(
+  context: context,
+  builder: (context) => _FileName(name: name, taken: taken),
+);
+
+class _FileName extends StatefulWidget {
+  const _FileName({required this.name, required this.taken});
+  final String name;
+  final bool Function(String) taken;
+
+  @override
+  State<_FileName> createState() => _FileNameState();
+}
+
+class _FileNameState extends State<_FileName> {
+  late final _name = TextEditingController(text: widget.name)
+    ..selection = TextSelection(baseOffset: 0, extentOffset: widget.name.length);
+
+  String get _clean => _name.text.replaceAll(RegExp(r'[\\/:*?"<>|]'), ' ').trim();
+  bool get _taken => widget.taken(_clean);
+  bool get _fine => _clean.isNotEmpty && !_clean.startsWith('.') && !_taken;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  void _done() {
+    if (_fine) Navigator.pop(context, _clean);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final words = Words.of(context);
+    return AlertDialog(
+      title: Text(words.saveNameTitle),
+      content: SizedBox(
+        width: 400,
+        child: TextField(
+          controller: _name,
+          autofocus: true,
+          maxLength: 100,
+          onChanged: (_) => setState(() {}),
+          onSubmitted: (_) => _done(),
+          decoration: InputDecoration(
+            labelText: words.saveNameLabel,
+            errorText: _clean.isNotEmpty && _taken ? words.saveNameTaken : null,
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(words.cancel)),
+        FilledButton(onPressed: _fine ? _done : null, child: Text(words.save)),
+      ],
+    );
+  }
 }

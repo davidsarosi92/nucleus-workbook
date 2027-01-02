@@ -54,7 +54,7 @@ pub unsafe fn take(data: *mut u8, len: usize) {
 }
 
 /// Makes the C functions of a program's library, `workbook_call` and
-/// `workbook_free`. It is given a function that puts the parts together:
+/// `workbook_free`, and `workbook_room`, which WebAssembly needs. It is given a function that puts the parts together:
 ///
 /// ```
 /// use workbook_ffi::{Registry, Taken};
@@ -89,10 +89,17 @@ macro_rules! library {
             unsafe { $crate::give($crate::answer(PARTS.get_or_init($parts), request), len) }
         }
 
-        /// Frees an answer.
+        /// Room for a request, where the caller has no memory in common with
+        /// the library: a browser's page. It is given back to `workbook_free`.
+        #[unsafe(no_mangle)]
+        pub extern "C" fn workbook_room(len: usize) -> *mut u8 {
+            ::std::boxed::Box::into_raw(::std::vec![0u8; len].into_boxed_slice()).cast()
+        }
+
+        /// Frees an answer, or the room for a request.
         ///
         /// # Safety
-        /// `data` and `len` are one answer's, and are not used again.
+        /// `data` and `len` are one answer's or one room's, and are not used again.
         #[unsafe(no_mangle)]
         pub unsafe extern "C" fn workbook_free(data: *mut u8, len: usize) {
             // SAFETY: as the caller promises.

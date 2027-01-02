@@ -1628,6 +1628,83 @@ class WordsHu extends Words {
   String get formComputed => 'képlet számolja';
 
   @override
+  String get formMore => 'Továbbiak';
+
+  @override
+  String get formCopy => 'Másolás új sorba';
+
+  @override
+  String get formDelete => 'Sor törlése';
+
+  @override
+  String formDeleteText(int row) {
+    return 'A(z) $row. sor törlődik. Visszavonással visszajön.';
+  }
+
+  @override
+  String get formDeleteIt => 'Törlés';
+
+  @override
+  String get formLose => 'Kilép mentés nélkül?';
+
+  @override
+  String get formLoseText => 'Elvész, amit ebbe a sorba írt.';
+
+  @override
+  String get formLoseIt => 'Kilépés';
+
+  @override
+  String get formPick => 'Dátum választása';
+
+  @override
+  String formLeast(String least) {
+    return 'legalább $least';
+  }
+
+  @override
+  String formMost(String most) {
+    return 'legfeljebb $most';
+  }
+
+  @override
+  String formBetween(String least, String most) {
+    return '$least és $most között';
+  }
+
+  @override
+  String get formArrange => 'Űrlap szerkesztése…';
+
+  @override
+  String get formArrangeText =>
+      'Válassza ki, mi legyen az űrlapon, és milyen sorrendben. Aki ezt a munkafüzetet használja, mind így látja.';
+
+  @override
+  String get formUp => 'Feljebb';
+
+  @override
+  String get formDown => 'Lejjebb';
+
+  @override
+  String formWords(String name) {
+    return '„$name” szövegei';
+  }
+
+  @override
+  String get formLabel => 'Az oszlop neve helyett';
+
+  @override
+  String get formHelp => 'Segítség a mező alatt';
+
+  @override
+  String get formHeading => 'Cím a mező fölött';
+
+  @override
+  String get formUsual => 'Az oszlopok szerint';
+
+  @override
+  String get catFinance => 'Pénzügy';
+
+  @override
   String get statesMenu => 'Korábbi állapotok…';
 
   @override
@@ -3293,4 +3370,104 @@ class WordsHu extends Words {
 
   @override
   String get guide => 'Útmutató';
+
+  @override
+  String get filesHere => 'Ezen az eszközön';
+
+  @override
+  String get filesInBrowser => 'Ebben a böngészőben';
+
+  @override
+  String get filesInBrowserText =>
+      'Ezek a munkafüzetek ebben a böngészőben vannak, ezen a gépen, és sehol máshol. Töltse le, amit nem szeretne elveszíteni.';
+
+  @override
+  String get giveSend => 'Másolat küldése vagy mentése…';
+
+  @override
+  String get giveDownload => 'Másolat letöltése';
+
+  @override
+  String get fileDelete => 'Fájl törlése';
+
+  @override
+  String fileDeleteTitle(String name) {
+    return 'Törli ezt: „$name”?';
+  }
+
+  @override
+  String get fileDeleteText =>
+      'A munkafüzet innen végleg törlődik. Amit máshová küldött vagy mentett belőle, megmarad.';
+
+  @override
+  String get saveNameTitle => 'Munkafüzet mentése';
+
+  @override
+  String get saveNameLabel => 'Név';
+
+  @override
+  String get saveNameTaken => 'Ilyen nevű már van.';
+
+  @override
+  String get errNotKnown => 'Az ilyen fájlt a program nem tudja olvasni.';
+
+  @override
+  String get errPageOver =>
+      'A program egy hiba miatt leállt. Töltse be újra az oldalt: amit addig csinált, megvan.';
+
+  @override
+  String get beginBusy =>
+      'A Nucleus Workbook már nyitva van a böngésző egy másik lapján. Folytassa ott, vagy zárja be, és próbálja újra itt.';
+
+  @override
+  String beginFailed(String why) {
+    return 'A program nem tudott elindulni: $why';
+  }
+
+  @override
+  String get beginAgain => 'Újra';
+
+  @override
+  String notKept(String why) {
+    return 'A böngésző nem tudja megőrizni, amit csinál ($why). Töltsön le egy másolatot, mielőtt bezárja az oldalt.';
+  }
+
+  @override
+  String get sliceNew => 'Új lap abból, ami látszik…';
+
+  @override
+  String get sliceNewTitle => 'Lap néhány sorból';
+
+  @override
+  String get sliceName => 'A lap neve';
+
+  @override
+  String get sliceEdit => 'Mit mutasson ez a lap…';
+
+  @override
+  String sliceText(String name) {
+    return 'A sorai a(z) „$name” lap sorai: amit az egyikbe ír, a másikban is ott van.';
+  }
+
+  @override
+  String sliceRows(String name) {
+    return 'Melyik sorok, „$name” szerint';
+  }
+
+  @override
+  String sliceOf(String name) {
+    return 'A(z) „$name” lap néhány sora';
+  }
+
+  @override
+  String sliceHas(String text) {
+    return 'tartalmazza: „$text”';
+  }
+
+  @override
+  String get errSharedBefore =>
+      'Ezt a munkafüzetet egy régebbi változat osztotta meg, amely ezt nem tudja továbbadni a többieknek. Fejezze be a megosztást, majd ossza meg újra.';
+
+  @override
+  String get errShowsNothing => 'Legalább egy oszlopnak látszania kell.';
 }

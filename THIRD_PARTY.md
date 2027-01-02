@@ -7,13 +7,16 @@ What came from elsewhere:
   holder's work, AGPL-3.0-only and MIT, with third-party material of its
   own ([list](https://github.com/davidsarosi92/nucleus/blob/main/THIRD_PARTY.md)).
 
-- **The window's starters** in `app/linux/`, `app/macos/` and `app/windows/` are made by
+- **The window's starters** in `app/android/`, `app/ios/`, `app/linux/`, `app/macos/`, `app/web/` and `app/windows/` are made by
   `flutter create` of [Flutter](https://github.com/flutter/flutter) 3.50.1: © 2014 The Flutter Authors, BSD-3-Clause
   ([text](LICENSES/BSD-3-Clause.txt)). Names and settings in them are ours.
 
 - **The letters of a PDF** in `app/assets/fonts/` are [Noto Sans and Noto Sans Mono](https://github.com/notofonts/latin-greek-cyrillic):
   © 2022 The Noto Project Authors, under the SIL Open Font License 1.1 ([text](LICENSES/OFL-1.1.txt)). Taken over from
   nucleus workbench 0.8.0, `app/assets/fonts`.
+
+- **In the packages for a browser and for phones** is what Flutter builds in by itself: in a browser its drawing engine, CanvasKit ([Skia](https://skia.org), BSD-3-Clause, with ICU and FreeType);
+  on Android its starter's libraries, AndroidX and Kotlin (Apache-2.0). Flutter puts their notices among the program's licences.
 
 ## Compiled into the app
 

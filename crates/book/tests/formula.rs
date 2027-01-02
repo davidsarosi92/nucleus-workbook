@@ -4,7 +4,7 @@
 //! Formulas in both languages, computed by nucleus.
 
 use workbook_book::engine::Engine;
-use workbook_book::formula::functions::{Category, FUNCTIONS};
+use workbook_book::formula::functions::{Function, Gives, Takes, all};
 use workbook_book::formula::{
     Build, Dialect, Known, Place, Type, accept, describe, from_code, needing, read, reason, show, write,
 };
@@ -109,7 +109,7 @@ impl Sheet {
 fn each_function_passes_in_both_languages() {
     let mut s = Sheet::new(&[("a", Kind::Number)], &["1"]);
     // Those that look things up need other sheets: `far.rs`.
-    for f in FUNCTIONS.iter().filter(|f| f.category != Category::Lookup) {
+    for f in all().filter(|f| !f.example.0.contains("[]")) {
         let n = read(f.example.0, Dialect::Stored, &[]).unwrap();
         for (l, other) in [(Hu, En), (En, Hu)] {
             let text = write(&n, Dialect::Of(l), &[]);
@@ -127,10 +127,59 @@ fn each_function_passes_in_both_languages() {
         assert_eq!(accept(&text, Hu, Place::Row, None, &[]).unwrap().stored, f.example.0);
     }
     for l in [Hu, En] {
-        let all = describe(l);
-        assert_eq!(all.as_array().unwrap().len(), FUNCTIONS.len());
-        assert!(all.as_array().unwrap().iter().all(|f| f["example"].as_str().unwrap().len() > 3));
+        let told = describe(l);
+        assert_eq!(told.as_array().unwrap().len(), all().count());
+        assert!(told.as_array().unwrap().iter().all(|f| f["example"].as_str().unwrap().len() > 3));
     }
+}
+
+/// What Excel gives for the same, and where there is none the reason.
+#[test]
+fn what_people_know_from_excel_is_as_there() {
+    let mut s = Sheet::new(&[("a", Kind::Number)], &["1"]);
+    for (text, is) in [
+        ("=CEILING(-2.5, 2)", "-2"),
+        ("=CEILING(-2.5, -2)", "-4"),
+        ("=FLOOR(-2.5, 2)", "-4"),
+        ("=CEILING(4.35, 0.05)", "4.35"),
+        ("=MROUND(1232.5, 5)", "1235"),
+        ("=CEILING(2.5, -2)", "! The step cannot be negative."),
+        ("=MODE.SNGL(1, 2)", "! No number is there more than once."),
+        ("=STDEV.S(1)", "! This needs two numbers at least."),
+        ("=EDATE(DATE(2024,2,29), 12)", "2025-02-28"),
+        ("=EDATE(DATE(2026,3,31), -1)", "2026-02-28"),
+        ("=EOMONTH(DATE(2023,12,5), 2)", "2024-02-29"),
+        ("=NETWORKDAYS(DATE(2027,1,3), DATE(2026,12,28))", "-5"),
+        ("=NETWORKDAYS(DATE(2026,1,1), DATE(2026,12,31))", "261"),
+        ("=WORKDAY(DATE(2027,1,2), -1)", "2027-01-01"),
+        ("=WEEKNUM(DATE(2026,1,4))", "2"),
+        ("=WEEKNUM(DATE(2026,1,4), 2)", "1"),
+        ("=ISOWEEKNUM(DATE(2024,12,30))", "1"),
+        ("=ISOWEEKNUM(DATE(2020,12,31))", "53"),
+        ("=DATEDIF(DATE(2026,1,31), DATE(2026,2,28), \"m\")", "0"),
+        ("=DATEDIF(DATE(1990,5,20), DATE(2026,12,30), \"ym\")", "7"),
+        ("=DATEDIF(DATE(1990,5,20), DATE(2026,12,30), \"md\")", "10"),
+        ("=DATEDIF(DATE(2026,2,1), DATE(2026,1,1), \"d\")", "! The start is later than the end."),
+        ("=FIND(\"B\", \"abc\")", "! This is not in the text."),
+        ("=SEARCH(\"B\", \"abcb\", 3)", "4"),
+        ("=TEXTBEFORE(\"a-b-c\", \"-\", 2)", "a-b"),
+        ("=VALUE(\"x\")", "! This text is no number."),
+        ("=REPT(\"ab\", 1000000)", "! The result is too long a text."),
+        ("=ROUND(PMT(5%/12, 360, 200000), 2)", "-1073.64"),
+        ("=ROUND(PV(8%/12, 240, 500), 2)", "-59777.15"),
+        ("=ROUND(FV(6%/12, 10, -200, -500, 1), 2)", "2581.4"),
+        ("=ROUND(NPER(1%, -100, -1000, 10000, 1), 4)", "59.6739"),
+        ("=ROUND(RATE(48, -200, 8000) * 100, 4)", "0.7701"),
+        ("=ROUND(NPV(10%, -10000, 3000, 4200, 6800), 2)", "1188.44"),
+        ("=ROUND(IRR(-70000, 12000, 15000, 18000, 21000, 26000) * 100, 2)", "8.66"),
+        ("=ROUND(IPMT(10%/12, 1, 36, 8000), 2)", "-66.67"),
+        ("=ROUND(PPMT(10%/12, 1, 24, 2000), 2)", "-75.62"),
+        ("=IRR(1, 2)", "! No rate gives this."),
+        ("=NPER(10%, -5, 100)", "! With such payments it is never paid back."),
+    ] {
+        assert_eq!(s.row(text, En), [is], "{text}");
+    }
+    assert_eq!(s.row("=ÉRTÉK(\"1234,5\")", Hu), ["1234.5"]);
 }
 
 #[test]
@@ -415,31 +464,29 @@ fn any_formula_goes_from_language_to_language() {
                 }
             };
         }
-        let gives = |f: &str| match f {
-            "concat" | "left" | "right" | "mid" | "trim" | "upper" | "lower" | "substitute" | "text" => 1,
-            "date" | "today" | "now" => 2,
-            "and" | "or" | "not" | "is_blank" => 3,
-            "if" | "ifs" | "if_error" => 9,
+        let gives = |f: &Function| match f.gives {
+            Gives::One(Type::Text) => 1,
+            Gives::One(Type::Date | Type::Moment) => 2,
+            Gives::One(Type::Truth) => 3,
+            Gives::As(..) if f.params[0].takes != Takes::Ordered => 9,
             _ => 0,
         };
-        let fit: Vec<_> = FUNCTIONS
-            .iter()
-            .filter(|f| f.category != Category::Lookup)
-            .filter(|f| gives(f.id) == ty || gives(f.id) == 9 && ty != 2)
+        let fit: Vec<_> = all()
+            .filter(|f| !f.params.iter().any(|p| p.takes.is_column()))
+            .filter(|f| gives(f) == ty || gives(f) == 9 && ty != 2)
             .collect();
         let f = fit[next(fit.len())];
         let more = (0..9).filter(|n| f.takes(*n)).take(3).collect::<Vec<_>>();
         let n = more[next(more.len())];
         let args: Vec<String> = (0..n)
             .map(|i| {
-                use workbook_book::formula::functions::Takes;
                 let t = match f.param(i).unwrap().takes {
                     Takes::Number | Takes::Numbers | Takes::Ordered => 0,
                     Takes::Day => 2,
                     Takes::Text => 1,
                     Takes::Truth => 3,
-                    Takes::Any if gives(f.id) == 9 => ty,
-                    Takes::Any | Takes::Column => next(4),
+                    Takes::Any if gives(f) == 9 => ty,
+                    _ => next(4),
                 };
                 any(next, t, deep - 1)
             })
@@ -517,7 +564,7 @@ fn offered(h: &serde_json::Value) -> Vec<&str> {
 #[test]
 fn names_are_offered_while_they_are_typed() {
     let h = helped("=atl|", Hu);
-    assert_eq!(offered(&h), ["Átlagos ár", "ÁTLAG()", "ÁTLAGHA()"]);
+    assert_eq!(offered(&h), ["Átlagos ár", "ÁTLAG()", "ÁTLAGHA()", "ÁTLAGHATÖBB()", "PÁRATLANE()"]);
     assert_eq!((h["choose"].as_bool(), h["offers"][1]["back"].as_u64()), (Some(true), Some(1)));
     assert_eq!(h["word"], serde_json::json!({"at": 1, "length": 3}));
     // The English name finds it too.

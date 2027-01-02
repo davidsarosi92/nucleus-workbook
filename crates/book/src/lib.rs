@@ -10,7 +10,9 @@
 mod again;
 mod alphabet;
 mod area;
+mod base;
 mod bring;
+mod card;
 pub mod commands;
 mod compare;
 pub mod computed;
@@ -38,6 +40,7 @@ mod registry;
 mod relation;
 mod session;
 mod shared;
+mod slice;
 mod step;
 mod style;
 mod summary;
@@ -52,6 +55,7 @@ mod workbook;
 pub use again::{Again, Difference, Key, Source, To};
 pub use area::{Area, Entry};
 pub use bring::{COLUMNS, Table, TableColumn, free_name};
+pub use card::{CARDS, Card, Field};
 pub use commands::{Open, arg};
 pub use compare::{Back, compare, take_back};
 pub use desk::{Desk, Paper};
@@ -67,6 +71,7 @@ pub use page::{Align, Block, Form, Is, Page, Paper as PagePaper};
 pub use place::Place;
 pub use registry::{Command, Part, Registry, Taken};
 pub use shared::{Over, Shared};
+pub use slice::{SLICES, Slice};
 pub use step::{Column, Sheet};
 pub use style::{Level, Looks, PROPERTIES, Style, Target};
 pub use summary::{
@@ -87,6 +92,7 @@ impl Part for Book {
     }
 
     fn register(&self, r: &mut Registry) -> Result<(), Taken> {
+        r.command("program.version", |_| Ok(env!("CARGO_PKG_VERSION").into()))?;
         r.command("engine.version", |_| Ok(engine::version()?.into()))?;
         commands::register(r)
     }

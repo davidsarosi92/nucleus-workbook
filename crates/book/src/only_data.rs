@@ -73,6 +73,8 @@ fn is_ours(t: &str) -> bool {
             | "wb_source"
             | "wb_summary"
             | "wb_page"
+            | "wb_card"
+            | "wb_slice"
             | "wb_formula"
             | "wb_named"
             | "wb_when"

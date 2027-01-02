@@ -5,7 +5,6 @@
 library;
 
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -15,10 +14,14 @@ import 'book.dart';
 import 'changes.dart';
 import 'core.dart';
 import 'dialogs.dart';
+import 'files.dart';
 
 /// What the program can do of it, if the parts for it are built in.
 abstract final class Sharing {
-  static final bool there = Core.parts().toSet().containsAll(['share', 'hub']);
+  static final bool there = Core.parts().toSet().contains('share');
+
+  /// Whether others can come to this computer: a phone is not always there for them.
+  static final bool hosts = there && Core.parts().contains('hub');
 
   /// Whether [s] is an invitation, whatever is in it.
   static bool isLink(String s) => s.trimLeft().startsWith('nucleus-workbook://');
@@ -29,7 +32,7 @@ abstract final class Sharing {
   /// This computer's hub goes on as long as any window is open: whoever ran
   /// it may have been closed.
   static Timer? watch() {
-    if (!there) return null;
+    if (!hosts) return null;
     void wake() => unawaited(
       Core.later('hub.wake').then(
         (_) {},
@@ -49,7 +52,7 @@ abstract final class Sharing {
   static set name(String n) => Core.ask('desk.set', {'name': 'name', 'value': n});
 
   /// What others see this computer called. A test says another.
-  static String machine = Platform.localHostname.replaceFirst(RegExp(r'\.local$'), '');
+  static String machine = Ground.machine;
 }
 
 /// How a workbook is to be shared.
@@ -92,7 +95,7 @@ String? _what(String link) {
 class _ShareState extends State<_Share> {
   late final name = TextEditingController(text: widget.name);
   final person = TextEditingController(text: Sharing.name), link = TextEditingController();
-  bool here = true;
+  bool here = Sharing.hosts;
 
   bool get fine =>
       name.text.trim().isNotEmpty && person.text.trim().isNotEmpty && (here || _what(link.text) == 'share');
@@ -136,26 +139,27 @@ class _ShareState extends State<_Share> {
               onSubmitted: (_) => done(),
               decoration: InputDecoration(labelText: words.sharePerson),
             ),
-            RadioGroup<bool>(
-              groupValue: here,
-              onChanged: (v) => setState(() => here = v!),
-              child: Column(
-                children: [
-                  RadioListTile(
-                    contentPadding: EdgeInsets.zero,
-                    value: true,
-                    title: Text(words.shareHere),
-                    subtitle: Text(words.shareHereText),
-                  ),
-                  RadioListTile(
-                    contentPadding: EdgeInsets.zero,
-                    value: false,
-                    title: Text(words.shareThere),
-                    subtitle: Text(words.shareThereText),
-                  ),
-                ],
+            if (Sharing.hosts)
+              RadioGroup<bool>(
+                groupValue: here,
+                onChanged: (v) => setState(() => here = v!),
+                child: Column(
+                  children: [
+                    RadioListTile(
+                      contentPadding: EdgeInsets.zero,
+                      value: true,
+                      title: Text(words.shareHere),
+                      subtitle: Text(words.shareHereText),
+                    ),
+                    RadioListTile(
+                      contentPadding: EdgeInsets.zero,
+                      value: false,
+                      title: Text(words.shareThere),
+                      subtitle: Text(words.shareThereText),
+                    ),
+                  ],
+                ),
               ),
-            ),
             if (!here)
               TextField(
                 controller: link,

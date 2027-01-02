@@ -111,7 +111,7 @@ impl Check<'_> {
     /// What the cells of a range hold together: of `takes` those that count.
     fn range(&self, n: &Node, takes: Takes) -> Result<Type, Fault> {
         let (Some(cells), What::Range(a, b)) = (self.cells, &n.what) else { return Err(self.not_here(n)) };
-        if matches!(takes, Takes::Number | Takes::Numbers) {
+        if matches!(takes, Takes::Number | Takes::Numbers | Takes::NumberColumn) {
             return Ok(Type::Number);
         }
         let mut is = Type::Nothing;
@@ -175,27 +175,27 @@ impl Check<'_> {
         for (i, a) in all.iter().enumerate() {
             let takes = f.param(i).map_or(Takes::Any, |p| p.takes);
             let t = match &a.what {
-                What::All(id) if f.rows.is_some() || takes == Takes::Column => {
+                What::All(id) if f.rows.is_some() || takes.whole_too() => {
                     let k = self.known.iter().find(|k| k.id == *id && !k.deleted);
                     let k = k.ok_or_else(|| self.fault(a, "no_column", "a column that is gone".into()))?;
-                    if *sheet.get_or_insert(&k.sheet) != &k.sheet && f.rows.is_none() {
+                    if *sheet.get_or_insert(&k.sheet) != &k.sheet && takes.is_column() {
                         return Err(self.fault(a, "other_sheet", "they are to be of one sheet".into()));
                     }
                     Type::of(k.kind)
                 }
-                What::Range(..) if f.rows.is_some() || takes == Takes::Column => self.range(a, takes)?,
-                _ if takes == Takes::Column => {
+                What::Range(..) if f.rows.is_some() || takes.whole_too() => self.range(a, takes)?,
+                _ if takes.is_column() => {
                     let words = "a whole column is needed: `Orders[Total]`";
                     return Err(self.fault(a, "needs_whole", words.into()));
                 }
                 _ => self.of(a)?,
             };
             let (fits, needs) = match takes {
-                Takes::Number | Takes::Numbers => (t == Type::Number, "number"),
+                Takes::Number | Takes::Numbers | Takes::NumberColumn => (t == Type::Number, "number"),
                 Takes::Ordered => (matches!(t, Type::Number | Type::Date | Type::Moment), "number"),
                 Takes::Day => (matches!(t, Type::Date | Type::Moment), "date"),
                 Takes::Truth => (t == Type::Truth, "truth"),
-                Takes::Text | Takes::Any | Takes::Column => (true, ""),
+                Takes::Text | Takes::Any | Takes::Many | Takes::Column => (true, ""),
             };
             if !fits && t != Type::Nothing {
                 return Err(self.wrong(a, t, needs));
@@ -216,6 +216,11 @@ impl Check<'_> {
                 if !matches!(types[at], Type::Number | Type::Nothing) {
                     return Err(self.wrong(&all[at], types[at], "number"));
                 }
+            }
+            "max_ifs" | "min_ifs"
+                if !matches!(types[0], Type::Number | Type::Date | Type::Moment | Type::Nothing) =>
+            {
+                return Err(self.wrong(&all[0], types[0], "number"));
             }
             _ => {}
         }

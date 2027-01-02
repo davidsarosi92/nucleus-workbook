@@ -16,7 +16,9 @@ use std::time::{Duration, Instant};
 
 use nucleus_client::{Client, Config, Value};
 use nucleus_embedded::Database;
-use workbook_book::{Area, Change, Desk, Entry, Id, Kind, Language, Level, Paper, Rules, Set, Workbook};
+use workbook_book::{
+    Area, Change, Desk, Entry, Id, Kind, Language, Level, Look, Paper, Rules, Set, Workbook,
+};
 use workbook_hub::{Host, Role};
 use workbook_share::copied;
 use workbook_share::here::Place;
@@ -467,6 +469,73 @@ fn a_change_is_soon_seen_and_a_meeting_is_asked_about() {
     assert_eq!(paper.writable().unwrap_err().code, "not_shared_now");
     assert_eq!(out.desk.shared().unwrap()[0].1.over.as_ref().unwrap().what, "out");
     out.with(|b| b.change(&set(sheet, rows[90], c[0], "alone")));
+}
+
+/// Two people at a workbook of three rows.
+fn two(f: &Folder, old: bool) -> (Host, Vec<Person>, Id, Vec<Id>) {
+    let (mine, sheet, c, _) = goods(3);
+    let hub = f.0.join("hub");
+    let host = Host::at(&hub).unwrap();
+    let (book, owner) = host.take_in(mine.engine().database(), "Stock", "Anna").unwrap();
+    let host = if old {
+        drop(host);
+        // As 0.1.1 made it.
+        let db = hub.join("books").join(book.to_string()).join("db");
+        let db = Database::open(db.to_str().unwrap(), "").unwrap();
+        for t in ["wb_card", "wb_slice"] {
+            texts(&mut client(&db), &format!("DROP TABLE {t}"));
+        }
+        drop(db);
+        Host::at(&hub).unwrap()
+    } else {
+        host
+    };
+    host.open("127.0.0.1:0".parse().unwrap()).unwrap();
+    let other = host.add(book, "Béla", Role::Editor).unwrap();
+    let come = |(i, w): (usize, &Id)| Person::come(&host, book, *w, &f.0.join(format!("p{i}")));
+    let people = [owner, other].iter().enumerate().map(come).collect();
+    (host, people, sheet, c)
+}
+
+fn slice(of: Id, hidden: Id) -> Change {
+    let look = Look { hidden: vec![hidden], ..Default::default() };
+    Change::AddSlice { name: "Some".into(), of, look, before: None }
+}
+
+#[test]
+fn a_sheet_of_some_rows_is_everybodys() {
+    let f = folder();
+    let (_host, people, sheet, c) = two(&f, false);
+    let made = people[0].with(|b| b.change(&slice(sheet, c[1])))[0];
+    until("the sheet", || people[1].with(|b| Ok(b.slice(made).is_some())));
+    people[1].with(|b| {
+        assert_eq!(b.columns_shown(made).map(|c| c.id).collect::<Vec<_>>(), [c[0], c[2]]);
+        let (view, n) = b.view(made)?;
+        assert_eq!(n, 3);
+        let row = b.ids(view, 0, 1)?[0];
+        b.change(&set(sheet, row, c[0], "by Béla"))
+    });
+    let look = Look { hidden: vec![c[2]], ..Default::default() };
+    people[1].with(|b| b.change(&Change::SetSlice { sheet: made, look: look.clone() }));
+    until("the other columns", || {
+        people[0].with(|b| Ok(b.columns_shown(made).map(|c| c.id).eq([c[0], c[1]])))
+    });
+    even(&people);
+}
+
+#[test]
+fn what_an_older_hub_cannot_keep_is_refused_and_not_lost() {
+    let f = folder();
+    let (_host, people, sheet, c) = two(&f, true);
+    let paper = &people[0].open.as_ref().unwrap().0;
+    let no = paper.with(|b| b.change(&slice(sheet, c[1]))).unwrap_err();
+    assert_eq!(no.code, "shared_before");
+    people[0].with(|b| {
+        assert_eq!(b.sheets().count(), 1);
+        b.change(&Change::AddSheet { name: "More".into(), before: None })
+    });
+    until("the next sheet", || people[1].with(|b| Ok(b.sheets().count() == 2)));
+    even(&people);
 }
 
 #[test]

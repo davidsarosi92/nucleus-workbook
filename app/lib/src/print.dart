@@ -4,7 +4,6 @@
 /// Asks how a sheet goes onto paper, and makes the PDF of it.
 library;
 
-import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
@@ -99,18 +98,6 @@ Future<Uint8List> paperOf(BuildContext context, SheetViewState s, PaperPlan plan
       fit: plan.fit,
     ),
   );
-}
-
-/// Whole, or as it was before.
-Future<void> writeWhole(String path, Uint8List bytes) async {
-  final part = File('$path.part');
-  try {
-    await part.writeAsBytes(bytes, flush: true);
-    await part.rename(path);
-  } on FileSystemException {
-    if (part.existsSync()) part.deleteSync();
-    rethrow;
-  }
 }
 
 class _Ask extends StatefulWidget {

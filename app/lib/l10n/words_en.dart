@@ -1657,6 +1657,83 @@ class WordsEn extends Words {
   String get formComputed => 'computed by a formula';
 
   @override
+  String get formMore => 'More';
+
+  @override
+  String get formCopy => 'Copy into a new row';
+
+  @override
+  String get formDelete => 'Delete the row';
+
+  @override
+  String formDeleteText(int row) {
+    return 'Row $row will be deleted. Undo brings it back.';
+  }
+
+  @override
+  String get formDeleteIt => 'Delete';
+
+  @override
+  String get formLose => 'Leave without saving?';
+
+  @override
+  String get formLoseText => 'What you typed into this row will be lost.';
+
+  @override
+  String get formLoseIt => 'Leave';
+
+  @override
+  String get formPick => 'Choose a date';
+
+  @override
+  String formLeast(String least) {
+    return 'at least $least';
+  }
+
+  @override
+  String formMost(String most) {
+    return 'at most $most';
+  }
+
+  @override
+  String formBetween(String least, String most) {
+    return 'from $least to $most';
+  }
+
+  @override
+  String get formArrange => 'Arrange the form…';
+
+  @override
+  String get formArrangeText =>
+      'Choose what is in the form, and put it in order. Everybody who uses this workbook sees it so.';
+
+  @override
+  String get formUp => 'Move up';
+
+  @override
+  String get formDown => 'Move down';
+
+  @override
+  String formWords(String name) {
+    return 'Words of “$name”';
+  }
+
+  @override
+  String get formLabel => 'Shown instead of the column’s name';
+
+  @override
+  String get formHelp => 'Help below the field';
+
+  @override
+  String get formHeading => 'Heading above the field';
+
+  @override
+  String get formUsual => 'As the columns stand';
+
+  @override
+  String get catFinance => 'Finance';
+
+  @override
   String get statesMenu => 'Earlier states…';
 
   @override
@@ -3385,4 +3462,104 @@ class WordsEn extends Words {
 
   @override
   String get guide => 'Guide';
+
+  @override
+  String get filesHere => 'On this device';
+
+  @override
+  String get filesInBrowser => 'In this browser';
+
+  @override
+  String get filesInBrowserText =>
+      'These workbooks are in this browser, on this computer, and nowhere else. Download what you would not want to lose.';
+
+  @override
+  String get giveSend => 'Send or save a copy…';
+
+  @override
+  String get giveDownload => 'Download a copy';
+
+  @override
+  String get fileDelete => 'Delete the file';
+
+  @override
+  String fileDeleteTitle(String name) {
+    return 'Delete “$name”?';
+  }
+
+  @override
+  String get fileDeleteText =>
+      'The workbook is deleted from here for good. Copies you have sent or saved elsewhere stay.';
+
+  @override
+  String get saveNameTitle => 'Save the workbook';
+
+  @override
+  String get saveNameLabel => 'Name';
+
+  @override
+  String get saveNameTaken => 'There is one with this name already.';
+
+  @override
+  String get errNotKnown => 'The program cannot read this kind of file.';
+
+  @override
+  String get errPageOver =>
+      'The program has stopped because of an error. Load the page again: what you did until then is there.';
+
+  @override
+  String get beginBusy =>
+      'Nucleus Workbook is open in another tab of this browser. Go on there, or close it and try again here.';
+
+  @override
+  String beginFailed(String why) {
+    return 'The program could not start: $why';
+  }
+
+  @override
+  String get beginAgain => 'Try again';
+
+  @override
+  String notKept(String why) {
+    return 'The browser cannot keep what you do ($why). Download a copy before you close the page.';
+  }
+
+  @override
+  String get sliceNew => 'New sheet from what is seen…';
+
+  @override
+  String get sliceNewTitle => 'A sheet of some rows';
+
+  @override
+  String get sliceName => 'Name of the sheet';
+
+  @override
+  String get sliceEdit => 'What this sheet shows…';
+
+  @override
+  String sliceText(String name) {
+    return 'Its rows are those of “$name”: what is written in one is in both.';
+  }
+
+  @override
+  String sliceRows(String name) {
+    return 'Which rows, by “$name”';
+  }
+
+  @override
+  String sliceOf(String name) {
+    return 'Some rows of “$name”';
+  }
+
+  @override
+  String sliceHas(String text) {
+    return 'contains “$text”';
+  }
+
+  @override
+  String get errSharedBefore =>
+      'This workbook was shared by an older version, which cannot pass this on to the others. Stop sharing it, and share it again.';
+
+  @override
+  String get errShowsNothing => 'At least one column has to be shown.';
 }

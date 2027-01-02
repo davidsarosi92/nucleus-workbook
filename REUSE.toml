@@ -12,7 +12,7 @@ SPDX-License-Identifier = "AGPL-3.0-only"
 
 # Made by `flutter create` (THIRD_PARTY.md).
 [[annotations]]
-path = ["app/linux/**", "app/macos/**", "app/windows/**"]
+path = ["app/android/**", "app/ios/**", "app/linux/**", "app/macos/**", "app/web/**", "app/windows/**"]
 precedence = "override"
 SPDX-FileCopyrightText = "2014 The Flutter Authors"
 SPDX-License-Identifier = "BSD-3-Clause"
@@ -26,7 +26,25 @@ SPDX-License-Identifier = "OFL-1.1"
 
 # Our own icon, in the places where Flutter's was.
 [[annotations]]
-path = ["app/macos/Runner/Assets.xcassets/AppIcon.appiconset/*.png", "app/windows/runner/resources/app_icon.ico"]
+path = [
+    "app/android/app/src/main/res/**/ic_launcher*.png",
+    "app/ios/Runner/Assets.xcassets/AppIcon.appiconset/*.png",
+    "app/macos/Runner/Assets.xcassets/AppIcon.appiconset/*.png",
+    "app/web/favicon.png",
+    "app/web/icons/*.png",
+    "app/windows/runner/resources/app_icon.ico",
+]
+precedence = "override"
+SPDX-FileCopyrightText = "2026 Dávid Sárosi"
+SPDX-License-Identifier = "AGPL-3.0-only"
+
+# The core in a browser's page, and the files handed over on phones: our own.
+[[annotations]]
+path = [
+    "app/android/app/src/main/kotlin/org/nucleusdb/workbook/MainActivity.kt",
+    "app/android/app/src/main/res/xml/given.xml",
+    "app/web/workbook.js",
+]
 precedence = "override"
 SPDX-FileCopyrightText = "2026 Dávid Sárosi"
 SPDX-License-Identifier = "AGPL-3.0-only"

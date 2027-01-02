@@ -274,7 +274,7 @@ impl Workbook {
             (f.ok_or_else(no)?, Place::Row, vec![id])
         } else {
             let b = c.below.clone().ok_or_else(no)?;
-            let narrow = !self.how_seen(view)?.filters.is_empty();
+            let narrow = self.slice(self.tab_of(view)?).is_some() || !self.how_seen(view)?.filters.is_empty();
             let rows = if b.every && narrow {
                 self.order(sheet)?.iter().map(|r| r.1).collect()
             } else {

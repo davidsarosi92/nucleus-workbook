@@ -32,6 +32,21 @@ def put(on, size, at):
     on.paste(i, at, i)
 
 
+# A phone and a browser cut their own shape out of a full square.
+for f in [*(ROOT / "app/ios/Runner/Assets.xcassets/AppIcon.appiconset").glob("*.png"),
+          *(ROOT / "app/web/icons").glob("Icon-maskable-*.png")]:
+    size = Image.open(f).size[0]
+    square = Image.new("RGB", (size, size), whole.getpixel((512, 60))[:3])
+    put(square, size, (0, 0))
+    square.save(f)
+for f in [ROOT / "app/web/favicon.png", *(ROOT / "app/web/icons").glob("Icon-[0-9]*.png"),
+          *(ROOT / "app/android/app/src/main/res").glob("mipmap-*dpi/ic_launcher.png")]:
+    whole.resize(Image.open(f).size, Image.LANCZOS).save(f)
+# An Android's moves over its ground: the middle two thirds are always seen.
+ground = Image.new("RGBA", (432, 432))
+put(ground, 288, (72, 72))
+ground.save(ROOT / "app/android/app/src/main/res/drawable/ic_launcher_front.png")
+
 # The dialogs' top band, and the first and last pages.
 banner = Image.new("RGB", (493, 58), "white")
 put(banner, 46, (438, 6))

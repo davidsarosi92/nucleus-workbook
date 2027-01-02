@@ -5,7 +5,12 @@
 /// core tells of a cell in the form the grid paints by.
 library;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/painting.dart';
+
+/// A page would fetch its letters from a server of Google's: it brings its own.
+/// Null: the system's.
+const String? letters = kIsWeb ? 'Noto Sans' : null;
 
 /// Of each colour: as a background and as a text on the light window, and the
 /// same on the dark one.

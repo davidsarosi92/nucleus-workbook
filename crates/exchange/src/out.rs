@@ -315,7 +315,7 @@ fn summary(b: &mut Workbook, shape: &Shape, w: &mut Worksheet, l: Language) -> R
     let list = |v: &serde_json::Value| v.as_array().cloned().unwrap_or_default();
     let text = |v: &serde_json::Value| v.as_str().unwrap_or_default().to_string();
     let bold = Format::new().set_bold();
-    let columns: Vec<Column> = b.columns(shape.of).cloned().collect();
+    let columns: Vec<Column> = b.columns(b.whole(shape.of)).cloned().collect();
     let mut head: Vec<String> = shape
         .ask
         .rows

@@ -427,6 +427,11 @@ impl Workbook {
     /// without the workbook.
     pub fn summarise(&mut self, sheet: Id, s: &Summary) -> Result<Gathering, Fault> {
         self.sheet(sheet)?;
+        // Of a slice: of its sheet, and only the rows it has.
+        if let Some(slice) = self.slice(sheet).cloned() {
+            let filters = slice.look.filters.into_iter().chain(s.filters.iter().cloned()).collect();
+            return self.summarise(slice.of, &Summary { filters, ..s.clone() });
+        }
         if s.values.is_empty() {
             return Err(Fault::new("no_values_asked", "a summary computes something".into()));
         }
@@ -585,7 +590,7 @@ impl Workbook {
             return Err(Fault::new("no_such_value", "the chart is of a value that is not there".into()));
         }
         let mut groups = shape.ask.rows.iter().chain(&shape.ask.across);
-        groups.try_for_each(|g| self.grouped(shape.of, *g).map(drop))
+        groups.try_for_each(|g| self.grouped(self.whole(shape.of), *g).map(drop))
     }
 
     /// Where rows are in the sheet's own order, from 0.
@@ -615,7 +620,7 @@ impl Workbook {
         }
         let ids = self.ids(view, 0, usize::MAX)?.into_iter().filter(|id| pass.contains(id)).collect();
         let look = self.how_seen(view)?.clone();
-        self.set_look(view, look, Some(ids));
+        self.set_look(view, look, Some(ids), None);
         self.count(view)
     }
 }

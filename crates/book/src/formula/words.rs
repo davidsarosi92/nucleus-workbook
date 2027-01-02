@@ -42,6 +42,24 @@ pub const REASONS: &[(&str, Say)] = &[
     ("bad_start", Say("A számolás 1-től kezdődik.", "Counting starts at 1.")),
     ("bad_type", Say("A típus 1, 2 vagy 3 lehet.", "The type can be 1, 2 or 3.")),
     ("bad_pattern", Say("A minta nem illik az értékhez.", "The pattern does not fit the value.")),
+    ("bad_log", Say("Csak pozitív számnak van logaritmusa.", "Only a positive number has a logarithm.")),
+    ("bad_step", Say("A lépés nem lehet negatív.", "The step cannot be negative.")),
+    ("bad_share", Say("A hányad 0 és 1 közé esik.", "The share is between 0 and 1.")),
+    ("bad_week_type", Say("A típus 1, 2 vagy 21 lehet.", "The type can be 1, 2 or 21.")),
+    ("bad_unit", Say("Az egység y, m, d, ym, md vagy yd lehet.", "The unit can be y, m, d, ym, md or yd.")),
+    ("wrong_order", Say("A kezdete későbbi, mint a vége.", "The start is later than the end.")),
+    ("no_such_place", Say("Nincs ennyiedik.", "There is none of this number.")),
+    ("no_such_text", Say("Ez a szövegrész nincs benne.", "This is not in the text.")),
+    ("no_number", Say("Ez a szöveg nem szám.", "This text is no number.")),
+    ("none_twice", Say("Nincs olyan szám, amely többször szerepel.", "No number is there more than once.")),
+    ("too_few", Say("Ehhez legalább két szám kell.", "This needs two numbers at least.")),
+    ("other_size", Say("A tartományok nem egyforma hosszúak.", "The ranges are not of the same length.")),
+    ("bad_rate", Say("Ilyen kamatlábbal nem lehet számolni.", "There is no counting with such a rate.")),
+    (
+        "never",
+        Say("Ekkora részletekből sosem lesz visszafizetve.", "With such payments it is never paid back."),
+    ),
+    ("no_rate", Say("Nincs olyan kamatláb, amely ezt adná.", "No rate gives this.")),
     ("text_long", Say("Az eredmény túl hosszú szöveg.", "The result is too long a text.")),
     ("no_column", Say("Egy oszlop, amelyre szüksége van, már nincs meg.", "A column it needs is gone.")),
     (
@@ -88,7 +106,11 @@ pub fn takes(t: Takes) -> Say {
         Takes::Column => {
             Say("Egy lap teljes oszlopa: Rendelések[Összeg].", "A whole column of a sheet: Orders[Total].")
         }
+        Takes::NumberColumn => {
+            Say("Számok teljes oszlopa: Rendelések[Összeg].", "A whole column of numbers: Orders[Total].")
+        }
         Takes::Any => Say("Bármilyen érték.", "Any value."),
+        Takes::Many => Say("Bármilyen érték, vagy egy teljes oszlop.", "Any value, or a whole column."),
     }
 }
 

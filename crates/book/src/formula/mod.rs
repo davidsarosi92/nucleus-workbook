@@ -12,6 +12,7 @@ pub(crate) mod far;
 pub mod functions;
 mod help;
 pub(crate) mod inside;
+mod more;
 mod number;
 mod pattern;
 mod program;
@@ -190,7 +191,7 @@ fn damaged(f: Fault) -> Fault {
 
 /// The register, for the library, the completion and the help.
 pub fn describe(l: Language) -> Value {
-    let all = functions::FUNCTIONS.iter().map(|f| {
+    let all = functions::all().map(|f| {
         let known = functions::example_columns(l);
         let example = read(f.example.0, Dialect::Stored, &known).map(|n| write(&n, Dialect::Of(l), &known));
         let params = f.params.iter().map(

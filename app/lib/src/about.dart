@@ -4,38 +4,37 @@
 /// Which version this is, what is built into it, and whether there is a newer one.
 library;
 
-import 'dart:io';
-
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/words.dart';
+import 'carrier_native.dart' if (dart.library.js_interop) 'carrier_web.dart' as carrier;
 import 'core.dart';
 import 'dialogs.dart';
+import 'files.dart';
 import 'updates.dart';
-
-/// Opens a page of ours in the browser.
-void browse(String url) {
-  final (program, arguments) = Platform.isMacOS
-      ? ('/usr/bin/open', [url])
-      : Platform.isWindows
-      ? ('rundll32', ['url.dll,FileProtocolHandler', url])
-      : ('xdg-open', [url]);
-  Process.run(program, arguments).ignore();
-}
 
 bool _noticed = false;
 
-/// What the package has beside the program: `NOTICES.txt`, of the core's parts.
+/// Where a package has no files beside the program, they are in it (`tools/notices.py`).
+Future<String?> _packed() async {
+  try {
+    return await rootBundle.loadString('assets/notices/NOTICES.txt');
+  } on Object {
+    return null;
+  }
+}
+
+/// What the package has of the core's parts: `NOTICES.txt`.
 /// The window's own parts Flutter knows.
 void _notices() {
   if (_noticed) return;
   _noticed = true;
-  final beside = File(Platform.resolvedExecutable).parent;
-  final file = File('${Platform.isMacOS ? '${beside.parent.path}/Resources' : beside.path}/NOTICES.txt');
   LicenseRegistry.addLicense(() async* {
-    if (!file.existsSync()) return;
-    final parts = (await file.readAsString()).split(RegExp(r'^-{80}$', multiLine: true));
+    final text = await carrier.notices() ?? await _packed();
+    if (text == null) return;
+    final parts = text.split(RegExp(r'^-{80}$', multiLine: true));
     for (final p in parts.skip(1)) {
       final text = p.trim(), end = text.indexOf('\n\n');
       if (end < 0) continue;

@@ -2,6 +2,18 @@
 
 What a user or a program built on this one will notice.
 
+## 0.2.0 — 2027-01-02
+
+- 65 more functions, by the names Excel has for them in English and Hungarian: several conditions at once (`SUMIFS`, `COUNTIFS`, `AVERAGEIFS`, `MINIFS`, `MAXIFS`), loans and savings (`PMT`, `FV`, `PV`, `NPER`, `RATE`, `NPV`, `IRR`), working days and ends of months, searching in texts, rounding, ranks, percentiles and deviations. The library has a category for finance.
+- A form of a sheet's own: which columns are in it, in what order, under which headings, with other names and a line of help at the fields. It is arranged from the form, is kept in the workbook and in templates, and is the same for everybody who uses the workbook.
+- A sheet of some rows and columns of another, such as the orders not paid yet: Views, New sheet from what is seen. Its rows are the other's, so what is written in one is in both; a new row written there belongs to it. It can have a form, a summary with a chart, and views of its own, and is exported like any sheet.
+- In a form, what formulas compute is seen while the values are typed, before anything is saved. Dates are chosen from a calendar, limits are told at the field, a row can be copied into a new one or deleted, and nothing typed is lost without a question.
+- The program runs on iPhone, iPad and Android, and in a browser: there are no packages of these yet. Workbooks are then in the program's own folder, and are sent, saved elsewhere or downloaded from there. On a phone a shared workbook can be joined; sharing from it, assistants and updating by itself are for computers. In a browser there is no working together and there are no data sources.
+- With a finger: one tap more on a selected cell writes in it; held, it selects cells or opens the menu.
+- On a phone the sheets have a line of their own below the tools.
+- In a workbook shared by an older version, a form of its own or a sheet of some rows can be made only after it is shared again; the program says so.
+- A workbook with a form of its own, or with a sheet of some rows of another, is refused by 0.1.1 and older, as holding something they do not know. Others open there as before.
+
 ## 0.1.1 — 2027-01-01
 
 - A window that is closed while its workbook is being shared no longer runs into an error.

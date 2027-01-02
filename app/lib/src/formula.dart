@@ -289,6 +289,7 @@ String categoryName(Words words, String category) => switch (category) {
   'text' => words.catText,
   'time' => words.catTime,
   'lookup' => words.catLookup,
+  'finance' => words.catFinance,
   _ => category,
 };
 

@@ -76,7 +76,7 @@ pub(crate) fn settle(columns: &mut [Column]) {
 impl Workbook {
     /// The columns formulas of a sheet can use, and those deleted.
     pub fn known_columns(&self, sheet: Id) -> Vec<Known> {
-        held::known(self.columns_all(), self.sheets_all(), &self.outs, sheet)
+        held::known(self.columns_all(), self.sheets_all(), &self.outs, self.whole(sheet))
     }
 
     /// Whose words numbers and dates have within computed texts: see [`speak`](Self::speak).
@@ -149,7 +149,9 @@ impl Workbook {
         let known = self.known_columns(sheet);
         let (now, numbers) = (now(), self.held.numbers.clone());
         let build = Build { known: &known, language: self.language, now: &now, table: "t", far: &numbers };
-        let narrow = !self.how_seen(view)?.filters.is_empty();
+        // Every row of a slice is not every row of its sheet.
+        let slice = self.slice(self.tab_of(view)?).map(|s| s.look.clone());
+        let narrow = slice.is_some() || !self.how_seen(view)?.filters.is_empty();
         let (mut every, mut seen) = (vec![], vec![]);
         for (i, c) in columns.iter().enumerate() {
             let Some(b) = &c.below else { continue };
@@ -171,17 +173,21 @@ impl Workbook {
             }
         }
         let ids = if seen.is_empty() { vec![] } else { self.ids(view, 0, usize::MAX)? };
+        let whole = match slice.filter(|_| !every.is_empty()) {
+            Some(look) => self.chosen(sheet, &look, self.language)?,
+            None => None,
+        };
         let mut count = |all: Vec<(Sum, String)>, rows: Option<&[Id]>| {
             let of = |(s, f): (Sum, String)| Ok(Sum { left: self.count_left(sheet, &f, rows)?, ..s });
             all.into_iter().map(of).collect::<Result<Vec<Sum>, Fault>>()
         };
-        let (every, seen) = (count(every, None)?, count(seen, Some(&ids))?);
+        let (every, seen) = (count(every, whole.as_deref())?, count(seen, Some(&ids))?);
         let engine = if every.is_empty() && seen.is_empty() { None } else { Some(self.engine.beside()?) };
         Ok(Asked {
             engine,
             table: step::table(sheet),
             wide: columns.len(),
-            parts: [(every, None), (seen, Some(ids))],
+            parts: [(every, whole), (seen, Some(ids))],
             language: self.language,
             known,
         })

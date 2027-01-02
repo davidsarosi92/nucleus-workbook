@@ -270,7 +270,7 @@ pub fn compare(now: &mut Workbook, then: &mut Workbook, l: Language, limit: usiz
         let one = differences(p, now, then, (&is, &was), l, limit)?;
         let renamed = name != old;
         let of = (now.shape(p.now), then.shape(p.then));
-        let asked = of.0 != of.1;
+        let asked = of.0 != of.1 || now.slice(p.now) != then.slice(p.then);
         let same = !renamed && !asked && one["differs"] == false;
         out.push(
             json!({"state": if same { "same" } else { "changed" }, "name": name, "now": p.now, "then": p.then,

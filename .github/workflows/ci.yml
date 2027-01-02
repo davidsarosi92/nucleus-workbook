@@ -44,3 +44,17 @@ jobs:
         run: python tools/check.py
         env:
           PYTHONUTF8: "1"
+  # The core as a page runs it: it saves, opens and recovers there too.
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: browser-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+      - run: rustup target add wasm32-wasip1
+      - run: python3 tools/web.py core

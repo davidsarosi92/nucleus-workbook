@@ -352,7 +352,7 @@ pub fn register(r: &mut Registry) -> Result<(), Taken> {
     })?;
     on("summary.likely", |b, q| {
         let view = arg(q, "view")?;
-        let (sheet, filters) = (b.sheet_of(view)?, b.how_seen(view)?.filters.clone());
+        let (sheet, filters) = (b.tab_of(view)?, b.how_seen(view)?.filters.clone());
         Ok(json!(b.likely(sheet, &arg::<Vec<Id>>(q, "columns")?, filters)?))
     })?;
     on("view.find", |b, q| Ok(json!(b.find(arg(q, "view")?, arg(q, "row")?)?)))?;
@@ -364,6 +364,9 @@ pub fn register(r: &mut Registry) -> Result<(), Taken> {
     on("view.write_row", |b, q| {
         let cells = arg(q, "cells")?;
         b.write_row(arg(q, "view")?, arg(q, "row")?, &cells, &arg(q, "how")?).map(|()| Value::Null)
+    })?;
+    on("view.try_row", |b, q| {
+        b.try_row(arg(q, "view")?, arg(q, "row")?, &arg(q, "cells")?, arg(q, "language")?)
     })?;
     on("view.formula", |b, q| {
         let text: String = arg(q, "text")?;

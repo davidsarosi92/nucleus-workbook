@@ -87,6 +87,11 @@ The program speaks to no network but this computer's own, unless its user adds a
   changed what, with the values before and after, for a year; owners and editors may read that, so a value that was deleted stays readable to them. When sharing ends, the port is
   closed and no device connects any more.
   Where a user is, which sheet and cell, is told to the others in the workbook unless it is switched off; it is not stored. A device let in could say so in another's name.
+- **On a phone** (`AppDelegate.swift`, `MainActivity.kt`): workbooks are in the program's own folder. On an iPhone the Files app shows that folder, and it is in the phone's own backup as its user set that; on Android it is
+  in no backup. A file that another program hands over is copied first, and looked at like any other. A workbook goes to another program only by the system's sheet, and only the file chosen. There is no keychain
+  yet: passwords are in memory until the program ends.
+- **In a browser** (`app/web/workbook.js`): all of it runs in the page, whose rules (`index.html`) let it ask no server but the one it came from, and that one only for its own files. Workbooks are in the browser's storage,
+  readable to whoever uses that browser and to any page of the same address; a working copy of one without a password is there unencrypted, as on a computer. Who gives out the page decides what program it is.
 - **A password** seals the file and that folder. Names of files and when they were worked on are not secret: `about.json`, `recent.json`.
 
 For a review of all this there is a [page to begin with](docs/review.md).

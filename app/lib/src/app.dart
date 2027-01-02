@@ -4,7 +4,9 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/words.dart';
+import 'beginning.dart';
 import 'desk.dart';
+import 'looks.dart' show letters;
 import 'updates.dart';
 
 /// What a program built on this one adds to its window. Its commands are
@@ -44,11 +46,17 @@ class WorkbookApp extends StatelessWidget {
       for (final p in parts) ...p.words,
       ...GlobalMaterialLocalizations.delegates,
     ],
-    theme: ThemeData(colorScheme: .fromSeed(seedColor: _green)),
+    theme: ThemeData(
+      colorScheme: .fromSeed(seedColor: _green),
+      fontFamily: letters,
+    ),
     darkTheme: ThemeData(
       colorScheme: .fromSeed(seedColor: _green, brightness: .dark),
+      fontFamily: letters,
     ),
-    home: DeskPage(parts: parts, args: args, updates: updates),
+    home: Beginning(
+      then: (_) => DeskPage(parts: parts, args: args, updates: updates),
+    ),
   );
 }
 

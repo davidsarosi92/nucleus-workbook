@@ -12,6 +12,7 @@ use serde_json::{Value, json};
 
 use crate::Id;
 use crate::again::Source;
+use crate::card::{self, Card};
 use crate::computed::{computed, settle};
 use crate::engine::{Engine, Key, Row, encrypt};
 use crate::fault::Fault;
@@ -23,6 +24,7 @@ use crate::made;
 use crate::own;
 use crate::page::{self, Form, Page};
 use crate::place::Place;
+use crate::slice::{self, Slice};
 use crate::step::{self, Cell, Column, Kept, Saved, Sheet, Step};
 use crate::style::{self, Style, Target};
 use crate::summary::Shape;
@@ -53,6 +55,19 @@ pub enum Change {
         shape: Shape,
         #[serde(default)]
         before: Option<Id>,
+    },
+    /// A new sheet of what is seen in another, last or before one: see [`crate::Slice`].
+    AddSlice {
+        name: String,
+        of: Id,
+        look: Look,
+        #[serde(default)]
+        before: Option<Id>,
+    },
+    /// It is of other rows, or has other columns.
+    SetSlice {
+        sheet: Id,
+        look: Look,
     },
     /// A summary is to show something else.
     SetSummary {
@@ -155,6 +170,13 @@ pub enum Change {
     DeletePage {
         id: Id,
     },
+    /// The form a sheet's rows are filled in by; without one all its columns
+    /// as they stand.
+    SetForm {
+        sheet: Id,
+        #[serde(default)]
+        form: Option<Card>,
+    },
     /// A look with a name; without an id a new one.
     SetNamed {
         #[serde(default)]
@@ -203,6 +225,8 @@ impl Change {
             Self::AddCalculation { .. } => "add_calculation",
             Self::AddSummary { .. } => "add_summary",
             Self::SetSummary { .. } => "set_summary",
+            Self::AddSlice { .. } => "add_slice",
+            Self::SetSlice { .. } => "set_slice",
             Self::RenameSheet { .. } => "rename_sheet",
             Self::MoveSheet { .. } => "move_sheet",
             Self::DeleteSheet { .. } => "delete_sheet",
@@ -219,6 +243,7 @@ impl Change {
             Self::SaveView { .. } => "save_view",
             Self::SetPage { .. } => "set_page",
             Self::DeletePage { .. } => "delete_page",
+            Self::SetForm { .. } => "set_form",
             Self::DeleteView { .. } => "delete_view",
             Self::SetNamed { .. } => "set_named",
             Self::DeleteNamed { .. } => "delete_named",
@@ -265,12 +290,17 @@ pub(crate) enum Moved {
 
 /// A window over a sheet.
 struct Window {
+    /// The one that has the rows.
     sheet: Id,
+    /// The one it was opened over: that, or a slice of it.
+    tab: Id,
     look: Look,
     /// Its rows, if they are not all of the sheet's in the sheet's order.
     /// Writing into a cell moves no row and hides none: that would take it
     /// from under the user's hands.
     rows: Option<Vec<Id>>,
+    /// Of a slice that is filtered further: how many rows it has.
+    all: Option<usize>,
     /// Where those deleted since were, so that they come back there.
     gone: HashMap<Id, usize>,
 }
@@ -337,6 +367,8 @@ pub struct Workbook {
     sources: HashMap<Id, Source>,
     shapes: HashMap<Id, Shape>,
     pages: Vec<Page>,
+    cards: HashMap<Id, Card>,
+    slices: HashMap<Id, Slice>,
     pub(crate) held: Held,
     /// Cells of a calculation sheet copied last.
     pub(crate) copied: Option<crate::free::Copied>,
@@ -408,6 +440,8 @@ impl Workbook {
         let sources = step::sources(&mut engine)?;
         let shapes = step::shapes(&mut engine)?;
         let pages = page::pages(&mut engine)?;
+        let cards = card::cards(&mut engine)?;
+        let slices = slice::slices(&mut engine)?;
         let outs = leave::read(&mut engine, &columns)?;
         let (named, conditions) = (when::named(&mut engine)?, when::conditions(&mut engine)?);
         let has_made = made::any(&mut engine)?;
@@ -424,6 +458,8 @@ impl Workbook {
             sources,
             shapes,
             pages,
+            cards,
+            slices,
             held: Held::default(),
             copied: None,
             styles,
@@ -459,6 +495,8 @@ impl Workbook {
         self.sources = step::sources(e)?;
         self.shapes = step::shapes(e)?;
         self.pages = page::pages(e)?;
+        self.cards = card::cards(e)?;
+        self.slices = slice::slices(e)?;
         self.named = when::named(e)?;
         (self.sheets, self.columns, self.outs, self.conditions) = (sheets, columns, outs, conditions);
         Ok(other)
@@ -503,6 +541,18 @@ impl Workbook {
         self.sheets.iter()
     }
 
+    pub(crate) fn cards(&self) -> &HashMap<Id, Card> {
+        &self.cards
+    }
+
+    pub(crate) fn slices(&self) -> &HashMap<Id, Slice> {
+        &self.slices
+    }
+
+    pub(crate) fn far_numbers(&self) -> &HashMap<Id, i64> {
+        &self.held.numbers
+    }
+
     pub(crate) fn shapes(&self) -> &HashMap<Id, Shape> {
         &self.shapes
     }
@@ -515,9 +565,10 @@ impl Workbook {
         &self.styles
     }
 
-    /// The sheets, in order.
+    /// The sheets, in order. A slice is there as long as what it is of.
     pub fn sheets(&self) -> impl Iterator<Item = &Sheet> {
-        self.sheets.iter().filter(|s| !s.deleted)
+        let there = |id: Id| self.sheets.iter().any(|s| s.id == id && !s.deleted);
+        self.sheets.iter().filter(move |s| !s.deleted && self.slices.get(&s.id).is_none_or(|p| there(p.of)))
     }
 
     /// The columns of a sheet, in order.
@@ -556,8 +607,8 @@ impl Workbook {
     pub fn describe(&self) -> Value {
         let columns = |s: &Sheet| -> Vec<Value> {
             let known = self.known_columns(s.id);
-            let drawn = self.drawn(s.id);
-            self.columns(s.id)
+            let drawn = self.drawn(self.whole(s.id));
+            self.columns_shown(s.id)
                 .map(|c| {
                     let (formula, below) = self.describe_formulas(c, &known);
                     let written = crate::formula::name_of(c.id, self.language, &known);
@@ -573,9 +624,10 @@ impl Workbook {
         json!({
             "sheets": self.sheets()
                 .map(|s| json!({"id": s.id, "name": s.name, "free": self.is_free(s.id), "columns": columns(s), "views": views(s),
-                                "conditions": self.describe_conditions(s.id),
+                                "conditions": self.describe_conditions(self.whole(s.id)),
                                 "link": self.describe_link(s.id),
-                                "summary": self.shape(s.id), "pages": self.describe_pages(s.id)}))
+                                "summary": self.shape(s.id), "pages": self.describe_pages(self.whole(s.id)), "form": self.card(s.id),
+                                "slice": self.slice(s.id)}))
                 .collect::<Vec<_>>(),
             "named": self.named.iter().filter(|n| !n.deleted)
                 .map(|n| json!({"id": n.id, "name": n.name, "style": n.style}))
@@ -730,6 +782,8 @@ impl Workbook {
                     | Step::Source { .. }
                     | Step::Shape { .. }
                     | Step::Page(_)
+                    | Step::Card { .. }
+                    | Step::Slice { .. }
             )
         });
         let styled = steps.iter().any(|s| matches!(s, Step::Styles { .. }));
@@ -815,6 +869,8 @@ impl Workbook {
             self.sources = step::sources(&mut self.engine)?;
             self.shapes = step::shapes(&mut self.engine)?;
             self.pages = page::pages(&mut self.engine)?;
+            self.cards = card::cards(&mut self.engine)?;
+            self.slices = slice::slices(&mut self.engine)?;
         }
         self.outs = outs;
         self.held = held;
@@ -873,7 +929,7 @@ impl Workbook {
     }
 
     /// The steps that put `s`, new or not, before another.
-    fn put_sheet(&self, s: Sheet, before: Option<Id>) -> Result<Vec<Step>, Fault> {
+    pub(crate) fn put_sheet(&self, s: Sheet, before: Option<Id>) -> Result<Vec<Step>, Fault> {
         // Those deleted keep their places, so that they come back to them.
         let all = self.sheets.iter().map(|s| (s.id, s.place));
         let put = Self::arrange(all, before, s.id)?.into_iter().filter_map(|(id, place)| {
@@ -917,7 +973,41 @@ impl Workbook {
         Ok(put.collect())
     }
 
+    /// What is done to the rows and columns of a slice is done to its sheet's.
+    fn in_whole(&self, change: &Change) -> Option<Change> {
+        let tab = match change {
+            Change::AddColumn { sheet, .. }
+            | Change::AddRows { sheet, .. }
+            | Change::DeleteRows { sheet, .. }
+            | Change::SetCells { sheet, .. }
+            | Change::SetPage { sheet, .. }
+            | Change::SetCondition { sheet, .. } => *sheet,
+            _ => return None,
+        };
+        let of = self.slice(tab)?.of;
+        let mut change = change.clone();
+        if let Change::AddRows { rows, .. } = &mut change {
+            for (c, v) in self.given_by(tab) {
+                rows.iter_mut().for_each(|r| {
+                    r.entry(c.id).or_insert_with(|| v.into());
+                });
+            }
+        }
+        if let Change::AddColumn { sheet, .. }
+        | Change::AddRows { sheet, .. }
+        | Change::DeleteRows { sheet, .. }
+        | Change::SetCells { sheet, .. }
+        | Change::SetPage { sheet, .. }
+        | Change::SetCondition { sheet, .. } = &mut change
+        {
+            *sheet = of;
+        }
+        Some(change)
+    }
+
     pub(crate) fn plan(&mut self, change: &Change) -> Result<(Vec<Step>, Vec<Id>), Fault> {
+        let whole = self.in_whole(change);
+        let change = whole.as_ref().unwrap_or(change);
         let sheet_name = |name: &str, but: Option<Id>| {
             named(name, self.sheets().filter(|s| Some(s.id) != but).map(|s| s.name.as_str()))
         };
@@ -938,6 +1028,7 @@ impl Workbook {
             | Change::SetBelow { column, .. } => self.not_free(self.column(*column)?.sheet)?,
             Change::SaveView { sheet, .. }
             | Change::SetPage { sheet, .. }
+            | Change::SetForm { sheet, .. }
             | Change::SetCondition { sheet, .. } => self.not_free(*sheet)?,
             Change::AddSummary { shape, .. } | Change::SetSummary { shape, .. } => self.not_free(shape.of)?,
             _ => {}
@@ -969,6 +1060,10 @@ impl Workbook {
                 steps.push(Step::Shape { sheet: id, shape: Some(shape.clone()) });
                 (steps, vec![id])
             }
+            Change::AddSlice { name, of, look, before } => {
+                self.plan_slice(sheet_name(name, None)?, *of, look, *before)?
+            }
+            Change::SetSlice { sheet, look } => (self.plan_resliced(*sheet, look)?, vec![]),
             Change::SetSummary { sheet, shape } => {
                 let old = self.shape(*sheet);
                 if old.is_none() {
@@ -1092,6 +1187,7 @@ impl Workbook {
                 (vec![Step::Condition(Condition { deleted: true, ..c })], vec![])
             }
             Change::SetPage { id, sheet, name, form } => return self.plan_page(*id, *sheet, name, form),
+            Change::SetForm { sheet, form } => (self.plan_card(*sheet, form.as_ref())?, vec![]),
             Change::DeletePage { id } => {
                 let p = self.page(*id)?.clone();
                 (vec![Step::Page(Page { deleted: true, ..p })], vec![])
@@ -1233,10 +1329,15 @@ impl Workbook {
     /// Opens a window over a sheet: its number, and how many rows it has.
     pub fn view(&mut self, sheet: Id) -> Result<(u64, usize), Fault> {
         self.sheet(sheet)?;
-        let (n, count) = (self.next_view, self.order(sheet)?.len());
-        self.views.insert(n, Window { sheet, look: Look::default(), rows: None, gone: HashMap::new() });
+        let (n, whole, look) = (self.next_view, self.whole(sheet), Look::default());
+        let rows = match self.slice(sheet).map(|s| s.under(&look)) {
+            Some(look) => self.chosen(whole, &look, self.language)?,
+            None => None,
+        };
+        self.views
+            .insert(n, Window { sheet: whole, tab: sheet, look, rows, all: None, gone: HashMap::new() });
         self.next_view += 1;
-        Ok((n, count))
+        Ok((n, self.count(n)?))
     }
 
     /// Closes a window.
@@ -1247,6 +1348,11 @@ impl Workbook {
     /// The sheet a window is over.
     pub fn sheet_of(&self, view: u64) -> Result<Id, Fault> {
         self.seen(view)
+    }
+
+    /// What a window was opened over: its sheet, or a slice of that.
+    pub fn tab_of(&self, view: u64) -> Result<Id, Fault> {
+        self.window(view).map(|w| w.tab)
     }
 
     pub(crate) fn seen(&self, view: u64) -> Result<Id, Fault> {
@@ -1265,12 +1371,12 @@ impl Workbook {
     /// The columns seen in a window, in order.
     pub fn columns_seen(&self, view: u64) -> Result<Vec<Column>, Fault> {
         let w = self.window(view)?;
-        Ok(self.columns(w.sheet).filter(|c| !w.look.hidden.contains(&c.id)).cloned().collect())
+        Ok(self.columns_shown(w.tab).filter(|c| !w.look.hidden.contains(&c.id)).cloned().collect())
     }
 
-    pub(crate) fn set_look(&mut self, view: u64, look: Look, rows: Option<Vec<Id>>) {
+    pub(crate) fn set_look(&mut self, view: u64, look: Look, rows: Option<Vec<Id>>, all: Option<usize>) {
         if let Some(w) = self.views.get_mut(&view) {
-            (w.look, w.rows) = (look, rows);
+            (w.look, w.rows, w.all) = (look, rows, all);
             w.gone.clear();
         }
     }
@@ -1284,7 +1390,7 @@ impl Workbook {
     /// passes over it.
     pub fn keep_look(&mut self, view: u64) -> Result<(), Fault> {
         let w = self.window(view)?;
-        let (sheet, look) = (w.sheet, w.look.clone());
+        let (sheet, look) = (w.tab, w.look.clone());
         if look != self.last_look(sheet) {
             self.go(vec![Step::View(Saved { id: sheet, sheet, name: String::new(), look, deleted: false })])?;
         }
@@ -1323,6 +1429,11 @@ impl Workbook {
 
     /// How many rows its sheet has, seen or not.
     pub fn count_all(&mut self, view: u64) -> Result<usize, Fault> {
+        let w = self.window(view)?;
+        if w.tab != w.sheet {
+            let all = w.all;
+            return all.map_or_else(|| self.count(view), Ok);
+        }
         let sheet = self.seen(view)?;
         Ok(self.order(sheet)?.len())
     }
@@ -1350,7 +1461,7 @@ impl Workbook {
     pub(crate) fn follow(&mut self, moved: Vec<Moved>) {
         // A sheet that is gone is seen no more.
         let there: HashSet<Id> = self.sheets().map(|s| s.id).collect();
-        self.views.retain(|_, w| there.contains(&w.sheet));
+        self.views.retain(|_, w| there.contains(&w.tab));
         for m in moved {
             let (Moved::In(sheet, _) | Moved::Out(sheet, _) | Moved::To(sheet, _)) = &m;
             self.views.values_mut().filter(|w| w.sheet == *sheet).for_each(|w| w.follow(&m));

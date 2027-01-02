@@ -53,7 +53,7 @@ class Updates extends ChangeNotifier {
 
   static final about = Core.ask('update.about') as Map<String, dynamic>;
   static final bool _part = Core.parts().contains('update');
-  static String get version => _part ? about['version'] as String : '';
+  static String get version => (_part ? about['version'] : Core.ask('program.version')) as String;
 
   /// Whether this program can be updated at all: its releases have a key.
   bool get there => _part && (channel.key != null || about['known'] == true);
